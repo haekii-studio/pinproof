@@ -1,0 +1,27 @@
+name: 기본 이슈
+description: 문제와 배경을 핵심만 적습니다. 해결 방안은 나중에 채워도 됩니다.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 문제
+      description: 무엇이 문제인지, 또는 무엇이 필요한지 1~2줄로 적습니다.
+      placeholder: "예: 저장에 실패해도 안내가 없어 저장된 줄 알고 화면을 떠난다."
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 배경 / 맥락
+      description: 어떤 상황이나 작업에서 나왔고 왜 다뤄야 하는지 적습니다. 나중에 이 이슈만 보고 착수할 수 있으면 충분합니다.
+      placeholder: "예: 모바일에서 플래너를 쓰다가 발견했다. 연결이 끊기면 입력한 내용이 사라진다. 관련: #12"
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 해결 방안
+      description: (선택) 생각해 둔 방법이나 실제로 해결한 방법을 적습니다. 비워 두고 나중에 이슈를 수정해 채워도 됩니다.
+      placeholder: "예: 저장 실패 시 오류 문구와 다시 시도 버튼을 보여 준다."
+    validations:
+      required: false
