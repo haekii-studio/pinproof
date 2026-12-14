@@ -138,9 +138,37 @@ try {
   c.check((await h.readOpfs('.pinproof/items/archive/')) === null, '완료로 바꿔도 자동으로 보관하지 않음');
   await h.snap('before-run');
 
+  const text = async (id, archived = false) => h.readOpfs(archived ? md(id).replace('items/', 'items/archive/') : md(id));
+  const until = async (fn) => {
+    for (let i = 0; i < 40; i++) {
+      if (await fn()) return true;
+      await panel.waitForTimeout(100);
+    }
+    return false;
+  };
+  // 창 폭이 다른 때에 담은 항목
+  await h.writeOpfs(md(12), (await text(12)).replace(/^- 화면 폭: \d+px$/m, '- 화면 폭: 1024px'));
+  // 시작 안내에서 취소하면 아무것도 바뀌지 않는다
+  const homeUrl = h.app.url();
+  h.dialogs.answer = false;
+  await panel.getByRole('button', { name: '검수 시작' }).click();
+  await panel.waitForTimeout(800);
+  h.dialogs.answer = true;
+  c.check(/입력하던 내용은 사라질 수 있습니다/.test(h.dialogs.messages.at(-1)), '시작하기 전에 탭 이동과 입력 내용이 사라질 수 있다고 안내');
+  c.check(h.app.url() === homeUrl && (await panel.getByRole('button', { name: '검수 시작' }).isEnabled()) && !(await h.readOpfs('.pinproof/items/assets/')).includes('-after'), '취소하면 탭도 파일도 그대로');
+  // 중지했다가 남은 항목부터 잇는다
+  await panel.getByRole('button', { name: '검수 시작' }).click();
+  await panel.locator('.review-strip .shot').nth(1).waitFor({ timeout: 60000 });
+  await panel.getByRole('button', { name: '중지' }).click();
+  const resume = panel.getByRole('button', { name: /^남은 \d+건 찍기$/ });
+  await resume.waitFor({ timeout: 30000 });
+  const restLabel = await resume.textContent();
+  c.check(Number(restLabel.match(/\d+/)[0]) < 12, `중지하면 찍은 것은 남고 나머지만 셈: ${restLabel}`);
+  c.check(await until(async () => h.app.url() === homeUrl), `중지해도 앱 탭이 원래 주소로 돌아옴: ${h.app.url()}`);
+
   const opened = h.ctx.waitForEvent('page', { timeout: 120000 });
   const began = Date.now();
-  await panel.getByRole('button', { name: '검수 시작' }).click();
+  await resume.click();
   await panel.locator('.review-strip .shot').nth(3).waitFor({ timeout: 60000 });
   await panel.screenshot({ path: `${h.evidence}/panel-running.png` });
   reviewTab = await opened;
@@ -173,14 +201,6 @@ try {
     await reviewTab.waitForTimeout(250);
   };
   const shot = (name) => reviewTab.screenshot({ path: `${h.evidence}/review-${name}.png` });
-  const text = async (id, archived = false) => h.readOpfs(archived ? md(id).replace('items/', 'items/archive/') : md(id));
-  const until = async (fn) => {
-    for (let i = 0; i < 40; i++) {
-      if (await fn()) return true;
-      await reviewTab.waitForTimeout(100);
-    }
-    return false;
-  };
   const order = (await reviewTab.locator('.stub').allTextContents()).map(Number);
   c.check(order.join() === '1,2,3,4,8,9,12,7,10,11,13,5,6', `변화 없음, 직접 확인, 바뀜 순서: ${order}`);
   c.check((await now()) === '#001', `맨 앞 항목부터 보임: ${await now()}`);
@@ -250,6 +270,9 @@ try {
   c.check(await until(async () => /- 반려 메모: 글자 R 과 Z 가 들어간 메모\n$/.test((await text(2)) ?? '')), '반려 메모가 처리 기록에 남음');
   await reviewTab.waitForTimeout(300);
   await shot('1440-after-reject');
+  await go(12);
+  c.check((await reviewTab.locator('.cap-fact').allTextContents()).join(' / ') === '화면 폭 1024 / 화면 폭 1280', '창 폭이 다르면 두 폭이 함께 보임');
+  await shot('1440-width');
   // 파일이 그 사이 바뀌면 쓰지 않는다
   await go(3);
   await h.writeOpfs(md(3), `${await text(3)}- 추가: 에이전트가 더 적음\n`);
