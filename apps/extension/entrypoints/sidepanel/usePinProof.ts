@@ -604,8 +604,11 @@ export function usePinProof() {
       } catch (e) {
         say(String(e), 'warn');
       }
-      await refreshRecords();
-      releases.forEach((release) => release());
+      try {
+        await refreshRecords();
+      } finally {
+        releases.forEach((release) => release());
+      }
       return true;
     },
     [origin, cancelNoteSave, refreshRecords, say],
@@ -774,8 +777,11 @@ export function usePinProof() {
       } catch (e) {
         say(String(e), 'warn');
       }
-      await refreshRecords();
-      releases.forEach((release) => release());
+      try {
+        await refreshRecords();
+      } finally {
+        releases.forEach((release) => release());
+      }
     },
     [origin, categories, summaries, setCategory, cancelNoteSave, loadPendingSaves, refreshRecords, say],
   );
