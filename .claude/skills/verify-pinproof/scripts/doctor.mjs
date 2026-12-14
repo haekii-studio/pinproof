@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ROOT, BUILT, FIXTURE, WXT, BUILD_LOCK, RUN_PREFIX, listProcesses } from './harness.mjs';
+import { REPO_ROOT, EXT_ROOT, BUILT, FIXTURE, WXT, BUILD_LOCK, RUN_PREFIX, listProcesses } from './harness.mjs';
 
 let failed = 0;
 const must = (ok, label, fix) => {
@@ -19,8 +19,8 @@ const warn = (ok, okLabel, badLabel, note) => console.log(ok ? `✔ [경고] ${o
 
 const major = Number(process.versions.node.split('.')[0]);
 must(major >= 18, `Node ${process.versions.node}`, 'Node 18 이상이 필요하다');
-must(fs.existsSync(WXT), 'wxt 설치(node_modules)', 'npm ci');
-must(fs.existsSync(FIXTURE), 'fixture 페이지(tests/e2e/fixture/index.html)');
+must(fs.existsSync(WXT), 'wxt 설치(node_modules)', '저장소 루트에서 npm ci');
+must(fs.existsSync(FIXTURE), 'fixture 페이지(apps/extension/tests/e2e/fixture/index.html)');
 const exe = chromium.executablePath();
 must(fs.existsSync(exe), `Playwright Chromium: ${exe}`, 'npx playwright install chromium');
 
@@ -37,7 +37,9 @@ if (!fs.existsSync(manifestPath)) {
     if (!st.isDirectory()) return st.mtimeMs;
     return Math.max(0, ...fs.readdirSync(p).map((n) => newest(path.join(p, n))));
   };
-  const src = Math.max(...['entrypoints', 'lib', 'public', 'wxt.config.ts'].map((p) => newest(path.join(ROOT, p))));
+  const sources = ['entrypoints', 'lib', 'public', 'wxt.config.ts', 'build-commit.ts', 'package.json'].map((p) => path.join(EXT_ROOT, p));
+  sources.push(path.join(REPO_ROOT, 'packages', 'shared', 'src'));
+  const src = Math.max(...sources.map(newest));
   warn(fs.statSync(manifestPath).mtimeMs >= src, 'E2E 빌드가 소스보다 새것', 'E2E 빌드가 소스보다 오래됨', '여정은 기본으로 다시 빌드하므로 build: false 를 쓰지 않는다');
 }
 

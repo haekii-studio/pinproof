@@ -4,7 +4,8 @@
  *    (wxt build 는 시작할 때 출력 폴더를 지우므로, 원본을 그대로 올리면 동시에 돈 다른 실행이 깨진다)
  * 2) 빈 포트에 fixture 서버를 띄운다(tests/e2e/run.mjs 의 5199 · .e2e-profile 과 겹치지 않는다)
  * 3) 임시 폴더의 새 프로필로 Playwright Chromium 에 확장을 올리고, 앱 탭과 사이드 패널(팝업 창, ?opfs=1)을 연다
- * 증거는 test-results/verify/<실행 ID>/ 에 남는다. close() 는 OPFS 의 .pinproof 를 증거로 내보낸 뒤 임시 폴더만 지운다.
+ * 확장 코드 · 빌드 · 증거는 apps/extension 아래에 있고, 의존성(wxt · playwright)은 저장소 루트의 node_modules 에 있다.
+ * 증거는 apps/extension/test-results/verify/<실행 ID>/ 에 남는다. close() 는 OPFS 의 .pinproof 를 증거로 내보낸 뒤 임시 폴더만 지운다.
  */
 import { chromium } from 'playwright';
 import { spawnSync } from 'node:child_process';
@@ -14,11 +15,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-export const BUILT = path.join(ROOT, '.output-e2e', 'chrome-mv3');
-export const FIXTURE = path.join(ROOT, 'tests', 'e2e', 'fixture', 'index.html');
-export const WXT = path.join(ROOT, 'node_modules', 'wxt', 'bin', 'wxt.mjs');
-export const VERIFY_DIR = path.join(ROOT, 'test-results', 'verify');
+export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+export const EXT_ROOT = path.join(REPO_ROOT, 'apps', 'extension');
+export const BUILT = path.join(EXT_ROOT, '.output-e2e', 'chrome-mv3');
+export const FIXTURE = path.join(EXT_ROOT, 'tests', 'e2e', 'fixture', 'index.html');
+export const WXT = path.join(REPO_ROOT, 'node_modules', 'wxt', 'bin', 'wxt.mjs');
+export const VERIFY_DIR = path.join(EXT_ROOT, 'test-results', 'verify');
 export const BUILD_LOCK = path.join(VERIFY_DIR, '.build.lock');
 /** 실행별 임시 폴더 이름의 앞부분. 정리할 때 이 토큰이 명령줄에 든 프로세스만 끈다 */
 export const RUN_PREFIX = 'pinproof-verify-';
@@ -38,7 +40,7 @@ function copyDir(src, dest) {
 
 /** E2E 빌드(<all_urls> 포함)를 .output-e2e 에 만든다. 셸 없이 wxt 를 직접 띄워 Windows · 한글 경로 문제를 피한다 */
 export function buildE2E() {
-  const r = spawnSync(process.execPath, [WXT, 'build'], { cwd: ROOT, env: { ...process.env, PINPROOF_E2E: '1' }, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [WXT, 'build'], { cwd: EXT_ROOT, env: { ...process.env, PINPROOF_E2E: '1' }, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`E2E 빌드 실패 (exit ${r.status})\n${r.stdout}\n${r.stderr}`);
 }
 
