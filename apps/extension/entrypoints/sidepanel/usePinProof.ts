@@ -27,6 +27,7 @@ import { copyPrompt, itemFileName, itemsPrompt, padId, pagePath, sameTarget } fr
 import { EvidenceEdit, MarkerInfo, OverlayState, PANEL_PORT, PortToContent, ToContent, ToPanel } from '@/lib/messages';
 import { evidenceFromTransfer } from '@/lib/paste';
 import { DEFAULT_CATEGORY, Evidence, Item, ItemEditField, ItemSummary, PendingItemSave, RecordSummary } from '@/lib/types';
+import { isCategorySaving, isItemSaving, leftoverSaves, useActiveSaves } from './useActiveSaves';
 
 export type Connection = 'none' | 'prompt' | 'granted';
 
@@ -84,6 +85,7 @@ export function usePinProof() {
   const [models, setModels] = useState<Map<number, Item>>(new Map());
   const [pendingSaves, setPendingSaves] = useState<PendingItemSave[]>([]);
   const [savingUids, setSavingUids] = useState<Set<string>>(new Set());
+  const { activeSaves, holdSave } = useActiveSaves();
   const [notice, setNotice] = useState<{ text: string; kind: 'ok' | 'warn' } | null>(null);
   /** 방금 담은 증거(uid). 패널에서 그 항목을 펼쳐 보여준다 */
   const [freshUid, setFreshUid] = useState<string | null>(null);
@@ -106,7 +108,9 @@ export function usePinProof() {
   modelsRef.current = models;
   const categoryRef = useRef(category);
   categoryRef.current = category;
-  const noteTimers = useRef(new Map<number, number>());
+  const noteTimers = useRef(new Map<number, { timer: number; release: () => void }>());
+  /** 저장 대기 목록을 읽은 순서. 늦게 끝난 옛 읽기가 새 목록을 덮지 않게 한다 */
+  const pendingReads = useRef({ started: 0, shown: 0 });
   const saveRuns = useRef(new Map<string, Promise<boolean>>());
   const latestSaveRevision = useRef(new Map<string, string>());
   /** 항목을 연달아 만들 때 번호가 겹치지 않게 차례로 */
@@ -264,12 +268,20 @@ export function usePinProof() {
     if (portRef.current) postState(portRef.current);
   }, [overlayState, postState]);
 
+  const loadPendingSaves = useCallback(async (h: FileSystemDirectoryHandle) => {
+    const read = ++pendingReads.current.started;
+    const saves = await db.listPendingSaves(h);
+    if (read < pendingReads.current.shown) return;
+    pendingReads.current.shown = read;
+    setPendingSaves(saves);
+  }, []);
+
   // ---------- 앱(origin)별 상태 로드 ----------
   /** 폴더를 읽는다: 옛 기록·항목·카테고리. 완료로 바뀐 항목은 바로 보관함으로 옮긴다 */
   const refreshRecords = useCallback(async () => {
     const h = handleRef.current;
     if (!h) return;
-    setPendingSaves(await db.listPendingSaves(h));
+    await loadPendingSaves(h);
     if (!(await ensurePermission(h, false))) return;
     try {
       let items = await listItems(h);
@@ -288,7 +300,7 @@ export function usePinProof() {
     } catch (e) {
       say(`기록 목록을 읽지 못했습니다: ${String(e)}`, 'warn');
     }
-  }, [say]);
+  }, [loadPendingSaves, say]);
 
   const attemptSave = useCallback(
     async (save: PendingItemSave, requestPermission = false): Promise<boolean> => {
@@ -296,7 +308,11 @@ export function usePinProof() {
       const previous = saveRuns.current.get(uid) ?? Promise.resolve(false);
       const run: Promise<boolean> = previous.catch(() => false).then(async () => {
         const current = await db.getPendingSave(uid);
-        if (!current || current.revision !== save.revision) return false;
+        if (!current || current.revision !== save.revision) {
+          // 그사이 지웠거나 더 새 저장이 생겼다. 맡은 것을 내려놓기 전에 목록부터 맞춘다
+          if (handleRef.current) await loadPendingSaves(handleRef.current);
+          return false;
+        }
         if (save.revision && !latestSaveRevision.current.has(uid)) latestSaveRevision.current.set(uid, save.revision);
         setSavingUids((uids) => new Set(uids).add(save.item.evidence.uid));
         try {
@@ -321,14 +337,14 @@ export function usePinProof() {
             return next;
           });
           const h = handleRef.current;
-          if (h) setPendingSaves(await db.listPendingSaves(h));
+          if (h) await loadPendingSaves(h);
         }
       });
       saveRuns.current.set(uid, run);
       void run.finally(() => { if (saveRuns.current.get(uid) === run) saveRuns.current.delete(uid); }).catch(() => {});
       return run;
     },
-    [origin, say],
+    [origin, loadPendingSaves, say],
   );
 
   const queueSave = useCallback(
@@ -338,26 +354,36 @@ export function usePinProof() {
       const revision = crypto.randomUUID();
       latestSaveRevision.current.set(item.evidence.uid, revision);
       const save = await db.queuePendingSave(item, h, create, fields, revision);
-      setPendingSaves(await db.listPendingSaves(h));
+      await loadPendingSaves(h);
       return save;
     },
-    [],
+    [loadPendingSaves],
   );
 
   const persistItem = useCallback(async (item: Item, create = false, fields: ItemEditField[] = ['note', 'category', 'sent']): Promise<boolean> => {
-    const save = await queueSave(item, create, fields);
-    return save ? attemptSave(save) : false;
-  }, [queueSave, attemptSave]);
+    const release = holdSave(item, fields.every((field) => field === 'sent') ? 'sent' : 'edit');
+    try {
+      const save = await queueSave(item, create, fields);
+      return save ? await attemptSave(save) : false;
+    } finally {
+      release();
+    }
+  }, [holdSave, queueSave, attemptSave]);
 
   const retrySave = useCallback(async (uid: string) => {
     const h = handleRef.current;
     if (!h) return;
     const save = (await db.listPendingSaves(h)).find((entry) => entry.item.evidence.uid === uid);
-    if (save && await attemptSave(save, true)) {
+    if (!save) return;
+    const release = holdSave(save.item, 'retry');
+    try {
+      if (!await attemptSave(save, true)) return;
       await refreshRecords();
       say(`#${padId(save.item.id)} 항목을 저장했습니다.`);
+    } finally {
+      release();
     }
-  }, [attemptSave, refreshRecords, say]);
+  }, [holdSave, attemptSave, refreshRecords, say]);
 
   /** 증거 하나로 지금 카테고리에 새 항목을 만든다 */
   const createItem = useCallback(
@@ -399,7 +425,7 @@ export function usePinProof() {
     const granted = !!h && (await ensurePermission(h, false));
     if (h) {
       handleRef.current = h;
-      setPendingSaves(await db.listPendingSaves(h));
+      await loadPendingSaves(h);
       setFolderName(h.name);
       setConnection(granted ? 'granted' : 'prompt');
     }
@@ -414,7 +440,7 @@ export function usePinProof() {
       if (await createItem(ev, DEFAULT_CATEGORY)) await db.removeInbox(ev.uid);
     }
     await refreshRecords();
-  }, [origin, createItem, refreshRecords]);
+  }, [origin, createItem, loadPendingSaves, refreshRecords]);
 
   useEffect(() => {
     loadOrigin();
@@ -478,17 +504,27 @@ export function usePinProof() {
       const next = { ...item, evidence: { ...item.evidence, note } };
       modelsRef.current = new Map(modelsRef.current).set(id, next);
       setModels(modelsRef.current);
+      const waiting = noteTimers.current.get(id);
+      const release = waiting?.release ?? holdSave(next, 'edit');
       queueSave(next, false, ['note']);
-      window.clearTimeout(noteTimers.current.get(id));
-      noteTimers.current.set(
-        id,
-        window.setTimeout(() => {
-          persistItem(modelsRef.current.get(id) ?? next, false, ['note']).then(refreshRecords);
-        }, 600),
-      );
+      window.clearTimeout(waiting?.timer);
+      const timer = window.setTimeout(() => {
+        noteTimers.current.delete(id);
+        persistItem(modelsRef.current.get(id) ?? next, false, ['note']).then(refreshRecords);
+        release(); // 이제 persistItem 이 맡는다
+      }, 600);
+      noteTimers.current.set(id, { timer, release });
     },
-    [origin, queueSave, persistItem, refreshRecords],
+    [origin, holdSave, queueSave, persistItem, refreshRecords],
   );
+
+  /** 기다리는 메모 저장을 그만둔다. 돌려준 함수는 저장 대기 목록을 다시 읽은 뒤에 부른다(먼저 부르면 지운 자료가 상자에 잠깐 보인다) */
+  const cancelNoteSave = useCallback((id: number): (() => void) => {
+    const waiting = noteTimers.current.get(id);
+    window.clearTimeout(waiting?.timer);
+    noteTimers.current.delete(id);
+    return () => waiting?.release();
+  }, []);
 
   const moveItemTo = useCallback(
     async (id: number, to: string) => {
@@ -510,7 +546,7 @@ export function usePinProof() {
       const h = handleRef.current;
       if (!h || !origin) return;
       if (ask && !window.confirm(`${archived ? '보관한 항목' : '항목'} #${padId(id)} 를 삭제할까요?\n\nmd 파일과 스크린샷이 지워지며 되돌릴 수 없습니다.`)) return;
-      window.clearTimeout(noteTimers.current.get(id));
+      const release = cancelNoteSave(id);
       try {
         const pending = (await db.listPendingSaves(h)).filter((save) => save.item.id === id);
         for (const save of pending) {
@@ -528,9 +564,11 @@ export function usePinProof() {
         await refreshRecords();
       } catch (e) {
         say(String(e), 'warn');
+      } finally {
+        release();
       }
     },
-    [origin, refreshRecords, say],
+    [origin, cancelNoteSave, refreshRecords, say],
   );
 
   /**
@@ -542,17 +580,18 @@ export function usePinProof() {
       const h = handleRef.current;
       if (!h || !origin) return false;
       if (!list.length || !window.confirm(`${question}\n\nmd 파일과 스크린샷이 지워지며 되돌릴 수 없습니다.`)) return false;
+      const releases: (() => void)[] = [];
       try {
         const ids = new Set(list.map((summary) => summary.id));
         const pending = (await db.listPendingSaves(h)).filter((save) => ids.has(save.item.id));
         for (const save of pending) {
-          window.clearTimeout(noteTimers.current.get(save.item.id));
+          releases.push(cancelNoteSave(save.item.id));
           await db.removePendingSave(save.item.evidence.uid);
           latestSaveRevision.current.delete(save.item.evidence.uid);
         }
         await Promise.all(pending.map((save) => saveRuns.current.get(save.item.evidence.uid)));
         for (const s of list) {
-          window.clearTimeout(noteTimers.current.get(s.id));
+          releases.push(cancelNoteSave(s.id));
           await deleteItem(h, s.id, true);
           await db.deleteItemModel(s.app ?? origin, s.id);
         }
@@ -566,9 +605,10 @@ export function usePinProof() {
         say(String(e), 'warn');
       }
       await refreshRecords();
+      releases.forEach((release) => release());
       return true;
     },
-    [origin, refreshRecords, say],
+    [origin, cancelNoteSave, refreshRecords, say],
   );
 
   /** 보관함 비우기: 보관함 항목 전부 */
@@ -705,10 +745,11 @@ export function usePinProof() {
         )
       )
         return;
+      const releases: (() => void)[] = [];
       try {
         const pendingSaves = await db.listPendingSaves(h);
         for (const s of pending) {
-          window.clearTimeout(noteTimers.current.get(s.id));
+          releases.push(cancelNoteSave(s.id));
           await deleteItem(h, s.id, false);
           await db.deleteItemModel(s.app ?? origin, s.id);
         }
@@ -720,7 +761,7 @@ export function usePinProof() {
             latestSaveRevision.current.set(save.item.evidence.uid, next.revision!);
           }
         }
-        setPendingSaves(await db.listPendingSaves(h));
+        await loadPendingSaves(h);
         if (pending.length) {
           setModels((m) => {
             const n = new Map(m);
@@ -734,8 +775,9 @@ export function usePinProof() {
         say(String(e), 'warn');
       }
       await refreshRecords();
+      releases.forEach((release) => release());
     },
-    [origin, categories, summaries, setCategory, refreshRecords, say],
+    [origin, categories, summaries, setCategory, cancelNoteSave, loadPendingSaves, refreshRecords, say],
   );
 
   /** 페이지 위 편집 팝오버에서 고친 내용 반영 */
@@ -1006,7 +1048,11 @@ export function usePinProof() {
     connection,
     folderName,
     notice,
-    pendingSaves,
+    /** 저장에 실패했거나 패널을 닫아 끝나지 못한 저장. 정상으로 진행 중인 저장은 빠진다 */
+    pendingSaves: leftoverSaves(pendingSaves, activeSaves),
+    /** 저장이 끝나기 전에 넘기거나 옮기거나 지우면 안 되는 항목 · 카테고리인지 */
+    itemSaving: (summary: ItemSummary) => isItemSaving(activeSaves, summary),
+    categorySaving: (name: string, list: ItemView[]) => isCategorySaving(activeSaves, origin, name, list.map((v) => v.summary)),
     savingUids,
     retrySave,
     freshUid,
