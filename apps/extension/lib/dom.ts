@@ -227,8 +227,68 @@ export function textsInRect(doc: Document, rect: Rect, ignore: Element | null, m
   return out;
 }
 
+/** 선택한 글자의 앞뒤 문맥을 재는 단위 */
+const QUOTE_BLOCK = 'p, li, td, th, h1, h2, h3, h4, h5, h6, section, article, div';
+const QUOTE_CONTEXT = 32;
+
+/** 블록 글자의 from~to 를 Range 로 */
+function rangeAt(block: Element, from: number, to: number): Range {
+  const doc = block.ownerDocument;
+  const range = doc.createRange();
+  const walker = doc.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  let at = 0;
+  let started = false;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const length = n.textContent!.length;
+    if (!started && from < at + length) {
+      range.setStart(n, from - at);
+      started = true;
+    }
+    if (started && to <= at + length) {
+      range.setEnd(n, to - at);
+      break;
+    }
+    at += length;
+  }
+  return range;
+}
+
+/** 이 selector 에 맞는 요소가 하나뿐일 때만 돌려준다. 여럿이면 담은 것이 어느 것인지 알 수 없다 */
+export function findOnly(doc: Document, selector: string): Element | null {
+  try {
+    const found = doc.querySelectorAll(selector);
+    return found.length === 1 ? found[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+const onlyIndex = (text: string, part: string) => {
+  const i = text.indexOf(part);
+  return i !== -1 && text.indexOf(part, i + 1) === -1 ? i : -1;
+};
+
+/**
+ * 담아 둔 글자의 자리를 다시 찾는다. 글자가 고쳐졌어도 앞뒤 문맥이 그대로면 그 사이를 새 글자로 본다.
+ * 문맥이 짧으면(32자 미만) 블록의 처음이나 끝에 닿아 있던 것이므로 그 위치도 맞아야 한다. 못 찾으면 null
+ */
+export function locateQuote(container: Element, quote: { exact: string; prefix?: string; suffix?: string }): Range | null {
+  const block = container.closest(QUOTE_BLOCK) ?? container;
+  const full = block.textContent ?? '';
+  const { exact, prefix, suffix } = quote;
+  if (prefix !== undefined && suffix !== undefined) {
+    const before = prefix.length < QUOTE_CONTEXT ? (full.startsWith(prefix) ? 0 : -1) : onlyIndex(full, prefix);
+    const from = before + prefix.length;
+    const rest = full.slice(from);
+    const length = suffix.length < QUOTE_CONTEXT ? (rest.endsWith(suffix) ? rest.length - suffix.length : -1) : onlyIndex(rest, suffix);
+    if (before !== -1 && length > 0 && rest.slice(0, length).trim()) return rangeAt(block, from, from + length);
+  }
+  const at = onlyIndex(full, exact);
+  return at === -1 ? null : rangeAt(block, at, at + exact.length);
+}
+
 /** 텍스트 선택을 exact + 앞뒤 문맥으로 저장(Hypothesis TextQuote 방식) */
-export function quoteFromSelection(sel: Selection, context = 32): { exact: string; prefix: string; suffix: string } | null {
+export function quoteFromSelection(sel: Selection, context = QUOTE_CONTEXT): { exact: string; prefix: string; suffix: string } | null {
   if (sel.rangeCount === 0) return null;
   const range = sel.getRangeAt(0);
   const exact = range.toString();
@@ -237,7 +297,7 @@ export function quoteFromSelection(sel: Selection, context = 32): { exact: strin
     range.commonAncestorContainer.nodeType === 1
       ? (range.commonAncestorContainer as Element)
       : range.commonAncestorContainer.parentElement!;
-  const block = (container.closest('p, li, td, th, h1, h2, h3, h4, h5, h6, section, article, div') ?? container) as Element;
+  const block = (container.closest(QUOTE_BLOCK) ?? container) as Element;
   const full = block.textContent ?? '';
   const pre = block.ownerDocument.createRange();
   pre.setStart(block, 0);

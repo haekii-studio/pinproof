@@ -11,12 +11,15 @@ import {
 } from './templates';
 import {
   idFromFileName,
+  itemAfterAssetPath,
+  itemAssetPath,
   itemFileName,
   itemIdFromFileName,
   mergeWithExisting,
   parseItemSummary,
   renderItem,
   statusOf,
+  withField,
   withStatus,
   padId,
   parseSummary,
@@ -302,8 +305,10 @@ async function findFileForId(dir: Dir, id: number): Promise<string | null> {
  * NoModificationAllowedError 로 실패하고, 지우기에 성공하면 다른 쪽 쓰기가 깨진다.
  */
 let queue: Promise<unknown> = Promise.resolve();
+/** 패널과 검수 탭은 문서가 달라 queue 를 나눠 갖지 못한다. 같은 확장 안의 문서끼리는 잠금으로 차례를 지킨다 */
+const FILE_LOCK = 'pinproof-files';
 function serial<T>(task: () => Promise<T>): Promise<T> {
-  const run = queue.then(task);
+  const run = queue.then(() => (navigator.locks ? (navigator.locks.request(FILE_LOCK, task) as Promise<T>) : task()));
   queue = run.catch(() => {});
   return run;
 }
@@ -408,7 +413,7 @@ async function itemsDir(root: Dir, archived: boolean, create: boolean): Promise<
 
 /**
  * 항목을 md + 스크린샷으로 쓴다. 처리 기록 섹션은 보존한다.
- * 파일에 이미 status: 완료(에이전트가 표시)가 있으면 익스텐션이 대기로 되돌리지 않는다.
+ * 이미 있는 파일의 status 와 reviewed 는 그대로 둔다(에이전트와 검수 화면이 파일에서 바꾼다. 편집용 원본의 값은 낡았을 수 있다).
  */
 export function writeItem(root: Dir, item: Item, create = false, fields?: ItemEditField[]): Promise<ItemSummary> {
   return serial(async () => {
@@ -436,7 +441,11 @@ export function writeItem(root: Dir, item: Item, create = false, fields?: ItemEd
       sent: fields.includes('sent') ? item.sent : summary.sent,
       evidence: { ...item.evidence, note: fields.includes('note') ? item.evidence.note : summary.note },
     } : item;
-    const keep = existing && statusOf(existing) === '완료' && edited.status === '대기' ? { ...edited, status: '완료' as const } : edited;
+    const keep = {
+      ...edited,
+      status: existing ? statusOf(existing) : edited.status,
+      reviewed: (summary && summary.reviewed) || undefined,
+    };
     const assets = (await getDir(dir, [ASSETS_DIR], true))!;
     const shot = `${padId(item.id)}.png`;
     if (item.evidence.screenshot) await writeFile(assets, shot, dataUrlToBlob(item.evidence.screenshot));
@@ -482,21 +491,39 @@ export async function listItems(root: Dir): Promise<ItemSummary[]> {
   return out.sort((a, b) => a.id - b.id);
 }
 
+/** 항목의 그림: 담을 때 찍은 화면과 검수할 때 다시 찍은 화면 */
+const itemShots = (id: number) => [itemAssetPath(id), itemAfterAssetPath(id)].map((path) => path.slice(ASSETS_DIR.length + 1));
+
+/** md 를 text 로 옮겨 쓰고 그림도 함께 옮긴다. 원래 파일은 새 자리에 모두 쓴 뒤에 지운다 */
+async function relocateItem(root: Dir, id: number, toArchive: boolean, text: string): Promise<void> {
+  const from = (await itemsDir(root, !toArchive, true))!;
+  const to = (await itemsDir(root, toArchive, true))!;
+  const name = itemFileName(id);
+  if (await exists(to, name, 'file')) throw new Error(`항목 #${padId(id)} 파일이 ${toArchive ? '보관함' : '대기 목록'}에 이미 있습니다.`);
+  const fromAssets = await getDir(from, [ASSETS_DIR], false);
+  const shots: string[] = [];
+  for (const shot of itemShots(id)) {
+    if (!fromAssets || !(await exists(fromAssets, shot, 'file'))) continue;
+    await writeFile((await getDir(to, [ASSETS_DIR], true))!, shot, await (await fromAssets.getFileHandle(shot)).getFile());
+    shots.push(shot);
+  }
+  await writeFile(to, name, text);
+  await from.removeEntry(name);
+  for (const shot of shots) await fromAssets!.removeEntry(shot);
+}
+
+async function readItemNow(root: Dir, id: number, archived: boolean): Promise<string> {
+  const dir = await itemsDir(root, archived, false);
+  const text = dir && (await readText(dir, itemFileName(id)));
+  if (!text) throw new Error(`항목 #${padId(id)} 파일을 찾을 수 없습니다.`);
+  return text;
+}
+
 /** 보관(archived=true)·되돌리기(false): md 와 스크린샷을 옮긴다. 되돌리면 상태를 대기로 */
 export function moveItem(root: Dir, id: number, toArchive: boolean): Promise<void> {
   return serial(async () => {
-    const from = (await itemsDir(root, !toArchive, true))!;
-    const to = (await itemsDir(root, toArchive, true))!;
-    const name = itemFileName(id);
-    const text = await readText(from, name);
-    if (text === null) throw new Error(`항목 #${padId(id)} 파일을 찾을 수 없습니다.`);
-    await writeFile(to, name, toArchive ? text : withStatus(text, '대기'));
-    await from.removeEntry(name);
-    const shot = `${padId(id)}.png`;
-    const fromAssets = await getDir(from, [ASSETS_DIR], false);
-    if (fromAssets && (await exists(fromAssets, shot, 'file'))) {
-      await moveFile(fromAssets, (await getDir(to, [ASSETS_DIR], true))!, shot);
-    }
+    const text = await readItemNow(root, id, !toArchive);
+    await relocateItem(root, id, toArchive, toArchive ? text : withField(withStatus(text, '대기'), 'reviewed'));
   });
 }
 
@@ -508,8 +535,66 @@ export function deleteItem(root: Dir, id: number, archived: boolean): Promise<vo
     const name = itemFileName(id);
     if (await exists(dir, name, 'file')) await dir.removeEntry(name);
     const assets = await getDir(dir, [ASSETS_DIR], false);
-    const shot = `${padId(id)}.png`;
-    if (assets && (await exists(assets, shot, 'file'))) await assets.removeEntry(shot);
+    for (const shot of itemShots(id)) {
+      if (assets && (await exists(assets, shot, 'file'))) await assets.removeEntry(shot);
+    }
+  });
+}
+
+// ---------- 검수 ----------
+
+/** 항목 md 전문과 그림. 파일이 없으면 null */
+export async function readItemFiles(root: Dir, id: number): Promise<{ text: string; before: Blob | null; after: Blob | null } | null> {
+  const dir = await itemsDir(root, false, false);
+  const text = dir && (await readText(dir, itemFileName(id)));
+  if (!text) return null;
+  const assets = await getDir(dir, [ASSETS_DIR], false);
+  const [before, after] = await Promise.all(
+    itemShots(id).map(async (shot) => (assets && (await exists(assets, shot, 'file')) ? (await assets.getFileHandle(shot)).getFile() : null)),
+  );
+  return { text, before, after };
+}
+
+/** 다시 찍은 화면을 저장한다. null 이면 지난번에 찍은 것을 지운다(옛 화면이 이번 결과로 보이지 않게) */
+export function writeAfterShot(root: Dir, id: number, dataUrl: string | null): Promise<void> {
+  return serial(async () => {
+    const dir = await itemsDir(root, false, false);
+    if (!dir) return;
+    const shot = itemShots(id)[1];
+    const assets = await getDir(dir, [ASSETS_DIR], dataUrl !== null);
+    if (!assets) return;
+    if (dataUrl !== null) await writeFile(assets, shot, dataUrlToBlob(dataUrl));
+    else if (await exists(assets, shot, 'file')) await assets.removeEntry(shot);
+  });
+}
+
+/** 항목 파일 하나를 바꾼 기록. 되돌릴 때 쓴다 */
+export interface ItemChange {
+  id: number;
+  before: string;
+  after: string;
+  archived: boolean;
+}
+
+/**
+ * 검수 대기 항목의 md 를 next 로 바꾸고, archive 면 보관함으로 옮긴다.
+ * seen 은 화면에 보여 준 전문이다. 그 사이 에이전트가 파일을 고쳤으면 아무것도 쓰지 않고 실패한다.
+ */
+export function changeItem(root: Dir, id: number, seen: string, next: string, archive: boolean): Promise<ItemChange> {
+  return serial(async () => {
+    if ((await readItemNow(root, id, false)) !== seen) throw new Error(`항목 #${padId(id)} 파일이 그 사이 바뀌었습니다.`);
+    if (archive) await relocateItem(root, id, true, next);
+    else await writeFile((await itemsDir(root, false, true))!, itemFileName(id), next);
+    return { id, before: seen, after: next, archived: archive };
+  });
+}
+
+/** changeItem 을 되돌린다. 그 뒤에 파일이 또 바뀌었으면 실패한다 */
+export function undoItemChange(root: Dir, change: ItemChange): Promise<void> {
+  return serial(async () => {
+    if ((await readItemNow(root, change.id, change.archived)) !== change.after) throw new Error(`항목 #${padId(change.id)} 파일이 그 사이 바뀌어 되돌리지 않았습니다.`);
+    if (change.archived) await relocateItem(root, change.id, false, change.before);
+    else await writeFile((await itemsDir(root, false, true))!, itemFileName(change.id), change.before);
   });
 }
 

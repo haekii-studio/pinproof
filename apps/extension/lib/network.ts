@@ -40,8 +40,10 @@ export function currentRoute(): string {
  * 돌려주는 함수는 지금 route에 들어온 뒤(문서 로드 또는 SPA 이동) 보낸 요청만 꺼낸다 —
  * 같은 route로 다시 들어오면 그 앞의 방문에서 보낸 요청은 빠진다.
  */
-export function installNetworkHook(): (route: string) => NetworkEntry[] {
+export function installNetworkHook(): ((route: string) => NetworkEntry[]) & { pending: () => number } {
   const buffer: { visit: number; entry: NetworkEntry }[] = [];
+  /** 아직 응답이 오지 않은 요청 수(자산·HMR 제외) */
+  let pending = 0;
   let visit = 0;
   let visitRoute = currentRoute();
   /** 경로·쿼리·해시가 바뀌면 새 방문으로 센다. */
@@ -78,8 +80,12 @@ export function installNetworkHook(): (route: string) => NetworkEntry[] {
     const v = visitNow();
     const start = performance.now();
     const absUrl = new URL(url, location.href).href;
+    const counted = shouldRecord(absUrl);
+    if (counted) pending++;
     try {
-      const res = await origFetch.call(this, input, init);
+      const res = await origFetch.call(this, input, init).finally(() => {
+        if (counted) pending--;
+      });
       if (shouldRecord(absUrl)) {
         const durationMs = Math.round(performance.now() - start);
         const ct = res.headers.get('content-type');
@@ -128,7 +134,9 @@ export function installNetworkHook(): (route: string) => NetworkEntry[] {
       m.start = performance.now();
       m.route = currentRoute();
       m.visit = visitNow();
+      pending++;
       this.addEventListener('loadend', () => {
+        pending--;
         let text = '';
         try {
           if (this.responseType === '' || this.responseType === 'text') text = this.responseText;
@@ -152,8 +160,9 @@ export function installNetworkHook(): (route: string) => NetworkEntry[] {
     return origSend.call(this, body);
   };
 
-  return (route) => {
+  const snapshot = (route: string) => {
     const v = visitNow();
     return buffer.filter((b) => b.visit === v && b.entry.route === route).map((b) => b.entry).slice(-50);
   };
+  return Object.assign(snapshot, { pending: () => pending });
 }
