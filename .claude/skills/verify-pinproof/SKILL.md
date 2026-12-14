@@ -13,6 +13,8 @@ PinProof 를 사람이 쓰듯 조작해 동작을 증명한다. 사용자가 만
 
 ## Launch
 
+모든 명령은 저장소 루트에서 실행한다. 확장 코드 · 빌드 · 증거는 `apps/extension` 아래에 있고, 의존성은 루트의 `node_modules` 에 있다.
+
 ```bash
 node .claude/skills/verify-pinproof/scripts/doctor.mjs                    # 먼저 점검
 node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여정 실행, exit 0 이면 통과
@@ -20,9 +22,9 @@ node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여�
 
 `launch()`(scripts/harness.mjs)가 하는 일:
 
-1. 빌드 잠금(`test-results/verify/.build.lock`) 아래에서 `PINPROOF_E2E=1` 로 `wxt build` 를 돌려 `.output-e2e/chrome-mv3` 를 만들고, 실행별 임시 폴더(`%TEMP%\pinproof-verify-XXXXXX\ext`)로 복사해 그 복사본을 올린다. 일반 `npm run build` 는 `.output` 에 쓰고 `<all_urls>` 도 없어서 검증에 쓰이지 않는다. 빌드는 1~2초 걸린다.
-2. 127.0.0.1 의 빈 포트에 fixture 서버를 띄운다. `tests/e2e/fixture/index.html` 을 모든 경로에 주고, `/api/nodes` 는 200, `/api/forbidden` 은 403 을 준다. 띄워 둔 실제 앱을 쓰려면 `launch({ url: 'http://localhost:5173', start: '/' })` 처럼 넘긴다.
-3. 임시 폴더의 새 프로필로 Playwright Chromium(`channel: 'chromium'`, 기본 headless, `HEADED=1` 이면 창이 보인다)에 확장을 올린다. 기존 E2E(`tests/e2e/run.mjs`)와 같은 브라우저다. 앱 탭을 연 뒤, 사이드 패널을 팝업 창(`sidepanel.html?tab=<탭 id>&opfs=1`)으로 연다.
+1. 빌드 잠금(`apps/extension/test-results/verify/.build.lock`) 아래에서 `PINPROOF_E2E=1` 로 `wxt build` 를 돌려 `apps/extension/.output-e2e/chrome-mv3` 를 만들고, 실행별 임시 폴더(`%TEMP%\pinproof-verify-XXXXXX\ext`)로 복사해 그 복사본을 올린다. 일반 `npm run build:ext` 는 `apps/extension/.output` 에 쓰고 `<all_urls>` 도 없어서 검증에 쓰이지 않는다. 빌드는 1~2초 걸린다.
+2. 127.0.0.1 의 빈 포트에 fixture 서버를 띄운다. `apps/extension/tests/e2e/fixture/index.html` 을 모든 경로에 주고, `/api/nodes` 는 200, `/api/forbidden` 은 403 을 준다. 띄워 둔 실제 앱을 쓰려면 `launch({ url: 'http://localhost:5173', start: '/' })` 처럼 넘긴다.
+3. 임시 폴더의 새 프로필로 Playwright Chromium(`channel: 'chromium'`, 기본 headless, `HEADED=1` 이면 창이 보인다)에 확장을 올린다. 기존 E2E(`apps/extension/tests/e2e/run.mjs`)와 같은 브라우저다. 앱 탭을 연 뒤, 사이드 패널을 팝업 창(`sidepanel.html?tab=<탭 id>&opfs=1`)으로 연다.
 
 준비 완료: `launch()` 가 돌아오면 패널이 열려 있다. `connect()` 뒤 `.cat.current` 가 보이면 담을 수 있다. 앱 페이지의 툴바(`pinproof-overlay .tb`)는 패널이 열려 있을 때만 뜬다.
 
@@ -33,11 +35,11 @@ node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여�
 `node .claude/skills/verify-pinproof/scripts/doctor.mjs` 는 읽기 전용이다. 처음 돌리기 전, 이상한 일이 생긴 뒤, 여정이 실패한 뒤에 돌린다.
 
 - 필수(하나라도 실패하면 exit 1): Node 18 이상, wxt 설치(`npm ci`), fixture 파일, Playwright Chromium(없으면 `npx playwright install chromium`, `%LOCALAPPDATA%\ms-playwright` 에 약 150MB)
-- 경고: E2E 빌드 상태(없음 · `<all_urls>` 없음 · 소스보다 오래됨), 빌드 잠금, 남은 임시 폴더, 임시 폴더를 쓰는 프로세스, `tests/e2e/run.mjs` 실행 중 여부
+- 경고: E2E 빌드 상태(없음 · `<all_urls>` 없음 · 소스보다 오래됨), 빌드 잠금, 남은 임시 폴더, 임시 폴더를 쓰는 프로세스, `apps/extension/tests/e2e/run.mjs` 실행 중 여부
 
 ## Drive
 
-`scripts/journeys/_template.mjs` 를 복사해 여정을 만든다. 기능별 조작 순서와 선택자는 `features/` 의 기능 파일을 따르고, 더 많은 예는 기존 E2E 의 같은 구역(`tests/e2e/run.mjs` 의 `// ---------- <구역> ----------`)에 있다. 선택자는 data 속성 · ARIA 역할과 이름을 클래스보다 먼저 쓴다.
+`scripts/journeys/_template.mjs` 를 복사해 여정을 만든다. 기능별 조작 순서와 선택자는 `features/` 의 기능 파일을 따르고, 더 많은 예는 기존 E2E 의 같은 구역(`apps/extension/tests/e2e/run.mjs` 의 `// ---------- <구역> ----------`)에 있다. 선택자는 data 속성 · ARIA 역할과 이름을 클래스보다 먼저 쓴다.
 
 `launch()` 가 돌려주는 손잡이:
 
@@ -61,7 +63,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여�
 
 ## Evidence
 
-증거는 `test-results/verify/<실행 ID>/` 에 남는다. gitignore 대상이고, `close()` 와 `cleanup.mjs` 는 이 폴더를 지우지 않는다.
+증거는 `apps/extension/test-results/verify/<실행 ID>/` 에 남는다. gitignore 대상이고, `close()` 와 `cleanup.mjs` 는 이 폴더를 지우지 않는다.
 
 - `steps.log`: 단계와 검사(✔ · ✘) 기록
 - `NN-<이름>-app.png` · `NN-<이름>-panel.png`: 순번을 붙인 앱 · 패널 스크린샷
@@ -92,15 +94,15 @@ node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여�
 | `scripts/journeys/_template.mjs` | 복사해서 새 여정을 만든다 |
 | `scripts/harness.mjs` | 여정이 import 하는 라이브러리(`launch` · `checker` · `listProcesses`) |
 
-## 전체 회귀(tests/e2e/run.mjs)
+## 전체 회귀(apps/extension/tests/e2e/run.mjs)
 
 기존 E2E 는 196개 검사로 거의 모든 기능을 끝까지 돈다. Git Bash 에서 아래처럼 돌린다.
 
 ```bash
-PINPROOF_E2E=1 npx wxt build && node tests/e2e/run.mjs
+(cd apps/extension && PINPROOF_E2E=1 npx wxt build && node tests/e2e/run.mjs)
 ```
 
-- Windows 에서 `npm run test:e2e` 는 cmd 가 `PINPROOF_E2E=1` 문법을 몰라 바로 실패한다(`'PINPROOF_E2E' is not recognized`).
+- Windows 에서 `npm --workspace=@pinproof/extension run test:e2e` 는 cmd 가 `PINPROOF_E2E=1` 문법을 몰라 바로 실패한다(`'PINPROOF_E2E' is not recognized`).
 - run.mjs 머리 주석의 `npm run build && node tests/e2e/run.mjs` 는 `.output` 을 만들어서 맞지 않다. 위 명령을 쓴다.
 - 포트 5199 와 `.e2e-profile` 이 고정이라 두 개를 동시에 돌릴 수 없다. 또 run.mjs 는 `.output-e2e` 원본을 올리므로, 여정과 동시에 돌리면 여정의 빌드가 그 폴더를 지운다. 여정과 run.mjs 는 번갈아 돌린다.
 

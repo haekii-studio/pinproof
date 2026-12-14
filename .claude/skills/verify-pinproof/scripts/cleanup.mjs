@@ -1,7 +1,7 @@
 /**
  * 비정상 종료(타임아웃 · Ctrl+C · 예외로 close() 를 못 탄 경우)로 남은 것을 치운다.
  * 프로세스는 이름으로 끄지 않는다. 명령줄에 실행별 임시 폴더 토큰(pinproof-verify-)이 든 것, 즉 여정이 띄운 것만 끈다.
- * 증거 폴더(test-results/verify/)는 건드리지 않는다. 돌고 있는 여정이 있으면 그 여정도 끊기므로, 여정이 없을 때만 쓴다.
+ * 증거 폴더(apps/extension/test-results/verify/)는 건드리지 않는다. 돌고 있는 여정이 있으면 그 여정도 끊기므로, 여정이 없을 때만 쓴다.
  * 사용: node .claude/skills/verify-pinproof/scripts/cleanup.mjs
  */
 import fs from 'node:fs';
