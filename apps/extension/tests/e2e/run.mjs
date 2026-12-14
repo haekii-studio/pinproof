@@ -559,12 +559,30 @@ try {
   clip = await panel.evaluate(() => window.__clip);
   check(clip.includes('items/001.md') && !clip.includes('items/009.md'), '항목 하나만 프롬프트 복사');
 
-  // ---------- 완료 → 자동 보관 → 되돌리기 ----------
+  // ---------- 완료 → 검수 대기 → 승인 → 되돌리기 ----------
+  // 촬영과 전후 비교는 .claude/skills/verify-pinproof/scripts/journeys/review.mjs 가 본다. 여기서는 승인과 보관만 본다
+  const waitingTicket = panel.locator('.review-ticket');
+  /** 완료로 바꾼 항목을 검수 탭에서 승인해 보관한다 */
+  const approve = async (...ids) => {
+    const tab = await ctx.newPage();
+    await tab.goto(`chrome-extension://${extId}/review.html?origin=${encodeURIComponent(new URL(app.url()).origin)}`);
+    for (const id of ids) {
+      await tab.locator('.stub', { hasText: String(id).padStart(3, '0') }).click();
+      await tab.getByRole('button', { name: /^승인 / }).click();
+      await tab.locator('.said', { hasText: '승인했습니다' }).waitFor();
+      await tab.locator('.stub.done', { hasText: String(id).padStart(3, '0') }).waitFor();
+    }
+    await tab.close();
+    await panel.waitForTimeout(600);
+  };
   await agentEdit('.pinproof/items/003.md', { done: true, append: '\n## 처리 기록\n- 원인: 에이전트가 처리\n' });
   await panel.waitForTimeout(5800); // 목록 주기 갱신(5초)으로 완료 감지
-  check((await readOpfs('.pinproof/items/003.md')) === null && (await readOpfs('.pinproof/items/archive/003.md'))?.includes('status: 완료'), '에이전트가 status: 완료로 바꾸면 items/archive/ 로 자동 보관');
-  check((await readOpfs('.pinproof/items/archive/assets/')) === '003.png', '자동 보관: 스크린샷도 이동');
-  check((await panel.evaluate(() => window.__notices)).some((t) => t.includes('보관함')), '자동 보관을 알림으로 알려줌');
+  check((await item(3)).includes('status: 완료') && !(await panel.locator('.section.archive').count()), '에이전트가 status: 완료로 바꿔도 승인하기 전에는 보관하지 않음');
+  check((await waitingTicket.locator('.review-count').textContent()) === '1건' && (await waitingTicket.locator('li').allTextContents()).join() === '003', '완료한 항목이 검수 대기에 개수와 번호로 보임');
+  await approve(3);
+  check((await readOpfs('.pinproof/items/003.md')) === null && /^reviewed: \d{4}-/m.test((await readOpfs('.pinproof/items/archive/003.md')) ?? ''), '승인하면 승인한 시각을 남기고 items/archive/ 로 보관');
+  check((await readOpfs('.pinproof/items/archive/assets/')) === '003.png', '승인: 스크린샷도 이동');
+  check((await waitingTicket.count()) === 0, '검수할 항목이 없으면 검수 대기 구역이 사라짐');
   check((await rows().count()) === 8, '보관한 항목은 카테고리 목록에서 빠짐');
   const archive = panel.locator('.section.archive');
   await archive.locator('.section-head').click();
@@ -573,12 +591,10 @@ try {
   check((await archive.locator('.ev .tag').first().textContent()) === '데이터 정합성', '보관함 줄에 카테고리 표시');
   await archive.getByRole('button', { name: '되돌리기' }).click();
   await panel.waitForTimeout(500);
-  check((await item(3)).includes('status: 대기') && (await item(3)).includes('- 원인: 에이전트가 처리') && (await readOpfs('.pinproof/items/archive/003.md')) === null, '되돌리기: 대기로 바꿔 items/ 로(처리 기록은 남김)');
-  await panel.waitForTimeout(5800);
-  check((await readOpfs('.pinproof/items/003.md')) !== null, '되돌린 항목은 다시 자동 보관되지 않음');
+  check((await item(3)).includes('status: 대기') && (await item(3)).includes('- 원인: 에이전트가 처리') && !/^reviewed:/m.test(await item(3)) && (await readOpfs('.pinproof/items/archive/003.md')) === null, '되돌리기: 승인한 시각을 지우고 대기로 바꿔 items/ 로(처리 기록은 남김)');
   // 보관함에서 삭제
   await agentEdit('.pinproof/items/009.md', { done: true });
-  await panel.waitForTimeout(5800);
+  await approve(9);
   if ((await archive.locator('.section-head').getAttribute('aria-expanded')) !== 'true') await archive.locator('.section-head').click();
   await archive.locator('.ev').first().locator('.ev-head').click();
   await archive.getByRole('button', { name: '삭제', exact: true }).click();
@@ -591,7 +607,7 @@ try {
   const oldYear = old.getFullYear() === now.getFullYear() ? '' : `${old.getFullYear()}`;
   await agentEdit('.pinproof/items/007.md', { done: true, sent: `${old.getFullYear()}-${p2(old.getMonth() + 1)}-${p2(old.getDate())}T10:00`, category: '다른 묶음' });
   await agentEdit('.pinproof/items/008.md', { done: true });
-  await panel.waitForTimeout(5800);
+  await approve(7, 8);
   if ((await archive.locator('.section-head').getAttribute('aria-expanded')) !== 'true') await archive.locator('.section-head').click();
   const todayLabel = `${now.getMonth() + 1}월 ${now.getDate()}일`;
   const oldLabel = `${oldYear && `${oldYear}년 `}${old.getMonth() + 1}월 ${old.getDate()}일`;
