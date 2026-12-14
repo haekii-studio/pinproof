@@ -350,6 +350,9 @@ code, .mono { font-family: var(--font-mono); font-size: 12px; }
 /* 경고: 주황 대신 굵은 글자 + 앞의 느낌표 */
 .notice.warn { font-weight: 600; }
 .notice.warn::before { content: "! "; font-weight: 800; }
+/* 버전: 내용이 짧으면 패널 바닥에 붙는다. 바닥 구역(.panel-foot)이 있으면 남는 공간은 그쪽이 가져간다 */
+.version { margin: auto 0 0; font-size: var(--text-label); line-height: 1.5; color: var(--color-ink-soft); }
+.panel-foot + .version { margin-top: 0; }
 @keyframes pp-notice-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {

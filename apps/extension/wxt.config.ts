@@ -1,4 +1,6 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'wxt';
+import { readBuildCommit } from './build-commit';
 
 /**
  * 화면 캡처(chrome.tabs.captureVisibleTab)는 사이트 권한만으로는 안 되고 activeTab 또는 <all_urls>가 필요하다.
@@ -11,6 +13,10 @@ const e2e = process.env.PINPROOF_E2E === '1';
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   outDir: e2e ? '.output-e2e' : '.output',
+  // 패널이 보여줄 빌드 커밋. 버전 숫자는 package.json 의 값이 manifest 로 들어간다
+  vite: () => ({
+    define: { __BUILD_COMMIT__: JSON.stringify(readBuildCommit(fileURLToPath(new URL('../..', import.meta.url)))) },
+  }),
   manifest: {
     // 확장 ID 고정용 공개키(ID: cjhefepniacmcgnhmfheajiiehbbiclo). 폴더를 옮겨도 ID가 바뀌지 않아 폴더 연결·작성 중 기록이 유지된다.
     // Chrome 웹스토어에 올릴 때는 이 줄을 빼야 한다(스토어가 자체 키를 쓴다).
