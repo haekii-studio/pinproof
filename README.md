@@ -70,3 +70,7 @@ npm run dev:web   # http://localhost:4420
 | `apps/extension` | Chrome 확장프로그램 (WXT · React 19) |
 | `apps/web` | 소개 페이지와 아카이브 스튜디오 (Vite · TanStack Router) |
 | `packages/shared` | `.pinproof/` 타입, 마크다운 파서 · 렌더러, 디자인 토큰, 글꼴 |
+
+## 라이선스
+
+PinProof의 코드는 [MIT 라이선스](LICENSE)로 배포합니다. 함께 들어 있는 Paperlogy 글꼴에는 [SIL Open Font License 1.1](packages/shared/fonts/OFL.txt)이 적용됩니다.
