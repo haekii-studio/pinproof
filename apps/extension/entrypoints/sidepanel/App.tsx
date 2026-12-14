@@ -1060,7 +1060,7 @@ function Archive({ bn }: { bn: PinProof }) {
         <FilterSelect label="기간" value={period} init="all" options={PERIODS} onChange={setPeriod} />
       </div>
       <p className="muted small">
-        처리 완료된 항목이 여기로 옮겨집니다. 되돌리면 다시 대기 항목이 되고, 삭제하기 전까지 <code>.pinproof/items/archive/</code>에 남습니다.
+        검수에서 승인한 항목이 여기로 옮겨집니다. 되돌리면 다시 대기 항목이 되고, 삭제하기 전까지 <code>.pinproof/items/archive/</code>에 남습니다.
       </p>
       {shown.length === 0 ? (
         <FilterEmpty conds={[picked, period !== 'all' && `${BASIS_LABEL[basis]} ${PERIOD_LABEL[period]}`].filter((c): c is string => !!c)} onClear={clear} />

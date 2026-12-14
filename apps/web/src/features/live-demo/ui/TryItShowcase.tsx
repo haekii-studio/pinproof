@@ -99,7 +99,7 @@ const BUNDLE_OPTIONS: {
   },
   {
     id: 'archived',
-    label: '처리 후 자동 아카이빙 완료',
+    label: '검수 후 아카이빙 완료',
     desc: '에이전트가 status: 완료와 ## 처리 기록을 남기면 검수 후 보관함 이동',
     issueTitle: 'ISSUE-104 · .pinproof/items/archive/ 이동됨',
     categories: ['데이터 정합성', 'UI·UX 개선'],
