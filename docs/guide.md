@@ -113,7 +113,7 @@ claude.ai나 다른 에이전트에는 패널의 **프롬프트 복사**로 붙�
 모든 프로젝트에서 쓰고 싶으면 익스텐션 대신 개인 설정에 직접 둘 수도 있습니다:
 
 ```bash
-mkdir -p ~/.claude/skills/trace-screen-data && curl -fsSL https://raw.githubusercontent.com/khk9562/pinproof/main/apps/extension/skills/trace-screen-data/SKILL.md -o ~/.claude/skills/trace-screen-data/SKILL.md
+mkdir -p ~/.claude/skills/trace-screen-data && curl -fsSL https://raw.githubusercontent.com/haekii-studio/pinproof/main/apps/extension/skills/trace-screen-data/SKILL.md -o ~/.claude/skills/trace-screen-data/SKILL.md
 ```
 
 ### 처리 절차(WORKFLOW.md) 업데이트
