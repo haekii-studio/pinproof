@@ -17,6 +17,13 @@ export default defineConfig({
   vite: () => ({
     define: { __BUILD_COMMIT__: JSON.stringify(readBuildCommit(fileURLToPath(new URL('../..', import.meta.url)))) },
   }),
+  zip: { artifactTemplate: 'pinproof-{{packageVersion}}.zip' },
+  hooks: {
+    // MIT 라이선스는 사본에 저작권 표시와 전문을 넣도록 요구한다. 저장소 루트의 파일을 빌드 결과에 넣는다
+    'build:publicAssets': (_wxt, files) => {
+      files.push({ absoluteSrc: fileURLToPath(new URL('../../LICENSE', import.meta.url)), relativeDest: 'LICENSE' });
+    },
+  },
   manifest: {
     // 확장 ID 고정용 공개키(ID: cjhefepniacmcgnhmfheajiiehbbiclo). 폴더를 옮겨도 ID가 바뀌지 않아 폴더 연결·작성 중 기록이 유지된다.
     // Chrome 웹스토어에 올릴 때는 이 줄을 빼야 한다(스토어가 자체 키를 쓴다).

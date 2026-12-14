@@ -1,0 +1,96 @@
+name: 릴리스
+
+# 태그를 올리는 순서와 실패했을 때 다시 시도하는 방법은 docs/release.md 에 있다.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# 같은 태그의 실행이 겹치면 차례로 실행한다. 공개하는 도중에 멈추지 않도록 앞선 실행을 취소하지 않는다.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # 외부 패키지의 코드를 실행하는 작업이라 읽기 권한만 준다.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # 태그의 커밋이 main 에 있는지 보려면 전체 이력이 필요하다
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: 태그 확인
+        run: .github/scripts/check-release-tag.sh "$GITHUB_REF_NAME"
+
+      - name: 설치
+        run: npm ci
+
+      - name: 타입 검사
+        run: npm run compile
+
+      - name: 단위 테스트
+        run: npm test
+
+      - name: 웹사이트 빌드
+        run: npm run build:web
+
+      - name: 확장프로그램 빌드와 압축
+        run: npm run zip:ext
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension-zip
+          path: apps/extension/.output/pinproof-*.zip
+          if-no-files-found: error
+          # 전체를 다시 실행하면 앞선 실행이 올린 파일을 바꾼다
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension-zip
+
+      - name: 릴리스 공개
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # 태그를 지우고 다른 커밋에 다시 올린 뒤 옛 실행을 다시 실행하면, 태그와 zip 의 커밋이 달라진다
+          tagged=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
+          if [[ "$tagged" != "$GITHUB_SHA" ]]; then
+            echo "::error::$TAG 태그가 이 실행의 커밋($GITHUB_SHA)이 아니라 $tagged 를 가리킵니다."
+            exit 1
+          fi
+
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.TAG) | "\(.id) \(.draft)"')
+          if grep -q ' false$' <<< "$releases"; then
+            echo "::notice::$TAG 릴리스가 이미 공개되어 있어 그대로 둡니다."
+            exit 0
+          fi
+
+          # 앞선 실행이 도중에 끊겨 남은 초안을 지운다. 태그는 지우지 않는다
+          while read -r id _; do
+            [[ -z "$id" ]] || gh api --method DELETE "repos/$GH_REPO/releases/$id"
+          done <<< "$releases"
+
+          # 파일을 함께 넘기면 초안을 만들고 첨부를 마친 뒤에 공개한다
+          gh release create "$TAG" "pinproof-${TAG#v}.zip" --verify-tag --generate-notes
