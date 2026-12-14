@@ -1,4 +1,5 @@
 import { Fragment, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import { Icon } from '@/components/Icon';
 import { SKILL_NAME } from '@/lib/templates';
 import { formatSize, padId, pagePath } from '@/lib/markdown';
 import { applyTheme, loadTheme, nextTheme, onThemeChange, THEME_KEY, THEME_LABEL, ThemePref } from '@/lib/theme';
@@ -75,6 +76,7 @@ export function App() {
           ))}
         </section>
       )}
+      {(bn.review.progress || (bn.connection === 'granted' && bn.review.waiting.length > 0)) && <ReviewTicket review={bn.review} />}
       {bn.connection === 'granted' && (
         <>
           <CategoryBar bn={bn} />
@@ -101,6 +103,75 @@ export function App() {
       <PanelVersion />
       <PanelPaste bn={bn} />
     </div>
+  );
+}
+
+/**
+ * 검수 대기: 에이전트가 완료로 바꿨지만 아직 승인하지 않은 항목. 번호표 한 장이 항목 하나이고, 찍는 동안에는 찍은 만큼 채워진다.
+ * 이미 찍은 항목이 있으면 남은 것부터 이어 찍는다
+ */
+function ReviewTicket({ review: { waiting, progress, shotCount, start, stop, openReview } }: { review: PinProof['review'] }) {
+  const ids = progress?.ids ?? waiting.map((s) => s.id);
+  const noteOf = (id: number) => waiting.find((s) => s.id === id)?.note || '메모 없음';
+  const rest = waiting.length - shotCount;
+  return (
+    <section className="cat review-ticket" aria-label="검수 대기">
+      <div className="cat-head">
+        <h2 className="cat-name">검수 대기</h2>
+        <span className="review-count">{progress ? `${progress.done} / ${ids.length}` : `${waiting.length}건`}</span>
+      </div>
+      <ul
+        className="review-strip"
+        {...(progress
+          ? { role: 'progressbar', 'aria-label': '수정 후 화면 찍기', 'aria-valuemin': 0, 'aria-valuemax': ids.length, 'aria-valuenow': progress.done }
+          : { 'aria-label': '검수할 항목 번호' })}
+      >
+        {ids.map((id, i) => (
+          <li key={id} title={noteOf(id)} className={!progress ? '' : i < progress.done ? 'shot' : i === progress.done ? 'now' : ''}>
+            {padId(id)}
+          </li>
+        ))}
+      </ul>
+      {progress ? (
+        <>
+          <p className="muted small review-say">
+            <span className="mono">{progress.page}</span> 화면을 찍고 있습니다. 끝날 때까지 앱 탭을 그대로 두세요.
+          </p>
+          <button className="btn block" disabled={progress.stopping} onClick={stop}>
+            {progress.stopping ? '멈추는 중' : '중지'}
+          </button>
+        </>
+      ) : shotCount === 0 ? (
+        <>
+          <p className="muted small review-say">에이전트가 고쳤다고 표시한 항목입니다. 앱 탭에서 수정 후 화면을 찍은 뒤 검수 탭을 엽니다.</p>
+          <button className="btn primary block" onClick={() => start()}>
+            검수 시작
+          </button>
+        </>
+      ) : rest > 0 ? (
+        <>
+          <p className="muted small review-say">
+            {shotCount}건은 수정 후 화면을 찍었고 {rest}건이 남았습니다.
+          </p>
+          <button className="btn primary block" onClick={() => start()}>
+            남은 {rest}건 찍기
+          </button>
+          <button className="btn block" onClick={() => openReview()}>
+            찍은 화면으로 검수하기
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="muted small review-say">수정 후 화면을 모두 찍었습니다.</p>
+          <button className="btn primary block" onClick={() => openReview()}>
+            검수 이어서 하기
+          </button>
+          <button className="btn block" onClick={() => start(true)}>
+            화면 다시 찍기
+          </button>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -133,26 +204,6 @@ function PinLogo({ size = 18 }: { size?: number }) {
         <path className="pp-needle" d="M64 70V121" />
         <path className="pp-body" fill="currentColor" d="M46 6H82A10 10 0 0 1 82 26H80L77 54H92A10 10 0 0 1 92 74H36A10 10 0 0 1 36 54H51L48 26H46A10 10 0 0 1 46 6Z" />
       </g>
-    </svg>
-  );
-}
-
-/** 선 아이콘(24 격자, Lucide 모양). 색은 currentColor */
-const ICON_PATHS = {
-  chevron: ['m6 9 6 6 6-6'],
-  basket: ['m15 11-1 9', 'm19 11-4-7', 'M2 11h20', 'm3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4', 'M4.5 15.5h15', 'm5 11 4-7', 'm9 11 1 9'],
-  pencil: ['M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z', 'm15 5 4 4'],
-  trash: ['M3 6h18', 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6', 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'],
-  check: ['M20 6 9 17l-5-5'],
-  plus: ['M5 12h14', 'M12 5v14'],
-};
-
-function Icon({ name, size = 16, className }: { name: keyof typeof ICON_PATHS; size?: number; className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {ICON_PATHS[name].map((d) => (
-        <path key={d} d={d} />
-      ))}
     </svg>
   );
 }
@@ -495,7 +546,8 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
           </button>
         )}
         <button
-          className={`btn cat-copy ${current ? 'primary' : ''}`}
+          // 검수할 항목이 있으면 진한 버튼은 검수 쪽 하나만 둔다
+          className={`btn cat-copy ${current && bn.review.waiting.length === 0 ? 'primary' : ''}`}
           disabled={views.length === 0}
           onClick={() => bn.copyCategory(name)}
           title={

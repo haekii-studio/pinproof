@@ -24,9 +24,11 @@ import {
 import type { SkillStatus, WorkflowStatus } from '@/lib/fs';
 import { SKILL_NAME } from '@/lib/templates';
 import { copyPrompt, itemFileName, itemsPrompt, padId, pagePath, sameTarget } from '@/lib/markdown';
-import { EvidenceEdit, MarkerInfo, OverlayState, PANEL_PORT, PortToContent, ToContent, ToPanel } from '@/lib/messages';
+import { EvidenceEdit, MarkerInfo, OverlayState, PANEL_PORT, PortToContent, REVIEW_CHANNEL, ToContent, ToPanel } from '@/lib/messages';
 import { evidenceFromTransfer } from '@/lib/paste';
 import { DEFAULT_CATEGORY, Evidence, Item, ItemEditField, ItemSummary, PendingItemSave, RecordSummary } from '@/lib/types';
+import { nowStamp } from '@/lib/stamp';
+import { useReviewRun } from './useReviewRun';
 
 export type Connection = 'none' | 'prompt' | 'granted';
 
@@ -34,12 +36,6 @@ const params = new URLSearchParams(location.search);
 /** e2e 테스트용: ?tab=<id> 로 대상 탭 고정, ?opfs=1 로 폴더 대신 OPFS 사용 */
 const FIXED_TAB = params.get('tab') ? Number(params.get('tab')) : null;
 const USE_OPFS = params.get('opfs') === '1';
-
-function nowStamp(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
 
 /** 패널에 보이는 항목: 파일 요약(상태·넘김·처리 기록) + 이 브라우저의 편집용 원본(증거 전체, 다른 주소면 없음) */
 export interface ItemView {
@@ -114,13 +110,15 @@ export function usePinProof() {
   const pendingFlash = useRef<{ url: string; selector: string; uid: string } | null>(null);
   const portRef = useRef<chrome.runtime.Port | null>(null);
 
-  /** 패널 목록: 이 주소에서 만든 대기 항목 / 다른 주소의 대기 항목(읽기 전용) / 보관함 */
+  /** 패널 목록: 이 주소에서 만든 대기 항목 / 다른 주소의 대기 항목(읽기 전용) / 검수 대기(완료했지만 승인 전, 주소와 상관없이) / 보관함 */
   const views = useMemo(() => {
     const view = (s: ItemSummary): ItemView => ({ summary: s, item: s.app === origin ? (models.get(s.id) ?? null) : null });
-    const mine = summaries.filter((s) => !s.archived && s.app === origin).map(view);
-    const others = summaries.filter((s) => !s.archived && s.app !== origin).map(view);
+    const pending = summaries.filter((s) => !s.archived && s.status === '대기');
+    const mine = pending.filter((s) => s.app === origin).map(view);
+    const others = pending.filter((s) => s.app !== origin).map(view);
+    const reviewing = summaries.filter((s) => !s.archived && s.status === '완료');
     const archived = summaries.filter((s) => s.archived).map(view);
-    return { mine, others, archived };
+    return { mine, others, reviewing, archived };
   }, [summaries, models, origin]);
 
   const nextNumber = useMemo(() => {
@@ -265,21 +263,14 @@ export function usePinProof() {
   }, [overlayState, postState]);
 
   // ---------- 앱(origin)별 상태 로드 ----------
-  /** 폴더를 읽는다: 옛 기록·항목·카테고리. 완료로 바뀐 항목은 바로 보관함으로 옮긴다 */
+  /** 폴더를 읽는다: 옛 기록·항목·카테고리. 완료로 바뀐 항목은 검수 대기로 남는다 */
   const refreshRecords = useCallback(async () => {
     const h = handleRef.current;
     if (!h) return;
     setPendingSaves(await db.listPendingSaves(h));
     if (!(await ensurePermission(h, false))) return;
     try {
-      let items = await listItems(h);
-      const done = items.filter((s) => !s.archived && s.status === '완료');
-      if (done.length) {
-        for (const s of done) await moveItem(h, s.id, true);
-        items = await listItems(h);
-        say(`처리 완료된 항목 ${done.map((s) => `#${padId(s.id)}`).join(', ')} 를 보관함으로 옮겼습니다.`);
-      }
-      setSummaries(items);
+      setSummaries(await listItems(h));
       setCategories(await readCategories(h));
       setRecords(await listRecords(h));
       setWorkflow(await workflowStatus(h));
@@ -428,6 +419,15 @@ export function usePinProof() {
     }, 5000);
     return () => window.clearInterval(t);
   }, [connection, refreshRecords]);
+
+  // 검수 탭에서 승인·반려하면 바로 다시 읽는다
+  useEffect(() => {
+    const channel = new BroadcastChannel(REVIEW_CHANNEL);
+    channel.onmessage = () => refreshRecords();
+    return () => channel.close();
+  }, [refreshRecords]);
+
+  const review = useReviewRun({ tabId, tabUrl, origin, folder: handleRef, waiting: views.reviewing, say });
 
   /** 지금 담을 카테고리(앱별로 기억) */
   const setCategory = useCallback(
@@ -690,18 +690,18 @@ export function usePinProof() {
   /**
    * 카테고리 삭제. 늘 한 번 묻는다.
    * 대기 항목이 있으면(다른 주소에서 담은 것 포함) 확인하면 그 항목(md·스크린샷·편집용 원본)까지 지운다.
-   * 보관함 항목은 지우지 않는다(카테고리 이름을 그대로 가짐).
+   * 검수 대기와 보관함 항목은 지우지 않는다(카테고리 이름을 그대로 가짐).
    */
   const deleteCategory = useCallback(
     async (name: string) => {
       const h = handleRef.current;
       if (!h || !origin || name === DEFAULT_CATEGORY) return;
-      const pending = summaries.filter((s) => !s.archived && s.category === name);
+      const pending = summaries.filter((s) => !s.archived && s.status === '대기' && s.category === name);
       if (
         !window.confirm(
           pending.length
-            ? `"${name}" 카테고리와 대기 항목 ${pending.length}개를 삭제할까요?\n\n항목의 md 파일과 스크린샷이 지워지며 되돌릴 수 없습니다. 보관함 항목은 그대로 남습니다.`
-            : `"${name}" 카테고리를 삭제할까요?\n\n대기 항목이 없는 카테고리입니다. 보관함 항목은 그대로 남습니다.`,
+            ? `"${name}" 카테고리와 대기 항목 ${pending.length}개를 삭제할까요?\n\n항목의 md 파일과 스크린샷이 지워지며 되돌릴 수 없습니다. 검수 대기와 보관함 항목은 그대로 남습니다.`
+            : `"${name}" 카테고리를 삭제할까요?\n\n대기 항목이 없는 카테고리입니다. 검수 대기와 보관함 항목은 그대로 남습니다.`,
         )
       )
         return;
@@ -1029,6 +1029,7 @@ export function usePinProof() {
     items: views.mine,
     otherItems: views.others,
     archivedItems: views.archived,
+    review,
     updateNote,
     moveItemTo,
     removeItem,

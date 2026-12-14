@@ -1,22 +1,9 @@
-/* 색·움직임·글자 토큰은 lib/tokens.css(무채색). 여기서는 패널만 쓰는 크기 별칭만 둔다 */
+/* 색·움직임·글자 토큰은 lib/tokens.css(무채색), 버튼과 초기화는 components/base.css. 여기서는 패널만 쓰는 크기 별칭만 둔다 */
 :root {
   --radius-s: var(--radius-paper);
   --radius: var(--radius-input);
   --radius-l: var(--radius-control);
-  --t: var(--dur-tap) var(--ease-out);
 }
-
-* { box-sizing: border-box; }
-html, body { margin: 0; background: var(--color-bg); color: var(--color-ink); }
-body { font: var(--text-body)/1.45 var(--font-sans); font-weight: 400; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; -webkit-tap-highlight-color: transparent; }
-button, input, textarea { font: inherit; color: inherit; }
-/* 포커스는 키보드로 옮겼을 때만. 마우스 클릭에는 테두리를 그리지 않는다 */
-:focus { outline: none; }
-:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
-code, .mono { font-family: var(--font-mono); font-size: 12px; }
-.muted { color: var(--color-ink-soft); }
-.small { font-size: var(--text-small); line-height: 1.5; }
-.strong { font-weight: 600; }
 
 .panel { display: flex; flex-direction: column; gap: 16px; padding: 12px 14px; min-height: 100vh; }
 
@@ -58,25 +45,8 @@ code, .mono { font-family: var(--font-mono); font-size: 12px; }
 .wf-update span { flex: 1; min-width: 0; }
 .wf-update .btn { height: 26px; padding: 0 10px; font-size: 12px; flex: none; }
 
-/* 버튼 */
-.btn {
-  height: 30px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--color-line); background: transparent;
-  cursor: pointer; font-weight: 500; transition: background var(--t), border-color var(--t), color var(--t), opacity var(--t), transform var(--t);
-}
-.btn:hover { background: var(--color-wash); }
-.btn:active { background: var(--color-wash-strong); transform: scale(0.96); }
-.btn.primary { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-inverse); font-weight: 600; }
-.btn.primary:hover { background: var(--color-ink); opacity: 0.88; }
-.btn.primary:active { background: var(--color-ink); transform: scale(0.97); }
-.btn.primary:focus-visible { outline-offset: 3px; }
-.btn.ghost { background: transparent; }
-.btn.block { width: 100%; }
 /* 주 동작(연결·켜기)은 조금 크게 누르게 */
-.btn.block, .conn-actions .btn { height: 36px; }
-/* 꺼진 버튼: 주 버튼도 채움을 빼고 옅은 테두리만 — 눌러도 아무 일 없음을 바로 알게. hover·눌림 효과도 끈다 */
-.btn:disabled, .btn:disabled:hover, .btn:disabled:active {
-  background: transparent; border-color: var(--color-line); color: var(--color-ink-faint); opacity: 1; transform: none; cursor: not-allowed;
-}
+.conn-actions .btn { height: 36px; }
 
 /* 담을 곳(카테고리): 바구니 아이콘 + 직접 만든 드롭다운 */
 .cat-bar { position: relative; display: flex; align-items: center; gap: 8px; }
@@ -161,17 +131,29 @@ code, .mono { font-family: var(--font-mono); font-size: 12px; }
   color: var(--color-ink); font-size: var(--text-label); font-weight: 700; letter-spacing: 0.08em; flex: none;
 }
 
+/* 검수 대기: 번호표를 항목 수만큼 늘어놓는다. 찍은 번호는 잉크로 채운다 */
+.review-ticket { --cat-line: 1.5px solid var(--color-ink); gap: 10px; background: var(--color-surface); }
+.review-ticket .cat-name { margin: 0; }
+.review-count { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.review-strip {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px 0; margin: 2px 0 0; padding: 0; list-style: none;
+  max-height: 118px; overflow-y: auto;
+}
+.review-strip li {
+  display: grid; place-items: center; height: 26px; border: 1px solid var(--color-line); border-right: 2px dotted var(--color-line-strong);
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background var(--t), color var(--t);
+}
+.review-strip li:last-child { border-right: 1px solid var(--color-line); }
+.review-strip .shot { background: var(--color-ink); color: var(--color-inverse); }
+.review-strip .now { background: var(--color-wash-strong); box-shadow: inset 0 0 0 1.5px var(--color-ink); }
+.review-say { margin: 0; text-wrap: pretty; word-break: keep-all; overflow-wrap: break-word; }
+
 .paste-zone {
   padding: 9px 10px; border: 1.5px dashed var(--color-line); border-radius: var(--radius-s); color: var(--color-ink-soft);
   font-size: 12px; text-align: center; cursor: text; background: var(--color-surface); transition: border-color var(--t), background var(--t);
 }
 .paste-zone:focus, .paste-zone.over { outline: none; border-color: var(--color-ink); color: var(--color-ink); background: var(--color-wash-strong); }
-/* 키 모양 상자: 아래 테두리를 두껍게 해 눌리는 키처럼 */
-.paste-zone kbd {
-  display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 6px; margin: 0 1px; vertical-align: 1px;
-  border: 1px solid var(--color-line-strong); border-bottom-width: 2px; border-radius: var(--radius-paper);
-  background: var(--color-bg); color: var(--color-ink); font: 600 11px/1 var(--font-mono);
-}
+.paste-zone kbd { margin: 0 1px; vertical-align: 1px; }
 
 /* 증거 한 줄 목록 */
 .ev-list { display: flex; flex-direction: column; margin: 2px -6px 0; }
