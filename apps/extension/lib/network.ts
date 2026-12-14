@@ -135,7 +135,7 @@ export function installNetworkHook(): ((route: string) => NetworkEntry[]) & { pe
       m.route = currentRoute();
       m.visit = visitNow();
       pending++;
-      this.addEventListener('loadend', () => {
+      const done = () => {
         pending--;
         let text = '';
         try {
@@ -155,7 +155,16 @@ export function installNetworkHook(): ((route: string) => NetworkEntry[]) & { pe
           route: m.route,
           time: Date.now(),
         });
-      });
+      };
+      // 같은 객체로 여러 번 보낼 수 있어 요청마다 한 번만 듣는다
+      this.addEventListener('loadend', done, { once: true });
+      try {
+        return origSend.call(this, body);
+      } catch (err) {
+        this.removeEventListener('loadend', done);
+        pending--;
+        throw err;
+      }
     }
     return origSend.call(this, body);
   };

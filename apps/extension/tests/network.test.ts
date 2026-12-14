@@ -143,4 +143,26 @@ describe('network request screen attribution', () => {
     browserEvents.dispatchEvent(new Event('hashchange'));
     expect(snapshot('/dashboard?tab=one#details')).toEqual([]);
   });
+
+  it('keeps the pending count right when an XHR object is reused', () => {
+    const snapshot = installNetworkHook();
+    const xhr = new FakeXHR();
+    for (let i = 0; i < 3; i++) {
+      xhr.open('GET', '/api/again');
+      xhr.send();
+      expect(snapshot.pending()).toBe(1);
+      xhr.complete('{}');
+      expect(snapshot.pending()).toBe(0);
+    }
+    expect(snapshot('/dashboard')).toHaveLength(3);
+  });
+
+  it('does not leave a pending request when XHR send throws', () => {
+    FakeXHR.prototype.send = () => { throw new Error('InvalidState'); };
+    const snapshot = installNetworkHook();
+    const xhr = new FakeXHR();
+    xhr.open('GET', '/api/broken');
+    expect(() => xhr.send()).toThrow('InvalidState');
+    expect(snapshot.pending()).toBe(0);
+  });
 });

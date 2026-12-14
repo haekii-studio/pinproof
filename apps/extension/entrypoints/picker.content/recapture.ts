@@ -91,10 +91,14 @@ export async function recapture(t: RecaptureTarget, tools: Tools): Promise<Recap
   let seen = '';
   let still = 0;
   let waitUntil = Date.now() + WAIT_MS;
+  let appeared = false;
   while (Date.now() < waitUntil) {
     const next = place(t);
-    // 대상이 나타나면, 나머지가 다 그려질 시간을 새로 준다
-    if (next && !found) waitUntil = Date.now() + WAIT_MS;
+    // 대상이 처음 나타나면, 나머지가 다 그려질 시간을 새로 준다
+    if (next && !appeared) {
+      appeared = true;
+      waitUntil = Date.now() + WAIT_MS;
+    }
     found = next;
     const look = JSON.stringify([next?.box, (next?.el ?? document.body).textContent]);
     const calm = look === seen && !animating() && (await tools.pendingRequests()) === 0;

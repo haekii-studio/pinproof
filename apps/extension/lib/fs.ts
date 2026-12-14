@@ -559,7 +559,8 @@ export async function readItemFiles(root: Dir, id: number): Promise<{ text: stri
 export function writeAfterShot(root: Dir, id: number, dataUrl: string | null): Promise<void> {
   return serial(async () => {
     const dir = await itemsDir(root, false, false);
-    if (!dir) return;
+    // 찍는 사이 승인해 보관한 항목이면 주인 없는 그림이 남는다
+    if (!dir || !(await exists(dir, itemFileName(id), 'file'))) return;
     const shot = itemShots(id)[1];
     const assets = await getDir(dir, [ASSETS_DIR], dataUrl !== null);
     if (!assets) return;

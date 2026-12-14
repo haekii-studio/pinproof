@@ -186,4 +186,14 @@ describe('md 한 줄 고치기', () => {
     expect(appendResult('본문\n\n', '- 반려')).toBe('본문\n\n## 처리 기록\n\n- 반려\n');
     expect(appendResult('본문\n\n## 처리 기록\n- 가\n', '- 반려')).toBe('본문\n\n## 처리 기록\n- 가\n\n- 반려\n');
   });
+
+  it('does not leave a retaken screenshot behind for an item approved meanwhile', async () => {
+    const root = new Directory();
+    await writeItem(root.handle(), item(1), true);
+    await moveItem(root.handle(), 1, true);
+    await writeAfterShot(root.handle(), 1, 'data:image/png;base64,QQ==');
+    const dir = await itemsDirectory(root);
+    const assets = dir.children.get('assets') as Directory | undefined;
+    expect(assets?.children.has('001-after.png') ?? false).toBe(false);
+  });
 });

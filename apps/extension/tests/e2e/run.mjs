@@ -537,7 +537,7 @@ try {
   const catCopy = current.locator('.cat-copy');
   check((await catCopy.textContent()) === '프롬프트 복사 (새 8)', `카테고리 복사 버튼에 새 항목 수: ${await catCopy.textContent()}`);
   await catCopy.click();
-  await panel.waitForTimeout(600);
+  await current.locator('.tag.sent').nth(7).waitFor({ timeout: 5000 }).catch(() => {});
   let clip = await panel.evaluate(() => window.__clip);
   check(clip.includes('"데이터 정합성" 카테고리의 아래 항목 8건') && clip.includes('`.pinproof/items/001.md`') && clip.includes('`.pinproof/items/008.md`'), '카테고리째 프롬프트: 대기 항목 파일을 하나하나 적음');
   check(/^sent: \d{4}-/m.test(await item(1)) && (await current.locator('.tag.sent').count()) === 8, '넘긴 항목엔 sent 시각과 "넘김" 표시');
@@ -968,7 +968,7 @@ try {
   await app.keyboard.press('Escape');
   await panel.waitForTimeout(500);
   await agentEdit(`.pinproof/items/${archiveRegressionName}`, { done: true, append: '\n## 처리 기록\n- 완료 검증 기록\n' });
-  await panel.waitForTimeout(5600);
+  await approve(archiveRegressionId);
   await openCatMenu();
   await catMenu.getByRole('button', { name: '"보관 검증" 이름 바꾸기', exact: true }).click();
   await panel.getByLabel('바꿀 이름').fill('보관 검증 변경');

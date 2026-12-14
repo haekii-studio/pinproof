@@ -75,7 +75,7 @@ async function judge(text: string, before: Blob, shot: RecapturedShot, target: R
   if (!shot.settled) return check('화면이 계속 바뀌어 다 그려지기 전에 찍었을 수 있습니다.');
   const width = capturedWidthOf(text);
   if (width !== undefined && width !== shot.viewportWidth) return check('담을 때와 창 폭이 달라 자동으로 비교하지 못했습니다.');
-  if (difference === 'scale') return check('담을 때와 화면 배율이 달라 자동으로 비교하지 못했습니다.');
+  if (difference === 'scale') return check('담은 자리의 크기나 화면 배율이 달라져 자동으로 비교하지 못했습니다.');
   if (difference === 'size' && !shot.aligned) return check('담을 때와 화면 안 위치가 달라 자동으로 비교하지 못했습니다.');
   if (typeof inside === 'number' && inside <= SAME_PIXELS) return check('담은 자리는 그대로이고 바로 옆만 바뀌었습니다.');
   // 이 기능이 없던 때 담은 글자에는 선택 강조색이 찍혀 있어, 글자가 그대로면 바뀐 것인지 알 수 없다

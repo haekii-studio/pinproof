@@ -194,7 +194,8 @@ export function useReview(origin: string) {
             failed.push(targets.length === 1 && e instanceof Error ? e.message : `#${padId(item.id)}`);
             continue;
           }
-          if (!verdict.ok) await clearSent(folder, item);
+          // 판정은 이미 파일에 남았으므로, 이 브라우저의 사본을 못 고쳐도 판정을 무르지 않는다
+          if (!verdict.ok) await clearSent(folder, item).catch((e) => console.warn('[PinProof] 넘김 시각 정리 실패', e));
         }
         const judged = new Map(latest.current.verdicts);
         changes.forEach((change) => judged.set(change.id, verdict));
