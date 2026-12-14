@@ -3,7 +3,11 @@ import { SKILL_NAME } from '@/lib/templates';
 import { formatSize, padId, pagePath } from '@/lib/markdown';
 import { applyTheme, loadTheme, nextTheme, onThemeChange, THEME_KEY, THEME_LABEL, ThemePref } from '@/lib/theme';
 import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, RecordSummary } from '@/lib/types';
+import { BuildCommit, versionLabel } from '@/lib/version';
 import { ItemView, PinProof, usePinProof } from './usePinProof';
+
+/** wxt.config.ts 가 빌드할 때 넣는 값 */
+declare const __BUILD_COMMIT__: BuildCommit;
 
 /** 테마 설정(시스템·라이트·다크). 페이지 위 오버레이도 같은 값을 따른다 */
 function useThemePref(): [ThemePref, () => void] {
@@ -46,6 +50,7 @@ export function App() {
             <p className="muted">개발 중인 앱 탭(http://localhost:포트 또는 127.0.0.1)을 열면 여기에 기록 도구가 나타납니다. 배포 주소는 그 탭에서 이 패널을 열어 켤 수 있습니다.</p>
           </div>
         )}
+        <PanelVersion />
       </div>
     );
   }
@@ -93,9 +98,15 @@ export function App() {
           )}
         </div>
       )}
+      <PanelVersion />
       <PanelPaste bn={bn} />
     </div>
   );
+}
+
+/** 지금 쓰는 빌드를 구분하는 줄. 연결 상태와 관계없이 패널 맨 아래에 둔다 */
+function PanelVersion() {
+  return <p className="version">버전 {versionLabel(chrome.runtime.getManifest().version, __BUILD_COMMIT__)}</p>;
 }
 
 /** 입력칸 밖에서 ⌘V 하면(패널에 포커스가 있을 때) 바로 증거로 담는다 */
