@@ -2,6 +2,8 @@
 
 `v<버전>` 태그를 올리면 GitHub Actions(`.github/workflows/release.yml`)가 확장프로그램을 빌드하고, `pinproof-<버전>.zip`을 첨부한 [릴리스](https://github.com/haekii-studio/pinproof/releases)를 공개합니다. 공개한 릴리스의 태그와 첨부 파일은 바꿀 수 없습니다.
 
+Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` 스킬이 아래 순서를 진행하고, 공개하기 전에 확인을 받습니다. "업데이트해줘"라고 요청하면 최신 `main`을 받아 내 빌드만 갱신합니다.
+
 ## 버전을 올리는 기준
 
 | 변경 | 올리는 자리 | 예 |
