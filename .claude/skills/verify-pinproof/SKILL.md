@@ -92,6 +92,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여�
 | `scripts/cleanup.mjs` | `node .claude/skills/verify-pinproof/scripts/cleanup.mjs` |
 | `scripts/journeys/network-capture.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs` (exit 0 = 통과) |
 | `scripts/journeys/permission.mjs` | 설치용 빌드와 같은 권한에서 아이콘 · 스크린샷 · 검수 촬영을 확인한다. 아이콘, 권한, 촬영 코드를 고치면 돌린다 |
+| `scripts/journeys/saving.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs` (exit 0 = 통과) |
 | `scripts/journeys/_template.mjs` | 복사해서 새 여정을 만든다 |
 | `scripts/harness.mjs` | 여정이 import 하는 라이브러리(`launch` · `checker` · `listProcesses`) |
 

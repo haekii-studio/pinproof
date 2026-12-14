@@ -530,10 +530,14 @@ function CategoryList({ bn }: { bn: PinProof }) {
   );
 }
 
+/** 저장하는 동안 꺼 둔 버튼의 안내. 스피너는 style.css 의 [aria-busy] 가 그린다 */
+const SAVING_HINT = '저장하는 중입니다. 끝나면 누를 수 있습니다';
+
 function CategorySection(props: { bn: PinProof; name: string; views: ItemView[]; openId: number | null; toggle: (id: number) => void }) {
   const { bn, name, views } = props;
   const current = name === bn.category;
   const fresh = views.filter((v) => !v.summary.sent).length;
+  const saving = bn.categorySaving(name, views);
   return (
     <section className={`cat ${current ? 'current' : ''}`}>
       <div className="cat-head">
@@ -548,14 +552,17 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
         <button
           // 검수할 항목이 있으면 진한 버튼은 검수 쪽 하나만 둔다
           className={`btn cat-copy ${current && bn.review.waiting.length === 0 ? 'primary' : ''}`}
-          disabled={views.length === 0}
+          disabled={views.length === 0 || saving}
+          aria-busy={saving || undefined}
           onClick={() => bn.copyCategory(name)}
           title={
-            views.length === 0
-              ? '담은 항목이 없어 복사할 것이 없습니다'
-              : fresh > 0
-                ? '아직 넘기지 않은 항목만 담아 복사합니다'
-                : '모두 넘긴 항목입니다. 대기 항목 전부를 다시 복사합니다'
+            saving
+              ? SAVING_HINT
+              : views.length === 0
+                ? '담은 항목이 없어 복사할 것이 없습니다'
+                : fresh > 0
+                  ? '아직 넘기지 않은 항목만 담아 복사합니다'
+                  : '모두 넘긴 항목입니다. 대기 항목 전부를 다시 복사합니다'
           }
         >
           {fresh > 0 || views.length === 0 ? `프롬프트 복사${fresh > 0 ? ` (새 ${fresh})` : ''}` : '프롬프트 다시 복사'}
@@ -759,6 +766,7 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
   const what = ev ? rowWhat(ev) : { text: summaryWhat(s) };
   const note = ev ? ev.note : s.note;
   const editable = mode === 'mine' && !!item;
+  const saving = bn.itemSaving(s);
   return (
     <div ref={rowRef} className={`ev item ${s.kind ?? ''} ${fresh ? 'fresh' : ''} ${open ? 'open' : ''}`}>
       <div className="ev-row">
@@ -788,7 +796,7 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
           )}
         </button>
         {mode === 'mine' && (
-          <button className="ev-del" onClick={() => bn.removeItem(s.id, false)} title="이 항목 삭제" aria-label="이 항목 삭제">
+          <button className="ev-del" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.removeItem(s.id, false)} title={saving ? SAVING_HINT : '이 항목 삭제'} aria-label="이 항목 삭제">
             ✕
           </button>
         )}
@@ -860,7 +868,7 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
               </button>
             )}
             {mode !== 'archived' && (
-              <button onClick={() => bn.copyItem(s.id)} title="이 항목만 넘기는 프롬프트 복사">
+              <button disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 넘기는 프롬프트 복사'}>
                 프롬프트 복사
               </button>
             )}
@@ -876,14 +884,14 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
             )}
             {editable && moves.length > 0 && (
               <span className="move">
-                <select className="move-to" value={moveTo} aria-label="옮길 카테고리" onChange={(e) => setMoveTo(e.target.value)}>
+                <select className="move-to" disabled={saving} value={moveTo} aria-label="옮길 카테고리" onChange={(e) => setMoveTo(e.target.value)}>
                   {moves.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
                   ))}
                 </select>
-                <button className="move-go" onClick={() => bn.moveItemTo(s.id, moveTo)}>
+                <button className="move-go" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.moveItemTo(s.id, moveTo)} title={saving ? SAVING_HINT : undefined}>
                   이동
                 </button>
               </span>
