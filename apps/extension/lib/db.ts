@@ -100,7 +100,8 @@ export async function queuePendingSave(item: Item, folder: FileSystemDirectoryHa
         sent: fields.includes('sent') ? item.sent : previous.item.sent,
         evidence: { ...item.evidence, note: fields.includes('note') ? item.evidence.note : previous.item.evidence.note },
       } : item;
-      next = { kind: 'item-save', revision, item: merged, folder, create: previous?.create ?? create, fields: [...new Set([...(previous?.fields ?? []), ...fields])] };
+      // 실패한 적이 있으면 성공할 때까지 이유를 남긴다. 지우면 다시 고칠 때마다 저장 대기 상자가 사라졌다 나타난다
+      next = { kind: 'item-save', revision, item: merged, folder, create: previous?.create ?? create, fields: [...new Set([...(previous?.fields ?? []), ...fields])], error: previous?.error };
       state.put(next, key);
       if (!next.create) transaction.objectStore('items').put(merged, `${merged.app}#${merged.id}`);
     };

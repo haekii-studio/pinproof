@@ -91,6 +91,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여�
 | `scripts/doctor.mjs` | `node .claude/skills/verify-pinproof/scripts/doctor.mjs` |
 | `scripts/cleanup.mjs` | `node .claude/skills/verify-pinproof/scripts/cleanup.mjs` |
 | `scripts/journeys/network-capture.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs` (exit 0 = 통과) |
+| `scripts/journeys/saving.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs` (exit 0 = 통과) |
 | `scripts/journeys/_template.mjs` | 복사해서 새 여정을 만든다 |
 | `scripts/harness.mjs` | 여정이 import 하는 라이브러리(`launch` · `checker` · `listProcesses`) |
 

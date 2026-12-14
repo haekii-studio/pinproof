@@ -355,8 +355,22 @@ code, .mono { font-family: var(--font-mono); font-size: 12px; }
 .panel-foot + .version { margin-top: 0; }
 @keyframes pp-notice-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
+/* 저장하는 동안 꺼 둔 버튼: 글자를 투명하게만 해 크기를 지키고 그 자리에 스피너를 돌린다. 바로 끝나는 저장이 깜빡이지 않게 잠깐 늦춰 바꾼다 */
+.btn[aria-busy="true"], .ev-actions button[aria-busy="true"] { position: relative; }
+.panel button[aria-busy="true"]:disabled { color: transparent; cursor: progress; transition-delay: var(--dur-tap); }
+.panel button[aria-busy="true"]::after {
+  content: ""; position: absolute; inset: 0; width: 12px; height: 12px; margin: auto; border: 1.5px solid var(--color-line); border-top-color: var(--color-ink); border-radius: 50%;
+  animation: pp-busy-in var(--dur-tap) var(--dur-tap) var(--ease-out) backwards, pp-busy-spin var(--dur-stage) linear infinite;
+}
+@keyframes pp-busy-in { from { opacity: 0; } }
+@keyframes pp-busy-spin { to { transform: rotate(1turn); } }
+.ev-del:disabled, .ev-del:disabled:hover { background: none; }
+.move-to:disabled, .move-to:disabled:hover { border-color: var(--color-line); color: var(--color-ink-faint); cursor: progress; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* 돌지 않는 고리는 멈춘 것처럼 보여, 기다리는 중을 뜻하는 점 세 개로 바꾼다 */
+  .panel button[aria-busy="true"]::after { content: "···" / ""; display: grid; place-items: center; width: auto; height: auto; border: 0; color: var(--color-ink-soft); }
 }
 .pending-saves { margin: 12px 0; padding: 14px; border: 2px solid var(--color-ink); border-radius: 8px; }
 .pending-saves h2 { margin: 0; font-size: 14px; }
