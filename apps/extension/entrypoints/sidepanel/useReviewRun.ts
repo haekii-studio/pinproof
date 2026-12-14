@@ -31,7 +31,7 @@ const FAIL_REASON = {
 
 /** 실행 전체를 멈춰야 하는 이유. 메시지를 그대로 알린다 */
 class Halt extends Error {}
-const NO_PERMISSION = '이 탭을 찍을 권한이 없습니다. 툴바의 PinProof 아이콘(Alt+Shift+B)을 눌러 패널을 다시 연 뒤 이어서 찍어주세요.';
+const NO_PERMISSION = '이 탭을 찍을 권한이 없습니다. 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 누른 뒤 이어서 찍어주세요.';
 const LEFT_TAB = '앱 탭이 보이지 않아 촬영을 멈췄습니다. 앱 탭으로 돌아와 이어서 찍어주세요.';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

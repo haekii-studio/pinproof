@@ -24,7 +24,12 @@ function syncSiteScripts() {
 }
 
 export default defineBackground(() => {
-  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+  // openPanelOnActionClick 으로 열면 Chrome 이 activeTab 을 주지 않아 스크린샷을 찍을 수 없다. 클릭을 직접 받아 연다.
+  // 예전 버전이 켜 둔 설정이 프로필에 남아 있으므로 끄는 것까지 한다
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+  chrome.action.onClicked.addListener((tab) => {
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch((e) => console.error('PinProof: 패널을 열지 못함', e));
+  });
   syncSiteScripts();
   chrome.permissions.onAdded.addListener(() => syncSiteScripts());
   chrome.permissions.onRemoved.addListener(() => syncSiteScripts());

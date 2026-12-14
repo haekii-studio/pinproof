@@ -109,9 +109,10 @@ export function listProcesses(token) {
  * @param {string} [o.name] 실행 ID 에 붙일 여정 이름
  * @param {string} [o.url] fixture 대신 띄워 둔 실제 앱 주소(예: http://localhost:5173)
  * @param {string} [o.start] 처음 열 경로(기본 /dashboard)
+ * @param {boolean} [o.activeTab] true 면 설치용 빌드와 같은 권한으로 올린다(<all_urls> 를 뺀다). pressIcon() 을 부르기 전에는 화면을 찍을 수 없다
  * @param {boolean} [o.build] false 면 다시 빌드하지 않고 지금 .output-e2e 를 복사해 쓴다
  */
-export async function launch({ name = 'run', url, start = '/dashboard', build = true } = {}) {
+export async function launch({ name = 'run', url, start = '/dashboard', build = true, activeTab = false } = {}) {
   const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${name}`;
   const evidence = path.join(VERIFY_DIR, runId);
   fs.mkdirSync(evidence, { recursive: true });
@@ -204,6 +205,12 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
       }
       if (!fs.existsSync(path.join(BUILT, 'manifest.json'))) throw new Error(`E2E 빌드가 없음: ${BUILT} (build: false 로는 쓸 수 없다)`);
       copyDir(BUILT, ext);
+      if (activeTab) {
+        const file = path.join(ext, 'manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+        manifest.host_permissions = manifest.host_permissions.filter((p) => p !== '<all_urls>');
+        fs.writeFileSync(file, JSON.stringify(manifest));
+      }
     });
 
     let base = url?.replace(/\/$/, '');
@@ -216,7 +223,8 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
       channel: 'chromium',
       headless: process.env.HEADED !== '1',
       viewport: { width: 1280, height: 800 },
-      args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+      // --enable-unsafe-extension-debugging: pressIcon() 이 쓰는 Extensions.triggerAction 을 연다
+      args: ['--enable-unsafe-extension-debugging', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
     });
     let [sw] = ctx.serviceWorkers();
     if (!sw) sw = await ctx.waitForEvent('serviceworker');
@@ -226,6 +234,29 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
     await app.goto(`${base}${start}`);
     const tabId = await sw.evaluate(async (b) => (await chrome.tabs.query({ url: `${b}/*` }))[0]?.id, base);
     if (tabId == null) throw new Error(`앱 탭을 찾지 못함: ${base}`);
+
+    /** 앱 탭에서 툴바의 확장 아이콘을 누른다. 실제 사이드 패널이 열렸는지 돌려주고, 팝업 창 패널과 겹치지 않게 닫는다 */
+    const pressIcon = async () => {
+      await app.bringToFront();
+      const cdp = await ctx.browser().newBrowserCDPSession();
+      const { targetInfos: tabs } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
+      await cdp.send('Extensions.triggerAction', { id: extId, targetId: tabs.find((t) => t.url === app.url()).targetId });
+      let side = null;
+      for (let i = 0; i < 30 && !side; i++) {
+        await sleep(100);
+        side = (await cdp.send('Target.getTargets')).targetInfos.find((t) => t.url === `chrome-extension://${extId}/sidepanel.html`);
+      }
+      if (side) {
+        await sleep(500);
+        await cdp.send('Target.closeTarget', { targetId: side.targetId });
+        // 닫히는 패널이 페이지의 연결을 끊는다. 그 뒤에 팝업 창 패널이 다시 이어지게 앱을 새로 연다
+        await sleep(700);
+        await app.reload();
+      }
+      await cdp.detach();
+      log(`확장 아이콘 누름 · 사이드 패널 ${side ? '열림' : '열리지 않음'}`);
+      return !!side;
+    };
 
     // 사이드 패널을 별도 팝업 창으로 연다(앱 탭이 자기 창에서 활성이어야 화면 캡처가 앱을 찍는다)
     const panelPromise = ctx.waitForEvent('page');
@@ -346,7 +377,7 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
     const notices = () => panel.evaluate(() => window.__notices);
     const clipboard = () => panel.evaluate(() => window.__clip ?? null);
 
-    return { ctx, sw, extId, app, panel, base, evidence, log, snap, readOpfs, waitOpfs, writeOpfs, exportOpfs, connect, toolbar, popover, confirmPopover, pins, rows, notices, clipboard, dialogs, close };
+    return { ctx, sw, extId, app, panel, base, evidence, log, snap, readOpfs, waitOpfs, writeOpfs, exportOpfs, connect, toolbar, popover, confirmPopover, pins, rows, notices, clipboard, dialogs, pressIcon, close };
   } catch (e) {
     log(`실행 준비 실패: ${e.message}`);
     await close();

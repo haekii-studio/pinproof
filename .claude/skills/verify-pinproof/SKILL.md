@@ -91,6 +91,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여�
 | `scripts/doctor.mjs` | `node .claude/skills/verify-pinproof/scripts/doctor.mjs` |
 | `scripts/cleanup.mjs` | `node .claude/skills/verify-pinproof/scripts/cleanup.mjs` |
 | `scripts/journeys/network-capture.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs` (exit 0 = 통과) |
+| `scripts/journeys/permission.mjs` | 설치용 빌드와 같은 권한에서 아이콘 · 스크린샷 · 검수 촬영을 확인한다. 아이콘, 권한, 촬영 코드를 고치면 돌린다 |
 | `scripts/journeys/_template.mjs` | 복사해서 새 여정을 만든다 |
 | `scripts/harness.mjs` | 여정이 import 하는 라이브러리(`launch` · `checker` · `listProcesses`) |
 
@@ -114,13 +115,13 @@ node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여�
 |---|---|---|
 | OPFS(`?opfs=1`) | 사용자가 고른 프로젝트 폴더 | 폴더 선택 창, 실제 디스크의 `.pinproof/` · `.claude/skills/`, 예전 `.bugnotes/` 옮기기 확인 창(OPFS 모드는 건너뛴다), 연결 알림의 폴더 이름(OPFS 는 빈 이름이라 `"" 폴더에 연결했습니다` 로 나온다) |
 | 팝업 창으로 연 `sidepanel.html` | Chrome 사이드 패널 | 사이드 패널을 열고 닫는 흐름, 닫을 때 연결이 끊기는 동작 |
-| E2E 빌드의 `<all_urls>` | `activeTab`(툴바 아이콘으로 패널을 연 탭만 캡처 허용) | 아이콘 · `Alt+Shift+B` 로 연 탭에서만 스크린샷이 되는 권한 흐름 |
+| E2E 빌드의 `<all_urls>` | `activeTab`(툴바 아이콘을 누른 탭만 캡처 허용) | 아이콘을 누른 탭에서만 스크린샷이 되는 권한 흐름. `launch({ activeTab: true })` 로 `<all_urls>` 를 빼고 `pressIcon()` 을 쓰면 확인할 수 있다(`journeys/permission.mjs`) |
 | Playwright Chromium(headless) | 사용자의 Chrome | Chrome 정책, 다른 확장과의 충돌 |
 | fixture 페이지 | 개발 중인 실제 앱 | 프레임워크 어댑터(React 컴포넌트 · 소스 위치). `launch({ url })` 로 실제 앱을 쓰면 일부 확인할 수 있다 |
 | `clipboard()` 가로채기 | 실제 클립보드 | 다른 곳에 붙여 넣은 결과 |
 | `writeOpfs` 로 고친 md | 에이전트가 `/pinproof` 로 처리 | 실제 에이전트의 처리 |
 
-범위 밖: 배포 주소에서 사이트별로 켜기(run.mjs 의 배포 주소 구역), React 19 어댑터(run.mjs 의 heureum 구역), 실제 사이드 패널과 `activeTab`. 실제 사이드 패널은 사람이 Chrome 에서 확인한다(`todo/plan-vibe-style-ui.md` 10번의 남은 항목).
+범위 밖: 배포 주소에서 사이트별로 켜기(run.mjs 의 배포 주소 구역), React 19 어댑터(run.mjs 의 heureum 구역), 실제 사이드 패널 안의 조작. 실제 사이드 패널은 사람이 Chrome 에서 확인한다(`todo/plan-vibe-style-ui.md` 10번의 남은 항목).
 
 ## 유지
 
