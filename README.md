@@ -12,6 +12,20 @@
 
 ## 설치
 
+1. [최신 릴리스](https://github.com/haekii-studio/pinproof/releases/latest)에서 `pinproof-<버전>.zip`을 내려받습니다
+2. PinProof 전용 폴더를 새로 만들고 그 안에 압축을 풉니다. Chrome이 이 폴더를 계속 읽으므로 지우거나 옮기지 않을 위치에 만듭니다
+3. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켭니다
+4. **압축해제된 확장 프로그램 로드**를 눌러 2번의 폴더를 고릅니다
+5. 퍼즐 아이콘에서 PinProof를 고정합니다
+
+설치한 버전은 사이드 패널 맨 아래에 표시됩니다.
+
+### 새 버전으로 갱신
+
+자동으로 갱신되지 않습니다. 새 zip을 내려받아 같은 폴더의 내용을 모두 지우고 새로 푼 뒤, `chrome://extensions`의 PinProof 카드에서 새로고침 버튼을 누릅니다.
+
+### 소스에서 빌드 (개발용)
+
 Node.js 22.12 이상이 필요합니다.
 
 ```bash
@@ -19,9 +33,7 @@ npm install
 npm run build:ext
 ```
 
-1. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켭니다
-2. **압축해제된 확장 프로그램 로드**를 눌러 `apps/extension/.output/chrome-mv3` 폴더를 고릅니다
-3. 퍼즐 아이콘에서 PinProof를 고정합니다
+빌드 결과는 `apps/extension/.output/chrome-mv3`에 생깁니다. 이 폴더를 로드해 두면 빌드할 때마다 쓰고 있는 확장프로그램의 파일도 바뀌므로, 평소에는 저장소 밖의 폴더에 푼 릴리스를 사용합니다.
 
 ## 빠른 시작
 
@@ -61,6 +73,7 @@ npm run dev:web   # http://localhost:4420
 ## 더 알아보기
 
 - [사용 안내](docs/guide.md): 카테고리 관리, 배포 주소에서 쓰기, 데이터 정합성 점검 스킬, 저장 구조, 개발 · 테스트
+- [새 버전 내기](docs/release.md): 버전을 올리는 기준, 태그를 올리는 순서, 실패했을 때 다시 시도하는 방법
 - [설계 문서](todo/pinproof-design.md)
 
 ## 저장소 구성
