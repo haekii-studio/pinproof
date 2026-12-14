@@ -84,6 +84,8 @@ export interface Evidence {
    * region: 캡처 때의 페이지 좌표(rect + 스크롤)
    */
   anchor?: { x: number; y: number };
+  /** 담을 때 대상이 보이던 화면 안 높이(px). 검수할 때 같은 위치로 스크롤해 찍는다. md 에는 쓰지 않는다 */
+  viewTop?: number;
 }
 
 export interface BugRecord {
@@ -116,7 +118,7 @@ export interface RecordSummary {
 /** 항목을 담을 기본 카테고리(지울 수 없음) */
 export const DEFAULT_CATEGORY = '미분류';
 
-/** 대기: 아직 처리 안 됨 · 완료: 에이전트가 처리를 끝냄(패널이 바로 보관한다) */
+/** 대기: 아직 처리 안 됨 · 완료: 에이전트가 처리를 끝냄(사람이 검수에서 승인하면 보관한다) */
 export type ItemStatus = '대기' | '완료';
 
 /** 항목 하나 = md 하나(.pinproof/items/NNN.md). 카테고리로 묶고, 항목마다 처리 상태를 갖는다 */
@@ -126,6 +128,8 @@ export interface Item {
   status: ItemStatus;
   /** 프롬프트로 에이전트에게 넘긴 시각(마지막). 카테고리째 복사할 때 이미 넘긴 항목은 빼는 데 쓴다 */
   sent?: string;
+  /** 검수에서 승인한 시각. 파일이 원본이고 편집용 모델에는 두지 않는다 */
+  reviewed?: string;
   created: string;
   updated?: string;
   app: string;
@@ -150,6 +154,7 @@ export interface ItemSummary {
   category: string;
   status: ItemStatus;
   sent?: string;
+  reviewed?: string;
   created: string;
   app?: string;
   kind?: EvidenceKind;

@@ -141,6 +141,35 @@ export async function listPendingSaves(folder: FileSystemDirectoryHandle): Promi
   return matching.filter((save): save is PendingItemSave => save !== null);
 }
 
+/** 반려한 항목의 저장 대기에서 넘김 시각을 뺀다. 남겨 두면 다시 저장할 때 지운 넘김 표시가 살아난다 */
+export async function dropPendingSent(folder: FileSystemDirectoryHandle, id: number): Promise<void> {
+  for (const save of await listPendingSaves(folder)) {
+    if (save.item.id !== id || !save.fields?.includes('sent')) continue;
+    const fields = save.fields.filter((field) => field !== 'sent');
+    if (fields.length || save.create) await setPendingSave({ ...save, fields });
+    else await removePendingSave(save.item.evidence.uid);
+  }
+}
+
+/**
+ * 검수용으로 다시 찍은 결과 한 건. key 는 찍을 때의 항목 상태(uid + 처리 기록)로, 지금 파일과 다르면 지난 회차의 결과다.
+ * same: 변화 없음, check: 직접 확인 필요(reason), changed: 바뀜
+ */
+export interface ReviewShot {
+  key: string;
+  state: 'same' | 'check' | 'changed';
+  reason?: string;
+  /** 다시 찍을 때의 화면 폭 */
+  width?: number;
+  /** text 전용: 지금 글자 */
+  text?: string;
+}
+
+/** 앱별 검수 촬영 결과(항목 번호 → 결과). 한 건을 찍을 때마다 쓰므로, 찍다가 멈추면 남은 항목부터 이을 수 있다 */
+export type ReviewShots = Record<number, ReviewShot>;
+export const getReviewShots = async (origin: string) => (await get<ReviewShots>('state', `review:${origin}`)) ?? {};
+export const setReviewShots = (origin: string, shots: ReviewShots) => put('state', `review:${origin}`, shots);
+
 /** 앱별 "지금 담을 카테고리" */
 export const getCurrentCategory = (origin: string) => get<string>('state', `cat:${origin}`);
 export const setCurrentCategory = (origin: string, category: string) => put('state', `cat:${origin}`, category);

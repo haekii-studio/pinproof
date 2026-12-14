@@ -31,6 +31,8 @@ export default defineContentScript({
         }
       } else if (msg.op === 'network') {
         data = networkSnapshot(msg.route);
+      } else if (msg.op === 'pending') {
+        data = networkSnapshot.pending();
       }
       const res: BridgeResponse = { key: BRIDGE_KEY, dir: 'res', id: msg.id, data };
       window.postMessage(res, location.origin);

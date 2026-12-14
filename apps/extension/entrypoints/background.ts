@@ -1,5 +1,5 @@
 import { LOCAL_PATTERNS } from '@/lib/connect';
-import { ToBackground } from '@/lib/messages';
+import { HIDDEN_TAB, REVIEW_PORT, ReviewPortMessage, ToBackground } from '@/lib/messages';
 
 const SCRIPT_IDS = ['pp-mainworld', 'pp-picker'];
 
@@ -24,10 +24,24 @@ function syncSiteScripts() {
 }
 
 export default defineBackground(() => {
-  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+  // openPanelOnActionClick 으로 열면 Chrome 이 activeTab 을 주지 않아 스크린샷을 찍을 수 없다. 클릭을 직접 받아 연다.
+  // 예전 버전이 켜 둔 설정이 프로필에 남아 있으므로 끄는 것까지 한다
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+  chrome.action.onClicked.addListener((tab) => {
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch((e) => console.error('PinProof: 패널을 열지 못함', e));
+  });
   syncSiteScripts();
   chrome.permissions.onAdded.addListener(() => syncSiteScripts());
   chrome.permissions.onRemoved.addListener(() => syncSiteScripts());
+
+  chrome.runtime.onConnect.addListener((port) => {
+    if (port.name !== REVIEW_PORT) return;
+    let home: ReviewPortMessage | null = null;
+    port.onMessage.addListener((msg: ReviewPortMessage) => (home = msg));
+    port.onDisconnect.addListener(() => {
+      if (home) chrome.tabs.update(home.tabId, { url: home.url }).catch(() => {});
+    });
+  });
 
   chrome.runtime.onMessage.addListener((msg: ToBackground, sender, sendResponse) => {
     if (msg?.type === 'bn:sync-sites') {
@@ -35,14 +49,22 @@ export default defineBackground(() => {
       return true;
     }
     if (msg?.type !== 'bn:screenshot') return;
-    const windowId = sender.tab?.windowId;
-    if (windowId === undefined) {
+    const tab = sender.tab;
+    if (tab?.id === undefined) {
       sendResponse({ error: '탭 정보를 알 수 없습니다.' });
       return;
     }
-    chrome.tabs
-      .captureVisibleTab(windowId, { format: 'png' })
-      .then((dataUrl) => sendResponse({ dataUrl }))
+    const { id, windowId } = tab;
+    // 창에서 보이는 탭이 찍히므로, 찍는 사이 사용자가 다른 탭으로 옮겼으면 그 그림은 버린다
+    const active = async () => {
+      if (!(await chrome.tabs.get(id)).active) throw new Error(HIDDEN_TAB);
+    };
+    active()
+      .then(() => chrome.tabs.captureVisibleTab(windowId, { format: 'png' }))
+      .then(async (dataUrl) => {
+        await active();
+        sendResponse({ dataUrl });
+      })
       .catch((e) => sendResponse({ error: String(e) }));
     return true;
   });

@@ -20,6 +20,7 @@ import {
   OverlayState,
   PANEL_PORT,
   PickMode,
+  PingReply,
   PortToContent,
   TARGET_ATTR,
   ToContent,
@@ -32,6 +33,7 @@ import { Markers } from './markers';
 import { Box, Popover, PopoverHead } from './popover';
 import { OVERLAY_CSS } from './style';
 import { applyTheme, loadTheme, onThemeChange } from '@/lib/theme';
+import { recapture } from './recapture';
 import { Toolbar } from './toolbar';
 import { OverlayLayer } from './layer';
 
@@ -140,7 +142,7 @@ class Picker {
     chrome.runtime.onMessage.addListener((msg: ToContent, _sender, sendResponse) => {
       switch (msg.type) {
         case 'bn:ping':
-          sendResponse({ mode: this.mode, url: location.href });
+          sendResponse({ mode: this.mode, url: location.href, page: performance.timeOrigin, ready: document.readyState === 'complete' } satisfies PingReply);
           return;
         case 'bn:start':
           this.start(msg.mode);
@@ -155,6 +157,14 @@ class Picker {
           return;
         case 'bn:network':
           this.networkSnapshot().then(sendResponse);
+          return true;
+        case 'bn:recapture':
+          this.stop();
+          this.popover.close(false);
+          recapture(msg.target, {
+            shoot: (rect) => this.shoot(rect),
+            pendingRequests: async () => (await bridge<number>({ op: 'pending' } as never)) ?? 0,
+          }).then(sendResponse);
           return true;
       }
     });
@@ -603,7 +613,16 @@ class Picker {
   /** 오버레이를 숨기고 보이는 화면을 찍어 rect 주변만 잘라낸다. highlight가 있으면 테두리를 그린다 */
   private screenshotWarned = false;
 
-  private async screenshot(rect: Box, highlight = true): Promise<string | undefined> {
+  private async screenshot(rect: Box): Promise<string | undefined> {
+    const { dataUrl, error } = await this.shoot(rect);
+    if (error && /activeTab|all_urls/.test(error) && !this.screenshotWarned) {
+      this.screenshotWarned = true;
+      this.pendingWarning = '스크린샷 없이 담았습니다. 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 누르면 이 탭에서 스크린샷이 켜집니다.';
+    }
+    return dataUrl;
+  }
+
+  private async shoot(rect: Box, highlight = true): Promise<{ dataUrl?: string; error?: string; inner?: Box }> {
     const prev = this.host.style.display;
     this.host.style.display = 'none';
     await nextFrame();
@@ -614,13 +633,7 @@ class Picker {
     } finally {
       this.host.style.display = prev;
     }
-    if (!res?.dataUrl) {
-      if (res?.error && /activeTab|all_urls/.test(res.error) && !this.screenshotWarned) {
-        this.screenshotWarned = true;
-        this.pendingWarning = '스크린샷 없이 담았습니다. 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 누르면 이 탭에서 스크린샷이 켜집니다.';
-      }
-      return undefined;
-    }
+    if (!res?.dataUrl) return { error: res?.error };
     const img = await createImageBitmap(dataUrlToBlob(res.dataUrl));
     const scale = img.width / innerWidth;
     const pad = 16;
@@ -628,7 +641,7 @@ class Picker {
     const y0 = Math.max(0, rect.top - pad);
     const x1 = Math.min(innerWidth, rect.left + rect.width + pad);
     const y1 = Math.min(innerHeight, rect.top + rect.height + pad);
-    if (x1 <= x0 || y1 <= y0) return undefined;
+    if (x1 <= x0 || y1 <= y0) return {};
     const sw = (x1 - x0) * scale;
     const sh = (y1 - y0) * scale;
     const out = Math.min(1, 1600 / sw);
@@ -647,7 +660,14 @@ class Picker {
       ctx.lineWidth = w;
       ctx.strokeRect(...r);
     }
-    return blobToDataUrl(await canvas.convertToBlob({ type: 'image/png' }));
+    const at = (v: number) => v * scale * out;
+    const inner = {
+      left: at(Math.max(0, rect.left - x0)),
+      top: at(Math.max(0, rect.top - y0)),
+      width: at(Math.min(x1, rect.left + rect.width) - Math.max(x0, rect.left)),
+      height: at(Math.min(y1, rect.top + rect.height) - Math.max(y0, rect.top)),
+    };
+    return { dataUrl: await blobToDataUrl(await canvas.convertToBlob({ type: 'image/png' })), inner };
   }
 
   /** 패널로 보낸다. 페이지에는 마커(패널이 상태를 돌려줄 때)와 경고만 보인다 */
@@ -716,6 +736,7 @@ class Picker {
       const r = el.getBoundingClientRect();
       const ev: Evidence = { ...this.base(info.table ? 'container' : 'element'), ...info };
       ev.anchor = { x: clamp01((at.x - r.left) / r.width), y: 0 };
+      ev.viewTop = r.top;
       ev.screenshot = await this.screenshot(r);
       const quote = info.table ? `헤더 ${info.table.headers.length} · 보이는 행 ${info.table.visibleRows}` : info.text?.slice(0, 40) || undefined;
       const box = { left: r.left, top: r.top, width: r.width, height: r.height };
@@ -746,8 +767,14 @@ class Picker {
         component: info.component,
         quote,
         anchor: { x: clamp01((cx - cr.left) / cr.width), y: 0 },
+        viewTop: rect.top,
       };
+      // 선택 강조색이 찍히면 검수할 때 찍은 화면과 늘 달라 보이므로, 찍는 동안만 선택을 푼다
+      const selection = window.getSelection();
+      const selected = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+      selection?.removeAllRanges();
       ev.screenshot = await this.screenshot(rect);
+      if (selected) selection?.addRange(selected);
       const box = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
       const short = quote.exact.replace(/\s+/g, ' ').trim();
       this.ask(

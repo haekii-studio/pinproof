@@ -314,6 +314,11 @@ export function itemAssetPath(id: number): string {
   return `assets/${padId(id)}.png`;
 }
 
+/** 검수할 때 같은 자리를 다시 찍은 화면(items/ 기준) */
+export function itemAfterAssetPath(id: number): string {
+  return `assets/${padId(id)}-after.png`;
+}
+
 export function itemIdFromFileName(name: string): number | null {
   const m = name.match(/^(\d{3,})\.md$/);
   return m ? Number(m[1]) : null;
@@ -328,6 +333,7 @@ export function renderItem(item: Item): string {
   out.push(`category: ${yamlString(item.category)}`);
   out.push(`status: ${item.status}`);
   if (item.sent) out.push(`sent: ${item.sent}`);
+  if (item.reviewed) out.push(`reviewed: ${item.reviewed}`);
   out.push(`created: ${item.created}`);
   if (item.updated) out.push(`updated: ${item.updated}`);
   out.push(`app: ${item.app}`);
@@ -355,6 +361,23 @@ export function withStatus(text: string, status: ItemStatus): string {
   return text.replace(/^(---\r?\n[\s\S]*?)^status:.*$/m, `$1status: ${status}`);
 }
 
+/** frontmatter 의 한 줄을 바꾼다. 없던 값은 status 줄 바로 아래에 넣고, value 가 없으면 그 줄을 지운다. 본문과 처리 기록은 건드리지 않는다 */
+export function withField(text: string, name: string, value?: string): string {
+  const m = text.match(/^---\r?\n([\s\S]*?)(\r?\n---)/);
+  if (!m) return text;
+  const eol = m[2].startsWith('\r') ? '\r\n' : '\n';
+  const is = (line: string, key: string) => line.startsWith(`${key}:`);
+  const lines = m[1].split(/\r?\n/).filter((line) => !is(line, name));
+  if (value !== undefined) lines.splice(lines.findIndex((line) => is(line, 'status')) + 1 || lines.length, 0, `${name}: ${value}`);
+  return `---${eol}${lines.join(eol)}${text.slice(m[0].length - m[2].length)}`;
+}
+
+/** 처리 기록 맨 끝에 덧붙인다. 처리 기록이 없으면 제목부터 만든다 */
+export function appendResult(text: string, block: string): string {
+  const head = findResultHeading(text) === -1 ? `${RESULT_HEADING}\n\n` : '';
+  return `${text.trimEnd()}\n\n${head}${block.trim()}\n`;
+}
+
 export function parseItemSummary(text: string, fileName: string, archived: boolean): ItemSummary | null {
   const f = frontmatter(text);
   if (!f) return null;
@@ -365,6 +388,7 @@ export function parseItemSummary(text: string, fileName: string, archived: boole
     category: unquote(f.category) || '미분류',
     status: f.status === '완료' ? '완료' : '대기',
     sent: f.sent || undefined,
+    reviewed: f.reviewed || undefined,
     created: f.created ?? '',
     app: f.app || undefined,
     // 파일에는 한국어 라벨(요소·네트워크 …)로 적혀 있다

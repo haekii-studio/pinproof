@@ -1,8 +1,10 @@
 import {
   DEFAULT_CATEGORY,
+  itemAfterAssetPath,
   itemAssetPath,
   itemIdFromFileName,
   parseItemDetail,
+  withField,
   withStatus,
   type ArchiveItemDetail,
   type ArchiveProject,
@@ -162,6 +164,10 @@ async function copyAssetIfExists(
   }
 }
 
+/** 항목의 그림: 담을 때 찍은 화면과 검수할 때 다시 찍은 화면 */
+const assetNames = (id: number) =>
+  [itemAssetPath(id), itemAfterAssetPath(id)].map((path) => path.split('/').pop()!);
+
 async function resolveItemsDir(
   rootHandle: FileSystemDirectoryHandle,
 ): Promise<FileSystemDirectoryHandle> {
@@ -186,14 +192,18 @@ export async function moveItemArchiveStateInFs(
   const existing = await readTextFile(srcDir, item.fileName);
   if (existing === null) return;
 
-  const updatedText = withStatus(existing, toArchived ? '완료' : '대기');
+  // 되돌리면 다시 처리할 항목이므로 승인한 시각을 지운다
+  const updatedText = toArchived
+    ? withStatus(existing, '완료')
+    : withField(withStatus(existing, '대기'), 'reviewed');
   const dstFh = await dstDir.getFileHandle(item.fileName, { create: true });
   const writable = await dstFh.createWritable();
   await writable.write(updatedText);
   await writable.close();
 
-  const assetName = `${String(item.id).padStart(3, '0')}.png`;
-  await copyAssetIfExists(srcDir, dstDir, assetName);
+  for (const assetName of assetNames(item.id)) {
+    await copyAssetIfExists(srcDir, dstDir, assetName);
+  }
   await srcDir.removeEntry(item.fileName);
 }
 
@@ -214,10 +224,12 @@ export async function deleteItemInFs(
   }
   const assetsDir = await getSubDir(targetDir, 'assets', false);
   if (assetsDir) {
-    try {
-      await assetsDir.removeEntry(`${String(item.id).padStart(3, '0')}.png`);
-    } catch {
-      // no asset
+    for (const assetName of assetNames(item.id)) {
+      try {
+        await assetsDir.removeEntry(assetName);
+      } catch {
+        // no asset
+      }
     }
   }
 }
