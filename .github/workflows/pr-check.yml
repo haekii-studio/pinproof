@@ -27,6 +27,10 @@ jobs:
           node-version: 24
           cache: npm
 
+      # 3단계(패턴 수집) 전까지 외부로 데이터를 보내는 코드가 들어오지 않게 막는다(AGENTS.md "로드맵")
+      - name: 로컬 퍼스트 검사
+        run: node .github/scripts/check-local-first.mjs
+
       - name: 설치
         run: npm ci
 
