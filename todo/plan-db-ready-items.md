@@ -6,6 +6,16 @@
 
 항목 하나 = md 하나(`.pinproof/items/013.md`) 구조는 그대로 둔다. 대신 **md 파일 하나만 읽어도 DB 행을 빠짐없이 만들 수 있게** frontmatter 를 정리한다. 나중에 DB 로 옮길 때 본문 마크다운을 정규식으로 긁지 않고, frontmatter 를 YAML 로 읽어 그대로 넣는다.
 
+DB 는 **SQLite 를 기준**으로 설계하고, 같은 스키마를 나중에 Postgres 로 그대로 옮길 수 있게 둔다(아래 "타입 기준").
+
+## DB 를 어디에 두나
+
+- **사용자 컴퓨터의 원본은 계속 md 파일이다.** 확장프로그램 · 에이전트 · PinProof Archive 는 지금처럼 `.pinproof/` 의 md 를 읽고 쓴다. 사용자가 SQLite 를 설치하거나 DB 파일을 관리할 일은 없다.
+- **SQLite 가 쓰이는 곳은 두 군데뿐이다.**
+  1. 사용 패턴 수집 서버(#10). 확장프로그램이 검수가 끝난 항목의 요약을 HTTPS 로 보내고, 서버가 SQLite 에 저장한다. 사용자는 수집에 동의만 하면 되고, PinProof Archive 를 열 필요도 없다.
+  2. (선택) PinProof Archive 안의 조회용 캐시. 항목이 많아져 md 를 매번 다시 읽기 느려지면, 브라우저 안에서 SQLite WASM + OPFS 로 색인을 만든다. 웹 앱에 포함된 코드라 설치는 필요 없고, 지우면 md 에서 다시 만든다.
+- 이 설계안의 목적은 md 하나가 DB 한 행으로 바로 옮겨지게 하는 것이다. 위 두 경우 모두 같은 변환 함수(`packages/shared`)를 쓴다.
+
 ## 지금 형식의 문제
 
 | 문제 | 지금 | DB 로 옮길 때 |
@@ -35,14 +45,30 @@ projects        1 ─┬─ N  categories
                                    └─ N  item_events       (처리 · 재처리 · 반려 · 승인 · 되돌리기)
 ```
 
+### 타입 기준 (SQLite 우선, Postgres 호환)
+
+열 타입은 SQLite 에 있는 `TEXT` · `INTEGER` 만 쓰고, 한쪽 DB 에만 있는 기능에 기대지 않는다. 그래야 SQLite 에서 시작해 Postgres 로 옮길 때 데이터를 그대로 부을 수 있다.
+
+| 표의 표기 | SQLite | Postgres 로 옮길 때 | 규칙 |
+| --- | --- | --- | --- |
+| `TEXT (uuid)` | `TEXT` | `uuid` | 소문자 하이픈 형식 |
+| `TEXT (시각)` | `TEXT` | `timestamptz` | ISO 8601 + 시간대(`2026-12-16T10:42:00+09:00`). 문자열 정렬 = 시간 순서가 되도록 자릿수 고정 |
+| `TEXT (코드값)` | `TEXT` + `CHECK (status IN (…))` | `text` + `CHECK` (또는 enum) | 영어 소문자 코드값 |
+| `TEXT (JSON)` | `TEXT` + `CHECK (json_valid(target))` | `jsonb` | 조회는 `json_extract`(SQLite) / `->>`(Postgres). 자주 거르는 값은 열로 꺼낸다 |
+| `TEXT (JSON 배열)` | `TEXT` | `jsonb` | 배열은 JSON 으로. Postgres 전용 `text[]` 는 쓰지 않는다 |
+| `INTEGER` | `INTEGER` | `integer` / `bigint` | 참/거짓도 0 · 1 |
+
+- SQLite 는 `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL` 로 연다. 테이블은 `STRICT` 로 만들어 타입이 느슨하게 섞이지 않게 한다.
+- 기본 키: `items.id`(uuid). 사람이 쓰는 번호는 (`project_id`, `no`) 에 UNIQUE 를 건다.
+
 ### projects — `.pinproof/project.json` (새 파일)
 
 | 열 | 타입 | 출처 |
 | --- | --- | --- |
-| `id` | uuid | 폴더를 처음 연결할 때 만든다 |
-| `name` | text | 기본값은 폴더 이름. 사용자가 바꿀 수 있다 |
-| `created_at` | timestamptz | 처음 연결한 시각 |
-| `schema_version` | int | `.pinproof/` 형식 버전 |
+| `id` | TEXT (uuid) | 폴더를 처음 연결할 때 만든다 |
+| `name` | TEXT | 기본값은 폴더 이름. 사용자가 바꿀 수 있다 |
+| `created_at` | TEXT (시각) | 처음 연결한 시각 |
+| `schema_version` | INTEGER | `.pinproof/` 형식 버전 |
 
 ### categories — `.pinproof/categories.json`
 
@@ -52,30 +78,31 @@ projects        1 ─┬─ N  categories
 
 | 열 | 타입 | 지금 키 | 비고 |
 | --- | --- | --- | --- |
-| `id` | uuid | (없음) | 새로 추가. 프로젝트가 여러 개여도 겹치지 않는 키 |
-| `project_id` | uuid | (없음) | `project.json` 의 `id` |
-| `no` | int | `id` | 화면의 `#013`. 프로젝트 안에서만 고유 |
-| `category` | text | `category` | |
-| `status` | enum | `status` | `pending` · `done` · `archived` |
-| `kind` | enum | `kind` | `element` · `container` · `text` · `region` · `network` · `paste` |
-| `note` | text | `note` | 사용자의 요청 내용 |
-| `app` | text | `app` | 담은 사이트의 origin |
-| `env` | enum | `env` | `local` · `deployed` |
-| `url` | text | (본문) | 담은 페이지의 전체 주소 |
-| `route` | text | `page` | |
-| `page_title` | text | (본문) | |
-| `viewport_width` | int | (본문) | |
-| `created_at` | timestamptz | `created` | |
-| `updated_at` | timestamptz | `updated` | 사용자가 메모 · 증거를 고친 시각 |
-| `sent_at` | timestamptz | `sent` | 프롬프트로 넘긴 마지막 시각 |
-| `done_at` | timestamptz | (없음) | 에이전트가 `done` 으로 바꾼 시각. 확장프로그램이 감지해 적는다 |
-| `reviewed_at` | timestamptz | `reviewed` | 검수에서 승인한 시각 |
-| `archived_at` | timestamptz | (없음) | 보관한 시각. 되돌리면 지운다 |
-| `issue_key` | text | `issue` | 에이전트가 여러 항목을 한 이슈로 묶을 때 |
-| `issue_reason` | text | `issue_reason` | 묶은 기준 |
-| `target` | jsonb | (본문) | 증거 대상 상세. 아래 참고 |
-| `body_md` | text | (본문 전체) | 보기용 본문 원문 그대로. 검색 · 백업용 |
-| `schema_version` | int | (없음) | 항목 형식 버전 |
+| `id` | TEXT (uuid) | (없음) | 새로 추가. 프로젝트가 여러 개여도 겹치지 않는 키 |
+| `project_id` | TEXT (uuid) | (없음) | `project.json` 의 `id` |
+| `no` | INTEGER | `id` | 화면의 `#013`. 프로젝트 안에서만 고유 |
+| `category` | TEXT | `category` | |
+| `status` | TEXT (코드값) | `status` | `pending` · `done` · `archived` |
+| `kind` | TEXT (코드값) | `kind` | `element` · `container` · `text` · `region` · `network` · `paste` |
+| `note` | TEXT | `note` | 사용자의 요청 내용 |
+| `app` | TEXT | `app` | 담은 사이트의 origin |
+| `env` | TEXT (코드값) | `env` | `local` · `deployed` |
+| `url` | TEXT | (본문) | 담은 페이지의 전체 주소 |
+| `route` | TEXT | `page` | |
+| `page_title` | TEXT | (본문) | |
+| `viewport_width` | INTEGER | (본문) | |
+| `created_at` | TEXT (시각) | `created` | |
+| `updated_at` | TEXT (시각) | `updated` | 사용자가 메모 · 증거를 고친 시각 |
+| `sent_at` | TEXT (시각) | `sent` | 프롬프트로 넘긴 마지막 시각 |
+| `done_at` | TEXT (시각) | (없음) | 에이전트가 `done` 으로 바꾼 시각. 확장프로그램이 감지해 적는다 |
+| `reviewed_at` | TEXT (시각) | `reviewed` | 검수에서 승인한 시각 |
+| `archived_at` | TEXT (시각) | (없음) | 보관한 시각. 되돌리면 지운다 |
+| `issue_key` | TEXT | `issue` | 에이전트가 여러 항목을 한 이슈로 묶을 때 |
+| `issue_reason` | TEXT | `issue_reason` | 묶은 기준 |
+| `symptom_type` | TEXT (코드값) | (없음) | #9 증상 유형. 정해지기 전에는 비워 둔다 |
+| `target` | TEXT (JSON) | (본문) | 증거 대상 상세. 아래 참고 |
+| `body_md` | TEXT | (본문 전체) | 보기용 본문 원문 그대로. 검색 · 백업용 |
+| `schema_version` | INTEGER | (없음) | 항목 형식 버전 |
 
 `target` 은 증거 종류마다 모양이 달라서 열로 펼치지 않고 JSON 한 칸에 둔다. 지금 `Evidence` 타입의 값을 그대로 담는다.
 
@@ -107,10 +134,10 @@ frontmatter 의 `requests` 목록 한 줄이 행 하나다. 응답 앞부분(`bo
 | 열 | 타입 |
 | --- | --- |
 | `item_id` · `seq` | 키 |
-| `method` · `url` · `route` | text |
-| `status` · `duration_ms` · `size` | int |
-| `requested_at` | timestamptz |
-| `body_preview` | text (본문의 `seq` 번째 코드 블록) |
+| `method` · `url` · `route` | TEXT |
+| `status` · `duration_ms` · `size` | INTEGER |
+| `requested_at` | TEXT (시각) |
+| `body_preview` | TEXT (본문의 `seq` 번째 코드 블록) |
 
 ### item_assets — 이미지
 
@@ -132,7 +159,8 @@ frontmatter 에 `assets:` 목록으로 적는다. 지금은 파일 이름 규칙
 | `actor` | `agent` · `user` |
 | `at` | 시각 |
 | `cause` · `summary` · `verify` | 에이전트가 쓴 원인 · 요약 · 확인 방법 |
-| `files` | text[] 수정한 파일 |
+| `files` | TEXT (JSON 배열) 수정한 파일 |
+| `cause_type` | #9 원인 유형(처리 · 재처리 때 에이전트가 고른다). 정해지기 전에는 비워 둔다 |
 | `reject_type` · `reject_note` | 반려일 때 |
 | `body_md` | 그 덩어리의 원문 |
 
@@ -153,6 +181,7 @@ frontmatter 에 `assets:` 목록으로 적는다. 지금은 파일 이름 규칙
 ```
 
 - 제목 줄은 `### <시각> · <처리|재처리|반려|승인|되돌림>` 로 고정한다. 글머리 이름도 위 다섯 가지(원인 · 요약 · 수정한 파일 · 확인 방법 · 반려 유형/메모)로 고정한다.
+- #9 분류가 정해지면 처리 · 재처리 덩어리에 `- 원인 유형: <코드값>` 글머리를 하나 더한다(`cause_type`).
 - 에이전트는 처리 · 재처리만 쓰고, 반려 · 승인 · 되돌림은 확장프로그램과 웹이 쓴다.
 - 파서는 이 고정 형식만 읽는다. 지금처럼 `이슈:` · `근거:` 같은 단어를 추측해서 찾지 않는다. 형식에 맞지 않는 옛 기록은 `body_md` 에만 남긴다.
 
@@ -230,6 +259,32 @@ assets:
 - **v1 에서 되살릴 수 없는 값**(이미 본문에만 남은 컴포넌트 체인 · 영역 좌표 등)은 확장프로그램의 IndexedDB 편집용 원본에 있으면 채우고, 없으면 비워 둔다. `body_md` 에는 원문이 그대로 남는다.
 - **처리 기록 형식**은 WORKFLOW.md 버전을 올려(v6 → v7) 에이전트에게 새 제목 줄 · 글머리를 알린다. 이미 쓰인 옛 처리 기록은 고치지 않는다.
 
+## 관련 이슈
+
+| 이슈 | 이 설계와의 관계 | 설계에 둔 자리 |
+| --- | --- | --- |
+| #9 항목의 공통 분류 체계(증상 · 원인 유형) | 분류가 정해지면 항목과 처리 이력에 유형 값이 붙는다 | `items.symptom_type`(사용자 또는 에이전트), `item_events.cause_type`(에이전트, 처리 · 재처리 때). 둘 다 비워 둘 수 있는 `TEXT (코드값)` 으로 미리 두고, 값 목록은 #9 에서 정한다 |
+| #10 사용 패턴 수집 DB | 수집 서버의 DB. 원본이 아니라 이 스키마에서 뽑은 요약만 보낸다 | 아래 "수집 요약" |
+| #12 수정 전후 비교 검수 | 검수 결과가 수집 시점과 보내는 값을 정한다 | `reviewed_at`, `item_events` 의 `approved` · `rejected`(`reject_type`) |
+
+### 수집 요약 (#10)
+
+#10 의 의견대로 원본 증거는 보내지 않고, 검수에서 승인된 항목마다 아래 값만 보낸다. 모두 위 스키마에서 그대로 꺼낼 수 있다.
+
+| 보내는 값 | 출처 |
+| --- | --- |
+| `id` | `items.id`. 같은 항목을 다시 보내도 서버에서 중복되지 않는다(UPSERT) |
+| `kind` · `env` · `category` | `items` |
+| `symptom_type` · `cause_type` | #9 분류 |
+| 처리 횟수 · 반려 횟수와 유형 | `item_events` 집계 |
+| 걸린 시간 | `created_at` → `done_at` → `reviewed_at` |
+| 일반화 설명 1~2문장 | 에이전트가 고유 이름을 지우고 쓴 요약(형식은 #10 에서 정함) |
+| `summary_version` | 요약 형식 버전 |
+
+보내지 않는 값: `note` 원문, `url` · `route`, `target`, `requests`, 이미지, `body_md`, 수정한 파일 경로. 동의 · 전송 전 확인 · 삭제 방법과 보관 기간은 #10 의 수용 기준을 따른다.
+
+서버 DB 는 수집 초기에는 SQLite 한 대(WAL, Litestream 으로 오브젝트 저장소에 복제)로 충분하다. 서버를 여러 대로 늘리거나 고가용성이 필요해지면 위 "타입 기준" 대로 Postgres 로 옮긴다. 서버가 멈춰도 확장프로그램은 못 보낸 요약을 로컬에 쌓아 두었다가 다시 보내며, 담기 · 처리 · 검수 · 보관은 영향을 받지 않는다.
+
 ## 정해야 할 것
 
 | # | 질문 | 제안 |
@@ -238,11 +293,12 @@ assets:
 | 2 | 파일 이름 | `013.md` 를 그대로 쓴다. 파일 이름은 `no`, DB 키는 `id`(uuid) |
 | 3 | 시각의 시간대 | 기록하는 컴퓨터의 시간대를 붙인다(`+09:00`) |
 | 4 | `target` 을 frontmatter 에 둘까, 옆 파일(`013.json`)로 뺄까 | frontmatter 에 둔다. 파일 하나 = 행 하나 원칙을 지킨다. 길어지는 `html` · 응답 본문만 본문 코드 블록에 둔다 |
-| 5 | 작업 순서 | ① shared 에 v2 타입 · 렌더러 · 파서(+ v1 읽기) ② 확장프로그램 쓰기를 v2 로 ③ WORKFLOW v7 ④ 웹이 같은 파서 사용 ⑤ JSONL 내보내기 |
+| 5 | 로컬 조회용 SQLite 캐시 | 처음에는 두지 않는다. PinProof Archive 가 md 를 읽는 속도가 문제가 될 때 추가한다 |
+| 6 | 작업 순서 | ① shared 에 v2 타입 · 렌더러 · 파서(+ v1 읽기) ② 확장프로그램 쓰기를 v2 로 ③ WORKFLOW v7 ④ 웹이 같은 파서 사용 ⑤ JSONL 내보내기 |
 
 ## 작업
 
-- [ ] 1. `packages/shared`: `ItemRecord`(v2) 타입, frontmatter 렌더러 · 파서, v1 → v2 해석, 처리 기록 고정 형식 파서, 단위 테스트
+- [ ] 1. `packages/shared`: `ItemRecord`(v2) 타입, frontmatter 렌더러 · 파서, v1 → v2 해석, 처리 기록 고정 형식 파서, md → DB 행 변환 함수와 SQLite 스키마(`schema.sql`), 단위 테스트
 - [ ] 2. `apps/extension`: 항목 쓰기 · 보관 · 되돌리기 · 검수를 v2 로, `project.json` 만들기, `done_at` 감지, 시각에 시간대 붙이기
 - [ ] 3. `templates.ts`: WORKFLOW v7 (status 코드값, 처리 기록 고정 형식)
 - [ ] 4. `apps/web`: `parseItemDetail` 을 shared 파서로 바꾸고 추측 파싱(`extractIssueMetadata` 의 단어 찾기) 제거, 샘플 데이터 v2 로
