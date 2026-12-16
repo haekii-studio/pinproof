@@ -9,8 +9,19 @@
 | 경로 | 역할 |
 | --- | --- |
 | `apps/extension` | WXT + React 19 + TypeScript 기반 PinProof Chrome 확장프로그램 |
-| `apps/web` | PinProof 온보딩 페이지 및 아카이브 히스토리 대시보드·관리 웹사이트 (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD) |
+| `apps/web` | 소개(온보딩) 페이지와 PinProof Archive (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD) |
 | `packages/shared` | `.pinproof/` 도메인 타입, 마크다운 파서·렌더러, 무채색 디자인 토큰(`tokens.css`), `Paperlogy` 폰트 자산 |
+
+## 명칭
+
+| 대상 | 이름 | 한글 이름(필요할 때만) |
+| --- | --- | --- |
+| 제품 전체 | PinProof | 핀프루프 |
+| `apps/extension` | PinProof 확장프로그램 | 핀프루프 확장프로그램 |
+| `apps/web`의 `/archive` | PinProof Archive | 핀프루프 아카이브 |
+| `apps/web`의 `/` | 소개 페이지 | — |
+
+화면 문구와 문서는 영문 이름을 기본으로 쓰고, `Pinproof`처럼 대소문자를 바꿔 쓰지 않습니다.
 
 ## 실행과 검증
 

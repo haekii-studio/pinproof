@@ -5,7 +5,7 @@ import { TicketCard } from '@/shared/ui/kit/TicketCard';
 const FAQ_ITEMS = [
   {
     q: '캡처한 스크린샷이나 코드 정보가 외부 서버로 전송되나요?',
-    a: '아니요. PinProof 크롬 확장프로그램과 PinProof 아카이브 모두 100% 로컬 퍼스트로 동작합니다. 기록과 스크린샷은 내 컴퓨터의 프로젝트 폴더(.pinproof/)에만 저장되며 외부 서버나 클라우드로 전송되지 않습니다.',
+    a: '아니요. PinProof 크롬 확장프로그램과 PinProof Archive 모두 100% 로컬 퍼스트로 동작합니다. 기록과 스크린샷은 내 컴퓨터의 프로젝트 폴더(.pinproof/)에만 저장되며 외부 서버나 클라우드로 전송되지 않습니다.',
   },
   {
     q: 'React가 아닌 프로젝트나 스테이징·배포 주소에서도 쓸 수 있나요?',
@@ -13,10 +13,10 @@ const FAQ_ITEMS = [
   },
   {
     q: 'AI가 여러 항목을 어떤 기준으로 묶었는지 아카이브에서 어떻게 보나요?',
-    a: '에이전트가 처리 후 각 항목의 frontmatter(issue, issue_reason) 또는 ## 처리 기록에 남긴 근거와 수정 파일 경로를 PinProof 아카이브가 자동 파싱해 "사람의 카테고리 → AI 이슈 묶음 기준 매핑" 뷰로 대조해 보여줍니다.',
+    a: '에이전트가 처리 후 각 항목의 frontmatter(issue, issue_reason) 또는 ## 처리 기록에 남긴 근거와 수정 파일 경로를 PinProof Archive가 자동 파싱해 "사람의 카테고리 → AI 이슈 묶음 기준 매핑" 뷰로 대조해 보여줍니다.',
   },
   {
-    q: 'PinProof 아카이브에서 항목을 보관하거나 삭제하면 실제 파일도 바뀌나요?',
+    q: 'PinProof Archive에서 항목을 보관하거나 삭제하면 실제 파일도 바뀌나요?',
     a: '네. 브라우저의 File System Access API로 로컬 프로젝트 폴더를 연결하면 items/ 와 items/archive/ 사이의 실제 .md 파일과 스크린샷(.png)을 직접 이동하거나 영구 삭제합니다. 폴더를 연결하지 않았을 때는 샘플 데이터 모드로 안전하게 체험할 수 있습니다.',
   },
 ];
