@@ -25,12 +25,12 @@ import {
 } from '@/shared/ui/kit/icon';
 
 export const Route = createFileRoute('/archive/')({
-  component: ArchiveStudioPage,
+  component: ArchivePage,
 });
 
-type StudioView = 'analytics' | 'explorer';
+type ArchiveView = 'analytics' | 'explorer';
 
-function ArchiveStudioPage() {
+function ArchivePage() {
   const {
     projects,
     isLoading,
@@ -48,7 +48,7 @@ function ArchiveStudioPage() {
     refresh,
   } = useArchiveProjects();
 
-  const [view, setView] = useState<StudioView>('analytics');
+  const [view, setView] = useState<ArchiveView>('analytics');
   const { drawerOpen, setDrawerOpen, theme, cycleTheme } = useArchiveDrawer();
   const [selectedProjectId, setSelectedProjectId] = useState<string>('all');
   const [selectedItemKey, setSelectedItemKey] = useState<string | null>(null);
@@ -96,7 +96,7 @@ function ArchiveStudioPage() {
       ? '모든 프로젝트'
       : projects.find((p) => p.id === selectedProjectId)?.name ?? '모든 프로젝트';
 
-  const selectView = (next: StudioView) => {
+  const selectView = (next: ArchiveView) => {
     setView(next);
     setDrawerOpen(false);
   };
@@ -250,7 +250,7 @@ function ArchiveStudioPage() {
     <div className="flex min-h-[calc(100dvh-3.5rem)] w-full flex-col lg:flex-row">
       {/* 데스크톱 고정 풀-높이 사이드바 */}
       <aside
-        aria-label="아카이브 스튜디오 메뉴"
+        aria-label="PinProof 아카이브 메뉴"
         className="hidden shrink-0 flex-col justify-between border-r border-line bg-surface/88 p-5 backdrop-blur-md lg:sticky lg:top-14 lg:flex lg:h-[calc(100dvh-3.5rem)] lg:w-64 lg:overflow-y-auto"
       >
         {sidebarContent}
@@ -274,7 +274,7 @@ function ArchiveStudioPage() {
         <aside
           role="dialog"
           aria-modal={drawerOpen}
-          aria-label="아카이브 스튜디오 사이드바"
+          aria-label="PinProof 아카이브 사이드바"
           className={cn(
             'relative flex h-full w-72 max-w-[82vw] flex-col overflow-y-auto border-r border-line-strong bg-surface shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
             drawerOpen ? 'translate-x-0' : '-translate-x-full',
@@ -293,7 +293,7 @@ function ArchiveStudioPage() {
               <span className="inline-flex size-6 items-center justify-center rounded-[2px] bg-ink text-inverse">
                 <PinIcon size={14} />
               </span>
-              <span>Pinproof</span>
+              <span>PinProof</span>
             </Link>
             <Button
               variant="ghost"
@@ -322,7 +322,7 @@ function ArchiveStudioPage() {
                   onClick={() => setDrawerOpen(false)}
                   className="rounded-[2px] bg-wash-strong px-2.5 py-2 text-xs font-semibold text-ink"
                 >
-                  아카이브 스튜디오
+                  PinProof 아카이브
                 </Link>
               </div>
 
@@ -358,7 +358,7 @@ function ArchiveStudioPage() {
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2 text-xs text-ink-faint">
-                <span>아카이브 스튜디오</span>
+                <span>PinProof 아카이브</span>
                 <span>/</span>
                 <span className="font-mono text-ink-soft">{activeProjectName}</span>
               </div>

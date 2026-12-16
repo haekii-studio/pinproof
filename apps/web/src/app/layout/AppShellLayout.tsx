@@ -96,7 +96,7 @@ function AppShellInner({ children }: AppShellLayoutProps) {
                 <span className="inline-flex size-6 items-center justify-center rounded-[2px] bg-ink text-inverse">
                   <PinIcon size={14} />
                 </span>
-                <span>Pinproof</span>
+                <span>PinProof</span>
               </Link>
             </div>
 
@@ -122,7 +122,7 @@ function AppShellInner({ children }: AppShellLayoutProps) {
                     : 'text-ink-soft hover:bg-wash hover:text-ink',
                 )}
               >
-                아카이브 스튜디오
+                PinProof 아카이브
               </Link>
             </nav>
           </div>
@@ -178,7 +178,7 @@ function AppShellInner({ children }: AppShellLayoutProps) {
                   <span className="inline-flex size-6 items-center justify-center rounded-[2px] bg-ink text-inverse">
                     <PinIcon size={14} />
                   </span>
-                  <span>Pinproof</span>
+                  <span>PinProof</span>
                 </Link>
                 <Button
                   variant="ghost"
@@ -214,7 +214,7 @@ function AppShellInner({ children }: AppShellLayoutProps) {
                       : 'text-ink-soft hover:bg-wash hover:text-ink',
                   )}
                 >
-                  아카이브 스튜디오
+                  PinProof 아카이브
                 </Link>
               </div>
             </div>
@@ -250,14 +250,14 @@ function AppShellInner({ children }: AppShellLayoutProps) {
         {children}
       </main>
 
-      {/* 하단 푸터 (온보딩 페이지 전용, 아카이브 스튜디오는 100% 풀 높이 앱 셸 유지) */}
+      {/* 하단 푸터 (온보딩 페이지 전용, PinProof 아카이브는 100% 풀 높이 앱 셸 유지) */}
       {!isArchive && (
         <footer className="relative z-10 border-t border-line bg-bg/65 backdrop-blur-sm">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-ink-faint sm:px-6">
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-ink">Pinproof</span>
+              <span className="font-semibold text-ink">PinProof</span>
               <span>·</span>
-              <span>로컬 퍼스트 Chrome 확장프로그램 &amp; 아카이브 스튜디오</span>
+              <span>로컬 퍼스트 Chrome 확장프로그램 &amp; PinProof 아카이브</span>
             </div>
             <div className="font-mono text-[11px]">
               외부 서버 전송 없음 · .pinproof/ Markdown 기반
