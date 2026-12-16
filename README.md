@@ -76,6 +76,7 @@ npm run dev:web   # http://localhost:4420
 
 - [사용 안내](docs/guide.md): 카테고리 관리, 배포 주소에서 쓰기, 데이터 정합성 점검 스킬, 저장 구조, 개발 · 테스트
 - [새 버전 내기](docs/release.md): 버전을 올리는 기준, 태그를 올리는 순서, 실패했을 때 다시 시도하는 방법
+- [기여 흐름](docs/contributing.md): 이슈 · 브랜치 · 커밋 · PR 규칙과 병합까지의 GitHub Flow
 - [설계 문서](todo/pinproof-design.md)
 
 ## 저장소 구성
