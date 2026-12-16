@@ -1,0 +1,28 @@
+name: PR 마일스톤
+
+# PR 이 로드맵의 어느 단계(마일스톤)에 속하는지 확인한다(AGENTS.md "로드맵").
+# 마일스톤을 붙이거나 떼면 다시 검사한다. 빌드는 하지 않아 PR 검사(check)와 따로 돈다.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, milestoned, demilestoned]
+
+permissions: {}
+
+concurrency:
+  group: pr-milestone-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  milestone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: 마일스톤 확인
+        env:
+          MILESTONE: ${{ github.event.pull_request.milestone.title }}
+        run: |
+          if [ -z "$MILESTONE" ]; then
+            echo "::error::이 PR 에 마일스톤이 없습니다. 로드맵의 네 단계 중 하나를 붙여 주세요(AGENTS.md \"로드맵\")."
+            exit 1
+          fi
+          echo "마일스톤: $MILESTONE"
