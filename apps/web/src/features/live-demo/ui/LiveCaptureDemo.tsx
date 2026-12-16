@@ -176,7 +176,7 @@ export function LiveCaptureDemo() {
           <div className="flex items-center gap-2 rounded-[2px] border border-line bg-bg px-2.5 py-0.5 font-mono text-[11px] text-ink-soft">
             <span>localhost:5173/billing/summary</span>
             <span className="text-ink-faint">·</span>
-            <span className="font-semibold text-ink">Pinproof 실행 중</span>
+            <span className="font-semibold text-ink">PinProof 실행 중</span>
           </div>
         </div>
 
@@ -237,7 +237,7 @@ export function LiveCaptureDemo() {
         })}
       </div>
 
-      {/* 메인 시뮬레이션 영역: 좌측 브라우저 뷰포트(8) + 우측 Pinproof 사이드 패널(4) */}
+      {/* 메인 시뮬레이션 영역: 좌측 브라우저 뷰포트(8) + 우측 PinProof 사이드 패널(4) */}
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* 좌측: 실제 웹 앱 화면 + 움직이는 커서 & 고대비 말풍선 */}
         <div className="relative flex flex-col justify-between gap-4 overflow-hidden border-b border-line bg-bg/75 p-4 sm:p-5 lg:col-span-8 lg:border-r lg:border-b-0">
@@ -439,13 +439,13 @@ export function LiveCaptureDemo() {
           </div>
         </div>
 
-        {/* 우측: Pinproof 사이드 패널 + AI 에이전트 연동 상태 */}
+        {/* 우측: PinProof 사이드 패널 + AI 에이전트 연동 상태 */}
         <div className="flex flex-col justify-between gap-3 bg-surface p-4 lg:col-span-4">
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between border-b border-line pb-2.5">
               <div className="flex items-center gap-1.5">
                 <PinIcon size={14} />
-                <span className="text-xs font-bold tracking-tight">Pinproof 패널</span>
+                <span className="text-xs font-bold tracking-tight">PinProof 패널</span>
               </div>
               <Badge variant={isArchivedStage ? 'solid' : 'outline'}>
                 {isArchivedStage ? '보관 완료' : `대기 ${Math.min(activeIdx + 1, 4)}건`}
