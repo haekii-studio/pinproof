@@ -1,4 +1,4 @@
-import { Evidence, EvidenceKind, NetworkEntry } from './types';
+import { Evidence, EvidenceKind } from './types';
 
 export type PickMode = 'element' | 'text' | 'region';
 
@@ -7,7 +7,6 @@ export type ToContent =
   | { type: 'bn:start'; mode: PickMode }
   | { type: 'bn:stop' }
   | { type: 'bn:flash'; selector: string; uid?: string }
-  | { type: 'bn:network' }
   | { type: 'bn:ping' }
   | { type: 'bn:recapture'; target: RecaptureTarget };
 
@@ -102,16 +101,9 @@ export type PortToContent = { type: 'bn:state'; state: OverlayState };
 /** 페이지 위 편집 팝오버에서 고친 내용 (content → 패널) */
 export type EvidenceEdit = { action: 'note'; note: string } | { action: 'delete' };
 
-export interface NetworkSnapshot {
-  url: string;
-  route: string;
-  viewportWidth: number;
-  entries: NetworkEntry[];
-}
-
 /** content script → 사이드 패널 (chrome.runtime.sendMessage) */
 export type ToPanel =
-  /** category: 담기 팝오버에서 고른 카테고리. 없으면(네트워크 담기) 마지막에 쓴 카테고리 */
+  /** category: 담기 팝오버에서 고른 카테고리. 없으면 마지막에 쓴 카테고리 */
   | { type: 'bn:captured'; evidence: Evidence; category?: string }
   | { type: 'bn:mode'; mode: PickMode | null }
   | { type: 'bn:hello'; url: string }
@@ -137,7 +129,6 @@ export type ToBackground =
 export const BRIDGE_KEY = '__pinproof_bridge__';
 export type BridgeRequest =
   | { key: typeof BRIDGE_KEY; dir: 'req'; id: string; op: 'component'; target: string }
-  | { key: typeof BRIDGE_KEY; dir: 'req'; id: string; op: 'network'; route: string }
   | { key: typeof BRIDGE_KEY; dir: 'req'; id: string; op: 'pending' };
 export type BridgeResponse = { key: typeof BRIDGE_KEY; dir: 'res'; id: string; data: unknown };
 export const TARGET_ATTR = 'data-pinproof-target';

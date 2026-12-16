@@ -67,16 +67,6 @@ export function TextSelectIcon(props: IconProps) {
   );
 }
 
-export function NetworkIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M5 12h14" />
-      <path d="m12 5 7 7-7 7" />
-      <circle cx="5" cy="12" r="2" />
-    </Svg>
-  );
-}
-
 export function ArchiveIcon(props: IconProps) {
   return (
     <Svg {...props}>

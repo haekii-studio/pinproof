@@ -1,6 +1,7 @@
 export type RecordType = '버그' | '수정 요청' | '확인 요청';
 export const RECORD_TYPES: RecordType[] = ['버그', '수정 요청', '확인 요청'];
 
+/** network 는 0.3.0 까지 담던 종류다. 새로 담지 않지만 이미 저장된 항목을 읽고 다시 쓰기 위해 남겨 둔다 */
 export type EvidenceKind = 'element' | 'container' | 'text' | 'region' | 'network' | 'paste';
 
 export const KIND_LABEL: Record<EvidenceKind, string> = {
@@ -28,6 +29,7 @@ export interface TableSummary {
   visibleRows: number;
 }
 
+/** 0.3.0 까지 담던 네트워크 항목의 호출 한 건(읽기 전용) */
 export interface NetworkEntry {
   method: string;
   url: string;
@@ -72,7 +74,7 @@ export interface Evidence {
   children?: RegionChild[];
   /** region 전용: 영역 안에 보이던 글자(화면 순서) */
   regionTexts?: string[];
-  /** network 전용 */
+  /** network 전용(예전 항목) */
   requests?: NetworkEntry[];
   /** paste 전용: 붙여넣은 텍스트 (이미지는 screenshot 필드에) */
   pastedText?: string;

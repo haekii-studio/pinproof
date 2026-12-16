@@ -18,7 +18,6 @@ export const ICON = {
   element: svg(`<rect x="2" y="2" width="9" height="9" rx="1.5" ${line}/><path d="M8.6 8.6l5 1.8-2.2 1-1 2.2z" fill="currentColor"/>`),
   text: svg(`<path d="M3 3.5h10M8 3.5V13M6 13h4" ${line}/>`),
   region: svg(`<rect x="2.5" y="2.5" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2"/>`),
-  network: svg(`<path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13" ${line}/>`),
   eye: svg(`<path d="M1.8 8s2.3-4.3 6.2-4.3S14.2 8 14.2 8s-2.3 4.3-6.2 4.3S1.8 8 1.8 8z" ${line}/><circle cx="8" cy="8" r="1.8" ${line}/>`),
   eyeOff: svg(
     `<path d="M1.8 8s2.3-4.3 6.2-4.3S14.2 8 14.2 8s-2.3 4.3-6.2 4.3S1.8 8 1.8 8z" ${line}/><circle cx="8" cy="8" r="1.8" ${line}/><path d="M3 13L13 3" ${line}/>`,

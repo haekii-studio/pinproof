@@ -116,9 +116,13 @@ try {
   await app.goto(`${h.base}/slow`);
   await app.locator('#rows').waitFor();
   await stopPicking();
-  await h.toolbar.network.click();
+  await h.panel.evaluate(() => {
+    const d = new DataTransfer();
+    d.setData('text/plain', '다시 찍을 자리가 없는 붙여넣기');
+    document.querySelector('.paste-zone').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
+  });
   count++;
-  c.check((await h.waitOpfs(md(count))) !== null, `#${count} 담음: 네트워크`);
+  c.check((await h.waitOpfs(md(count))) !== null, `#${count} 담음: 붙여넣기`);
   await app.goto(`${h.base}/orders#같은화면`);
   await center('#same-card');
   await pick('#same-card', '해시만 다른 주소');

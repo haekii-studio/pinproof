@@ -129,6 +129,8 @@ target:
 
 ### item_requests — 네트워크 증거의 호출 목록
 
+> 네트워크 담기는 #39 로 빠졌다. 예전 항목을 옮길 때만 쓰는 표다.
+
 frontmatter 의 `requests` 목록 한 줄이 행 하나다. 응답 앞부분(`body_preview`)은 길어서 본문 코드 블록에만 두고, frontmatter 에는 번호로 연결한다.
 
 | 열 | 타입 |

@@ -6,7 +6,6 @@ import {
   ArchiveIcon,
   CheckIcon,
   CursorBoxIcon,
-  NetworkIcon,
   PauseIcon,
   PinIcon,
   PlayIcon,
@@ -15,7 +14,7 @@ import {
 } from '@/shared/ui/kit/icon';
 
 interface DemoStep {
-  id: 'element' | 'region' | 'text' | 'network' | 'archive';
+  id: 'element' | 'region' | 'text' | 'archive';
   label: string;
   shortLabel: string;
   startMs: number;
@@ -28,7 +27,7 @@ interface DemoStep {
   cursorPos: { x: string; y: string };
 }
 
-const TOTAL_MS = 13800;
+const TOTAL_MS = 11200;
 
 const STEPS: DemoStep[] = [
   {
@@ -37,9 +36,9 @@ const STEPS: DemoStep[] = [
     shortLabel: '요소',
     startMs: 0,
     endMs: 2700,
-    category: '데이터 정합성',
+    category: '버그',
     markerNo: '01',
-    memo: '상단 총합 금액이 하단 테이블 합계와 12,400원 차이남',
+    memo: '좁은 폭에서 상단 총합 금액이 카드 밖으로 넘침',
     codeRef: '<strong> in SummaryCard (SummaryCard.tsx:48)',
     calloutTag: '</> SummaryCard.tsx:48 · @1440w',
     cursorPos: { x: '78%', y: '18%' },
@@ -71,27 +70,14 @@ const STEPS: DemoStep[] = [
     cursorPos: { x: '84%', y: '37%' },
   },
   {
-    id: 'network',
-    label: 'API 선택',
-    shortLabel: '네트워크',
-    startMs: 8000,
-    endMs: 10600,
-    category: '데이터 정합성',
-    markerNo: '04',
-    memo: 'refundedVat 필드가 응답에 있으나 프론트 계산에서 누락',
-    codeRef: 'GET /api/v2/billing/summary → 200 · 84ms',
-    calloutTag: 'API 200 · refundedVat 누락',
-    cursorPos: { x: '48%', y: '78%' },
-  },
-  {
     id: 'archive',
     label: 'AI 이슈 묶음 · 보관',
     shortLabel: '아카이빙',
-    startMs: 10600,
+    startMs: 8000,
     endMs: TOTAL_MS,
     category: 'ISSUE-104 통합 완료',
     markerNo: '✓',
-    memo: 'AI 에이전트가 4건 중 공통 원인 3건을 한 이슈로 묶어 수정하고 승인 후 보관',
+    memo: 'AI 에이전트가 3건 중 같은 표에서 나온 2건을 한 이슈로 묶어 수정하고 승인 후 보관',
     codeRef: 'status: 완료 → 승인 → .pinproof/items/archive/',
     calloutTag: '✓ ISSUE-104 묶음 처리 · 보관 완료',
     cursorPos: { x: '86%', y: '86%' },
@@ -368,33 +354,8 @@ export function LiveCaptureDemo() {
             </div>
           </div>
 
-          {/* 하단: API 네트워크 캡처 띠 + 플로팅 툴바 */}
+          {/* 하단: 플로팅 툴바 */}
           <div className="flex flex-col gap-3">
-            <div
-              className={cn(
-                'relative flex items-center justify-between rounded-[2px] border px-3 py-2 font-mono text-[11px] transition-all duration-300',
-                activeStep.id === 'network'
-                  ? 'border-ink bg-ink text-inverse'
-                  : 'border-line bg-surface text-ink-soft',
-              )}
-            >
-              {activeIdx >= 3 && (
-                <span
-                  className={cn(
-                    'absolute -top-2.5 left-2 rounded-[2px] border border-bg px-1.5 py-0.5 font-mono text-[10px] font-bold',
-                    isArchivedStage ? 'bg-wash-strong text-ink-soft' : 'bg-ink text-inverse',
-                  )}
-                >
-                  04
-                </span>
-              )}
-              <div className="flex items-center gap-2 truncate pl-6">
-                <NetworkIcon size={13} />
-                <span className="truncate">GET /api/v2/billing/summary?month=2026-11</span>
-              </div>
-              <span className="shrink-0 tabular-nums">200 · 84ms · 1.8KB</span>
-            </div>
-
             {/* 실제 PinProof 플로팅 툴바 재현 */}
             <div className="mx-auto flex flex-wrap items-center justify-center gap-1 rounded-[2px] border border-line-strong bg-surface px-2 py-1.5 shadow-md">
               <span className="mr-1 inline-flex items-center gap-1 px-1.5 text-xs font-bold">
@@ -423,14 +384,6 @@ export function LiveCaptureDemo() {
                 )}
               >
                 <TextSelectIcon size={12} /> 텍스트
-              </span>
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-[2px] px-2 py-1 text-[11px]',
-                  activeStep.id === 'network' ? 'bg-ink text-inverse font-semibold' : 'text-ink-soft',
-                )}
-              >
-                <NetworkIcon size={12} /> API
               </span>
               <span className="ml-1 border-l border-line pl-2 font-mono text-[10px] text-ink-soft">
                 {activeStep.category}
@@ -530,8 +483,8 @@ export function LiveCaptureDemo() {
               <span className="inline-flex items-center gap-1.5 truncate font-mono text-[11px]">
                 <ArchiveIcon size={13} />
                 {isArchivedStage
-                  ? '/pinproof 데이터 정합성 → 완료'
-                  : '/pinproof 데이터 정합성 대기 중'}
+                  ? '/pinproof UI·UX 개선 → 완료'
+                  : '/pinproof UI·UX 개선 대기 중'}
               </span>
               <span className="shrink-0 text-[10px]">
                 {isArchivedStage ? '완료' : '대기'}

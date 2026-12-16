@@ -17,7 +17,7 @@ PinProof 를 사람이 쓰듯 조작해 동작을 증명한다. 사용자가 만
 
 ```bash
 node .claude/skills/verify-pinproof/scripts/doctor.mjs                    # 먼저 점검
-node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여정 실행, exit 0 이면 통과
+node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여정 실행, exit 0 이면 통과
 ```
 
 `launch()`(scripts/harness.mjs)가 하는 일:
@@ -48,7 +48,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여�
 | `app` · `panel` | Playwright 페이지(앱 탭 · 사이드 패널) |
 | `base` | 앱 주소(`http://localhost:<포트>`) |
 | `connect({ gitRepo })` | [프로젝트 폴더 연결]을 누른다. `gitRepo: true` 면 `.git/info/exclude` · `.gitignore` 를 먼저 둔다 |
-| `toolbar.element` · `.text` · `.region` · `.network` · `.markers` · `.root` | 페이지 툴바 버튼(`[data-mode="element"]`, `[data-act="network"]` 등) |
+| `toolbar.element` · `.text` · `.region` · `.markers` · `.root` | 페이지 툴바 버튼(`[data-mode="element"]`, `[data-act="markers"]` 등) |
 | `popover` · `confirmPopover(메모)` | 고른 자리에 뜬 팝오버, 메모를 쓰고 Enter 로 담기 |
 | `rows()` | 지금 담는 카테고리 상자의 항목 줄(`.cat.current .ev`) |
 | `pins()` | 지금 페이지에 보이는 마커 번호 |
@@ -90,7 +90,6 @@ node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs  # 여�
 |---|---|
 | `scripts/doctor.mjs` | `node .claude/skills/verify-pinproof/scripts/doctor.mjs` |
 | `scripts/cleanup.mjs` | `node .claude/skills/verify-pinproof/scripts/cleanup.mjs` |
-| `scripts/journeys/network-capture.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/network-capture.mjs` (exit 0 = 통과) |
 | `scripts/journeys/permission.mjs` | 설치용 빌드와 같은 권한에서 아이콘 · 스크린샷 · 검수 촬영을 확인한다. 아이콘, 권한, 촬영 코드를 고치면 돌린다 |
 | `scripts/journeys/saving.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs` (exit 0 = 통과) |
 | `scripts/journeys/_template.mjs` | 복사해서 새 여정을 만든다 |
