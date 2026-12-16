@@ -1,0 +1,83 @@
+name: 주간 경쟁사 리서치
+
+# 매주 금요일 19:00 KST 에 Gemini 로 PinProof 와 비슷한 제품을 조사해 `research` 라벨 이슈로 올린다.
+# 프롬프트는 .github/research/prompt.md, 호출 코드는 .github/scripts/weekly-research.mjs 에 있다.
+# 필요한 설정: 시크릿 GEMINI_API_KEY. 선택: 저장소 변수 GEMINI_MODEL(모델 이름), RESEARCH_ASSIGNEE(담당자)
+on:
+  schedule:
+    - cron: '0 10 * * 5' # UTC 금요일 10:00 = KST 금요일 19:00
+  workflow_dispatch:
+    inputs:
+      focus:
+        description: 이번 조사의 초점(선택, 한 줄)
+        required: false
+        type: string
+
+# 코드는 읽기만 하고, 이슈와 라벨만 쓴다
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: weekly-research
+  cancel-in-progress: false
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LABEL: research
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: 날짜와 지난 리서치 준비
+        id: prep
+        shell: bash
+        run: |
+          date=$(TZ=Asia/Seoul date +%F)
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+          echo "title=주간 경쟁사 리서치 $date" >> "$GITHUB_OUTPUT"
+
+          gh label create "$LABEL" --color 5a5a5a --description "주간 경쟁사 리서치" 2>/dev/null || true
+
+          # 가장 최근 리서치 이슈의 본문을 다음 조사에 넘겨 같은 제품을 반복하지 않게 한다
+          gh issue list --label "$LABEL" --state all --limit 1 --json body --jq '.[0].body // ""' > previous.md
+
+      - name: Gemini 로 조사
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          RESEARCH_DATE: ${{ steps.prep.outputs.date }}
+          RESEARCH_FOCUS: ${{ inputs.focus }}
+          PREVIOUS_FILE: previous.md
+          OUTPUT_FILE: research-body.md
+        run: node .github/scripts/weekly-research.mjs
+
+      - name: 이슈 올리기
+        shell: bash
+        env:
+          TITLE: ${{ steps.prep.outputs.title }}
+          ASSIGNEE: ${{ vars.RESEARCH_ASSIGNEE || 'khk9562' }}
+        run: |
+          # 같은 날 다시 실행하면 새 이슈 대신 그날 이슈에 댓글로 붙인다
+          existing=$(gh issue list --label "$LABEL" --state all --search "\"$TITLE\" in:title" \
+            --json number,title --jq '.[] | select(.title == env.TITLE) | .number' | head -n1)
+          if [[ -n "$existing" ]]; then
+            url=$(gh issue comment "$existing" --body-file research-body.md)
+            echo "::notice::오늘 리서치 이슈 #$existing 에 댓글로 추가했습니다: $url"
+            exit 0
+          fi
+
+          url=$(gh issue create --title "$TITLE" --label "$LABEL" --body-file research-body.md)
+          echo "::notice::리서치 이슈를 만들었습니다: $url"
+          gh issue edit "$url" --add-assignee "$ASSIGNEE" || echo "::warning::$ASSIGNEE 를 담당자로 지정하지 못했습니다."
