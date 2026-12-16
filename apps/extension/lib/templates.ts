@@ -1,5 +1,5 @@
 /** WORKFLOW.md 내용이 바뀌면 올린다. 파일 첫 줄의 버전과 비교해 갱신 여부를 정한다 */
-export const WORKFLOW_VERSION = 6;
+export const WORKFLOW_VERSION = 7;
 export const WORKFLOW_MARKER = (v: number) => `<!-- pinproof-workflow v${v} -->`;
 
 export const WORKFLOW_MD = `${WORKFLOW_MARKER(WORKFLOW_VERSION)}
@@ -8,7 +8,7 @@ export const WORKFLOW_MD = `${WORKFLOW_MARKER(WORKFLOW_VERSION)}
 이 폴더(\`.pinproof/\`)에는 사용자가 브라우저 화면에서 직접 담은 **항목**이 쌓입니다.
 
 - 항목 1개 = md 파일 1개: \`items/013.md\`. 스크린샷은 \`items/assets/013.png\`에 있습니다.
-- 항목은 사용자가 만든 **카테고리**(frontmatter \`category\`, 예: 데이터 정합성 · UI·UX 개선 · 버그)로 묶입니다. 카테고리 목록은 \`categories.json\`에 있습니다.
+- 항목은 사용자가 만든 **카테고리**(frontmatter \`category\`, 예: UI·UX 개선 · 버그)로 묶입니다. 카테고리 목록은 \`categories.json\`에 있습니다.
 - frontmatter \`status\`가 \`대기\`면 처리할 항목, \`완료\`면 처리가 끝나 사용자의 검수를 기다리는 항목입니다. \`sent\`는 사용자가 프롬프트로 넘긴 시각입니다(처리 여부와는 무관).
 - \`items/archive/\`는 사용자가 승인해 보관된 항목입니다. \`items/assets/013-after.png\`는 사용자가 검수할 때 다시 찍은 수정 후 화면이니 만들거나 고치지 않습니다. 따로 지시가 없으면 보지 않습니다.
 - \`.pinproof/\` 바로 아래의 \`012-제목.md\`는 카테고리 이전 방식의 **옛 기록**(기록 건 1개에 증거 여러 개, 스크린샷은 \`assets/012/\`)입니다. 맨 아래 "옛 기록" 절차로 처리합니다. \`archive/\`는 보관된 옛 기록입니다.
@@ -21,9 +21,9 @@ export const WORKFLOW_MD = `${WORKFLOW_MARKER(WORKFLOW_VERSION)}
 - **인자가 없을 때: 목록.** \`items/*.md\`(archive 제외) 중 \`status: 대기\`인 항목을 카테고리별로 아래 형식으로만 보여주고 멈춥니다. 옛 기록이 있으면 마지막 줄에 개수만 적습니다.
 
 \`\`\`
-데이터 정합성 · 대기 2
-  #013 요소 /dashboard · 총합이 목록 합과 다름
-  #014 네트워크 /api/vms · 조회 실패 (넘김)
+UI·UX 개선 · 대기 2
+  #013 요소 /dashboard · 카드 간격이 다른 카드와 다름
+  #014 영역 /vm/list · 좁은 폭에서 버튼이 잘림 (넘김)
 버그 · 대기 1
   #016 텍스트 /vm/12 · 상태 문구가 영어로 나옴
 옛 기록 2건 · 번호로 처리(예: /pinproof 12)
@@ -47,7 +47,7 @@ export const WORKFLOW_MD = `${WORKFLOW_MARKER(WORKFLOW_VERSION)}
    - \`참조\`에 소스 위치가 있으면 그 파일부터 봅니다. "근처"라고 표시된 줄 번호는 변환된 코드 기준이라 몇 줄 어긋날 수 있습니다.
    - 소스 위치가 없으면 컴포넌트 이름, 화면 텍스트, selector의 \`data-testid\`·\`id\`·\`aria-label\`로 코드를 검색합니다.
 4. 값을 대조합니다. 값은 화면에 보인 원문 그대로 기록되어 있으며 익스텐션이 계산하지 않았습니다. 합계·개수·일치 여부는 직접 계산하고, 각 값을 만드는 API와 집계 로직을 끝까지 추적합니다. 메모가 다른 항목을 가리키면(예: "#013과 합이 다름") 그 항목 파일도 읽어 함께 대조합니다. 컨테이너 항목의 "화면에 보이는 행"은 가상 스크롤 때문에 전체가 아닐 수 있으니 데이터 출처(API, 쿼리)로 확인합니다.
-5. 네트워크 항목이면 응답 내용과 화면 표시를 대조합니다. 응답은 앞부분만 기록되어 있습니다.
+5. 네트워크 항목(예전 버전이 담은 것)이면 응답 내용과 화면 표시를 대조합니다. 응답은 앞부분만 기록되어 있습니다.
 6. 판단 기준을 정합니다. 메모의 \`기대:\`가 기준입니다. 기대가 없는데 "요구사항이 맞나" 같은 판단이 필요하면 README·설계 문서에서 기준을 찾고, 문서끼리 또는 문서와 코드가 어긋나면 어느 쪽인지 단정하지 말고 어긋난 지점을 보여주며 사용자에게 묻습니다.
 7. 원인을 먼저 설명하고 수정합니다.
    - 메모가 확인·질문만 요청하면(예: "맞는지 확인", "왜 이래?") 코드를 고치지 말고 확인 결과만 보고합니다.
@@ -100,30 +100,4 @@ function appendExcludeBlock(existing: string | null, lines: string[], block: str
   if (!existing) return block;
   const sep = existing.endsWith('\n') ? '\n' : '\n\n';
   return `${existing}${sep}${block}`;
-}
-
-// ---------- 선택 스킬: /trace-screen-data ----------
-
-/** 저장소의 skills/trace-screen-data/SKILL.md 를 그대로 묶어 프로젝트에 쓴다 */
-export { default as SKILL_MD } from '../skills/trace-screen-data/SKILL.md?raw';
-export const SKILL_NAME = 'trace-screen-data';
-/** 프로젝트 안 설치 위치(루트 기준) */
-export const SKILL_PATH = ['.claude', 'skills', SKILL_NAME];
-export const SKILL_VERSION = 2;
-
-/** SKILL.md 안의 버전 표시. 표시가 없으면(직접 만든 파일 등) 0 */
-export function skillVersionOf(text: string): number {
-  const m = text.match(/<!-- pinproof-skill v(\d+) -->/);
-  return m ? Number(m[1]) : 0;
-}
-
-const SKILL_DIR = `.claude/skills/${SKILL_NAME}`;
-const SKILL_EXCLUDE_LINES = [SKILL_DIR, `${SKILL_DIR}/`, `/${SKILL_DIR}`, `/${SKILL_DIR}/`];
-export const SKILL_EXCLUDE_BLOCK = `# PinProof 점검 스킬 (/${SKILL_NAME})
-${SKILL_DIR}/
-`;
-
-/** exclude 에 스킬 폴더 줄이 이미 있으면 null, 없으면 블록을 붙인 전체 내용 */
-export function appendSkillExclude(existing: string | null): string | null {
-  return appendExcludeBlock(existing, SKILL_EXCLUDE_LINES, SKILL_EXCLUDE_BLOCK);
 }

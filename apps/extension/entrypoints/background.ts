@@ -4,7 +4,7 @@ import { HIDDEN_TAB, REVIEW_PORT, ReviewPortMessage, ToBackground } from '@/lib/
 const SCRIPT_IDS = ['pp-mainworld', 'pp-picker'];
 
 /**
- * 사용자가 켠 사이트(선택 권한으로 받은 origin)에 선택 도구·네트워크 기록 스크립트를 등록한다.
+ * 사용자가 켠 사이트(선택 권한으로 받은 origin)에 선택 도구·MAIN world 스크립트를 등록한다.
  * localhost·127.0.0.1 은 manifest 에 이미 있어 제외한다(두 번 들어가지 않게).
  */
 let syncing: Promise<void> = Promise.resolve();

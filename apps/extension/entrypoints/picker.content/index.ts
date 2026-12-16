@@ -16,7 +16,6 @@ import {
   BridgeResponse,
   EvidenceEdit,
   MarkerInfo,
-  NetworkSnapshot,
   OverlayState,
   PANEL_PORT,
   PickMode,
@@ -27,8 +26,8 @@ import {
   ToPanel,
 } from '@/lib/messages';
 import { pagePath } from '@/lib/markdown';
-import { currentRoute } from '@/lib/network';
-import { ComponentInfo, Evidence, NetworkEntry } from '@/lib/types';
+import { currentRoute } from '@/lib/pending-requests';
+import { ComponentInfo, Evidence } from '@/lib/types';
 import { Markers } from './markers';
 import { Box, Popover, PopoverHead } from './popover';
 import { OVERLAY_CSS } from './style';
@@ -155,9 +154,6 @@ class Picker {
         case 'bn:flash':
           sendResponse({ found: this.flash(msg.selector, msg.uid) });
           return;
-        case 'bn:network':
-          this.networkSnapshot().then(sendResponse);
-          return true;
         case 'bn:recapture':
           this.stop();
           this.popover.close(false);
@@ -189,7 +185,7 @@ class Picker {
       this.toolbar.show();
     });
 
-    // 단축키: Alt+Shift+E/T/R 모드, N 네트워크, H 마커 숨기기 (입력 중에는 무시)
+    // 단축키: Alt+Shift+E/T/R 모드, H 마커 숨기기 (입력 중에는 무시)
     window.addEventListener(
       'keydown',
       (e) => {
@@ -197,14 +193,13 @@ class Picker {
         if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey) {
           const map: Record<string, PickMode> = { KeyE: 'element', KeyT: 'text', KeyR: 'region' };
           const m = map[e.code];
-          if (!m && e.code !== 'KeyN' && e.code !== 'KeyH') return;
+          if (!m && e.code !== 'KeyH') return;
           e.preventDefault();
           if (!this.port) {
             this.toast('PinProof 사이드 패널을 먼저 열어주세요 (Alt+Shift+B)', 'warn');
             return;
           }
-          if (e.code === 'KeyN') this.captureNetwork();
-          else if (e.code === 'KeyH') this.toggleMarkers();
+          if (e.code === 'KeyH') this.toggleMarkers();
           else this.toggleMode(m);
         }
       },
@@ -267,7 +262,6 @@ class Picker {
     this.markers = new Markers(this.root, (m, pin) => this.editMarker(m, pin));
     this.toolbar = new Toolbar(this.root, {
       onMode: (m) => this.toggleMode(m),
-      onNetwork: () => this.captureNetwork(),
       onToggleMarkers: () => this.toggleMarkers(),
       onStop: () => this.stop(),
     });
@@ -817,21 +811,6 @@ class Picker {
     } finally {
       this.busy = false;
     }
-  }
-
-  private async captureNetwork() {
-    const snap = await this.networkSnapshot();
-    if (snap.entries.length === 0) {
-      this.toast('이 route에서 기록된 API 호출이 없습니다', 'warn');
-      return;
-    }
-    await this.deliver({ ...this.base('network'), requests: snap.entries });
-  }
-
-  private async networkSnapshot(): Promise<NetworkSnapshot> {
-    const route = currentRoute();
-    const entries = (await bridge<NetworkEntry[]>({ op: 'network', route } as never)) ?? [];
-    return { url: location.href, route, viewportWidth: innerWidth, entries };
   }
 
   // ---------- 강조 (패널 목록 클릭·[해당 페이지로 이동]) ----------

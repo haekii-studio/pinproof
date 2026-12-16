@@ -4,12 +4,11 @@ import { Badge } from '@/shared/ui/kit/Badge';
 import { TicketCard } from '@/shared/ui/kit/TicketCard';
 import {
   CursorBoxIcon,
-  NetworkIcon,
   RegionIcon,
   TextSelectIcon,
 } from '@/shared/ui/kit/icon';
 
-type CaptureModeId = 'element' | 'region' | 'text' | 'network';
+type CaptureModeId = 'element' | 'region' | 'text';
 
 interface ModePreset {
   id: CaptureModeId;
@@ -54,17 +53,6 @@ selector: "section.summary-grid > div:nth-child(3) > strong"
     snippet: `kind: 텍스트
 선택한 텍스트: "다운로드 중지됨"
 앞뒤 문맥: …상태: 【다운로드 중지됨】 · 다시 시도…`,
-  },
-  {
-    id: 'network',
-    label: 'API 선택',
-    shortcut: 'Alt+Shift+N',
-    icon: NetworkIcon,
-    headline: '현재 경로·쿼리에서 발생한 API 응답을 민감 헤더 없이 첨부',
-    badge: 'GET /api/v2/billing/summary → 200 · 84ms',
-    snippet: `kind: 네트워크
-1. GET /api/v2/billing/summary?month=2026-11 → 200 · 84ms · 1.8KB
-   { "total": 48200000, "refundedVat": 12400 }`,
   },
 ];
 
@@ -117,7 +105,7 @@ export function TryItShowcase() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* 체험 카드 1: 4가지 수집 모드 */}
+      {/* 체험 카드 1: 3가지 수집 모드 */}
       <TicketCard className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
           <div className="flex flex-col gap-1.5">
@@ -126,7 +114,7 @@ export function TryItShowcase() {
               <span className="text-xs text-ink-faint">수집 모드별 Markdown 증거</span>
             </div>
             <h3 className="text-lg font-bold text-ink">
-              4가지 수집 모드를 직접 눌러 Markdown 증거를 확인해 보세요
+              3가지 수집 모드를 직접 눌러 Markdown 증거를 확인해 보세요
             </h3>
           </div>
           <span className="font-mono text-xs text-ink-soft">{activeMode.shortcut}</span>

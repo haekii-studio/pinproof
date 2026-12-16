@@ -3,11 +3,10 @@ import { ICON, PIN_LOGO } from './icons';
 
 const MODE_NAME: Record<PickMode, string> = { element: '요소', text: '텍스트', region: '영역' };
 /** 모드 중 안내 띠의 모드 이름을 누르면 여는 선택 메뉴 항목 */
-const MENU: { pick: PickMode | 'network'; name: string; key: string }[] = [
+const MENU: { pick: PickMode; name: string; key: string }[] = [
   { pick: 'element', name: '요소', key: '⌥⇧E' },
   { pick: 'text', name: '텍스트', key: '⌥⇧T' },
   { pick: 'region', name: '영역', key: '⌥⇧R' },
-  { pick: 'network', name: '네트워크 담기', key: '⌥⇧N' },
 ];
 const CHEVRON = '<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 6.5L5 4l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const MODE_HINT: Record<PickMode, string> = {
@@ -18,7 +17,6 @@ const MODE_HINT: Record<PickMode, string> = {
 
 export interface ToolbarHandlers {
   onMode: (mode: PickMode) => void;
-  onNetwork: () => void;
   onToggleMarkers: () => void;
   onStop: () => void;
 }
@@ -65,7 +63,6 @@ export class Toolbar {
           <button class="tbtn" data-mode="element" title="요소 담기 (Alt+Shift+E) · 선택 중 Alt를 누르면 페이지 조작">${ICON.element}요소</button>
           <button class="tbtn" data-mode="text" title="텍스트 담기 (Alt+Shift+T)">${ICON.text}텍스트</button>
           <button class="tbtn" data-mode="region" title="영역 담기 (Alt+Shift+R)">${ICON.region}영역</button>
-          <button class="tbtn" data-act="network" title="이 route의 API 호출 담기 (Alt+Shift+N)">${ICON.network}네트워크</button>
           <span class="vsep"></span>
           <button class="tbtn icon" data-act="markers" aria-pressed="false" title="마커 숨기기 (Alt+Shift+H)" aria-label="마커 숨기기">${ICON.eye}</button>
         </div>
@@ -183,11 +180,10 @@ export class Toolbar {
     if (!btn) return;
     const mode = btn.getAttribute('data-mode') as PickMode | null;
     const act = btn.getAttribute('data-act');
-    const pick = btn.getAttribute('data-pick') as PickMode | 'network' | null;
+    const pick = btn.getAttribute('data-pick') as PickMode | null;
     if (pick) {
       this.closeMenu();
-      if (pick === 'network') this.h.onNetwork();
-      else if (pick !== this.mode) this.h.onMode(pick); // 다른 모드로 바로 전환(지금 모드를 고르면 그대로)
+      if (pick !== this.mode) this.h.onMode(pick); // 다른 모드로 바로 전환(지금 모드를 고르면 그대로)
       return;
     }
     if (act === 'menu') {
@@ -196,7 +192,6 @@ export class Toolbar {
       return;
     }
     if (mode) this.h.onMode(mode);
-    else if (act === 'network') this.h.onNetwork();
     else if (act === 'markers') this.h.onToggleMarkers();
     else if (act === 'stop') this.h.onStop();
   };
@@ -208,7 +203,7 @@ export class Toolbar {
     this.menu.innerHTML = MENU.map(
       (m) =>
         `<button class="mode-item" role="menuitemradio" data-pick="${m.pick}" aria-checked="${m.pick === cur}">` +
-        `${m.pick === 'network' ? ICON.network : ICON[m.pick]}<span>${m.name}</span><span class="sp"></span><kbd>${m.key}</kbd></button>`,
+        `${ICON[m.pick]}<span>${m.name}</span><span class="sp"></span><kbd>${m.key}</kbd></button>`,
     ).join('');
     const tb = this.el.getBoundingClientRect();
     const a = anchor.getBoundingClientRect();

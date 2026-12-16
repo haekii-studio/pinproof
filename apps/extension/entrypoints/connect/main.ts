@@ -10,17 +10,13 @@ const status = document.getElementById('status')!;
 registerFonts();
 loadTheme().then((p) => applyTheme(document.documentElement, p));
 
-/** 사이드 패널에서 체크하고 왔으면 그대로 체크해 둔다 */
-const skill = document.getElementById('skill') as HTMLInputElement;
-skill.checked = new URLSearchParams(location.search).get('skill') === '1';
-
 document.getElementById('pick')!.addEventListener('click', async () => {
   try {
     const root = await (window as unknown as { showDirectoryPicker: (o: object) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({
       mode: 'readwrite',
       id: 'pinproof-project',
     });
-    const ok = await connectFolder(origin, root, { skill: skill.checked, confirmLegacy: () => window.confirm(LEGACY_CONFIRM) });
+    const ok = await connectFolder(origin, root, { confirmLegacy: () => window.confirm(LEGACY_CONFIRM) });
     if (!ok) {
       status.textContent = '취소했습니다.';
       return;

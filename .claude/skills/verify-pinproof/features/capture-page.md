@@ -30,7 +30,7 @@ Preconditions:
 - **영역 담기.** `await h.toolbar.region.click(); await h.app.mouse.move(20, 60); await h.app.mouse.down(); await h.app.mouse.move(400, 200, { steps: 5 }); await h.app.mouse.up(); await h.confirmPopover()`. 줄이 하나 는다.
 - **마커 숨김.** `await h.app.evaluate(() => history.pushState(null, '', '/dashboard?tab=other'))` 뒤 `await h.pins()` 가 빈 배열이고, `/dashboard` 로 돌아오면 다시 보인다.
 - **삭제.** `await h.panel.locator('.ev.fresh .ev-del').click()`. `h.dialogs.messages` 에 확인 문구가 하나 생기고, 줄이 하나 줄며, 그 번호의 md 를 `readOpfs` 하면 `null` 이다.
-- **저장 확인.** 담은 번호의 md 를 `waitOpfs` 로 읽어 메모가 들어 있는지 본다. 네트워크 항목의 md 처럼 frontmatter 에 `note:` 줄이 있는 것으로 보인다(요소 항목에서는 직접 확인하지 않았다).
+- **저장 확인.** 담은 번호의 md 를 `waitOpfs` 로 읽어 메모가 들어 있는지 본다. frontmatter 에 `note:` 줄이 있다.
 
 이 기능은 아직 헬퍼 여정이 없다. 위 조작은 run.mjs 의 `// ---------- 요소 ----------` · `텍스트` · `영역` 구역에서 통과한 것이다.
 

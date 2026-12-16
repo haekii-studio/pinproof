@@ -18,14 +18,14 @@ export const Route = createFileRoute('/')({
   component: OnboardingPage,
 });
 
-const CLI_COMMAND = '/pinproof 데이터 정합성';
+const CLI_COMMAND = '/pinproof UI·UX 개선';
 
 const TIMELINE_STEPS = [
   {
     no: '01',
     title: '카테고리를 만들고 화면의 디테일을 꽂아둡니다',
-    desc: 'AI 에이전트가 놓친 UI·UX 디테일, 데이터 정합성, 버그를 요소·영역·텍스트·API 단위로 빠르게 선택해 카테고리별로 모읍니다.',
-    meta: 'Alt+Shift+E / R / T / N · .pinproof/items/NNN.md',
+    desc: 'AI 에이전트가 놓친 UI·UX 디테일과 화면 버그를 요소·영역·텍스트 단위로 빠르게 선택해 카테고리별로 모읍니다.',
+    meta: 'Alt+Shift+E / R / T · .pinproof/items/NNN.md',
   },
   {
     no: '02',

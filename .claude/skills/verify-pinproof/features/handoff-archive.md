@@ -25,7 +25,7 @@
 
 Preconditions:
 
-- `connect()` 뒤 지금 카테고리에 대기 항목이 하나 이상 있다(예: `network-capture.md` 의 담기 단계를 먼저 한다).
+- `connect()` 뒤 지금 카테고리에 대기 항목이 하나 이상 있다(예: `capture-page.md` 의 담기 단계를 먼저 한다).
 
 - **카테고리째 복사.** `const copy = h.panel.locator('.cat.current .cat-copy')`. 글자가 `프롬프트 복사 (새 1)` 이다. `await copy.click()` 뒤 `await h.clipboard()` 에 `` `.pinproof/items/001.md` `` 가 있다.
 - **넘김 표시.** `await h.waitOpfs('.pinproof/items/001.md', (t) => /^sent: \d{4}-/m.test(t))` 가 돌아오고, `h.panel.locator('.cat.current .tag.sent')` 가 1개이며, 버튼 글자는 `프롬프트 다시 복사` 다.

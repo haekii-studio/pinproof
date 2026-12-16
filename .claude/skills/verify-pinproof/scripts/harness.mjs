@@ -355,7 +355,6 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
       element: app.locator(`${bar} [data-mode="element"]`),
       text: app.locator(`${bar} [data-mode="text"]`),
       region: app.locator(`${bar} [data-mode="region"]`),
-      network: app.locator(`${bar} [data-act="network"]`),
       markers: app.locator(`${bar} [data-act="markers"]`),
     };
     const popover = app.locator('pinproof-overlay .pop:not(.out)');

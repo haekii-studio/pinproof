@@ -14,7 +14,7 @@ Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` �
 
 `packages/shared`를 바꿨다면, 그 변경으로 확장프로그램의 동작이 달라질 때만 위 기준에 따라 올립니다.
 
-처리 절차(`WORKFLOW_VERSION`)와 점검 스킬(`SKILL_VERSION`)의 버전은 `apps/extension/lib/templates.ts`에서 따로 관리합니다.
+처리 절차(`WORKFLOW_VERSION`)의 버전은 `apps/extension/lib/templates.ts`에서 따로 관리합니다.
 
 ## 순서
 

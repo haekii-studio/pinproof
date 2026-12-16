@@ -1,6 +1,6 @@
 /**
  * 익스텐션 E2E: Playwright Chromium에 빌드된 익스텐션을 로드하고
- * 1) 프레임워크 없는 fixture 페이지에서 요소·텍스트·영역·네트워크를 카테고리 항목으로 담기, 페이지 이동 후 계속 담기
+ * 1) 프레임워크 없는 fixture 페이지에서 요소·텍스트·영역·붙여넣기를 카테고리 항목으로 담기, 페이지 이동 후 계속 담기
  * 2) 항목 md 생성·처리 기록 보존·프롬프트 넘김 표시·완료 시 자동 보관·되돌리기
  * 3) (heureum dev 서버가 떠 있으면) React 19 어댑터의 컴포넌트·소스 위치 감지
  * 를 확인한다. 폴더 선택 창은 자동화할 수 없어 ?opfs=1 로 익스텐션 OPFS를 프로젝트 폴더 대신 쓴다.
@@ -119,10 +119,8 @@ try {
     await write(await git.getDirectoryHandle('info', { create: true }), 'exclude', '# git ls-files --others\n*~\n');
     await write(root, '.gitignore', 'node_modules\n');
   });
-  // 연결 버튼 아래 체크박스(기본 꺼짐)로 점검 스킬도 함께 설치한다. 확인 창은 뜨지 않는다
-  const skillBox = panel.getByRole('checkbox', { name: /점검 스킬 .*도 설치/ });
-  check(!(await skillBox.isChecked()), '연결 버튼 아래 스킬 체크박스는 기본 꺼짐');
-  await skillBox.check();
+  // 연결할 때 확인 창은 뜨지 않고, 점검 스킬 설치 체크박스도 없다
+  check((await panel.getByRole('checkbox', { name: /점검 스킬/ }).count()) === 0, '연결 버튼 아래에 점검 스킬 체크박스가 없음');
   let connectDialogs = 0;
   const countDialog = (d) => {
     connectDialogs++;
@@ -135,8 +133,9 @@ try {
   panel.off('dialog', countDialog);
   check(connectDialogs === 0, '연결할 때 확인 창 없음');
   check((await readOpfs('.claude/commands/pinproof.md')) === null, '프로젝트에 /pinproof 커맨드를 만들지 않음');
-  const EXCLUDE_AFTER = '# git ls-files --others\n*~\n\n# PinProof\n.pinproof/\n\n# PinProof 점검 스킬 (/trace-screen-data)\n.claude/skills/trace-screen-data/\n';
-  check((await readOpfs('.git/info/exclude')) === EXCLUDE_AFTER, '.git/info/exclude 에 .pinproof/ 와 (체크한) 스킬 폴더 추가');
+  const EXCLUDE_AFTER = '# git ls-files --others\n*~\n\n# PinProof\n.pinproof/\n';
+  check((await readOpfs('.git/info/exclude')) === EXCLUDE_AFTER, '.git/info/exclude 에 .pinproof/ 만 추가');
+  check((await readOpfs('.claude/skills/trace-screen-data/SKILL.md')) === null, '점검 스킬 파일을 만들지 않음');
   check((await readOpfs('.gitignore')) === 'node_modules\n', '팀 .gitignore 는 그대로');
   check((await readOpfs('.pinproof/WORKFLOW.md')).startsWith('<!-- pinproof-workflow v'), 'WORKFLOW.md에 버전 표시');
   check(!(await panel.locator('.wf-update').isVisible()), '최신 버전이면 업데이트 버튼 없음');
@@ -153,32 +152,8 @@ try {
   await panel.waitForTimeout(500);
   check((await readOpfs('.pinproof/WORKFLOW.md')).includes('재처리') && !(await panel.locator('.wf-update').isVisible()), '[업데이트]로 WORKFLOW.md 최신화');
 
-  // ---------- 선택 스킬 (/trace-screen-data) ----------
-  // 연결 확인 창에서 체크했으므로 설치되어 있고, 패널에는 설치 링크가 없다
-  const skillMd = '.claude/skills/trace-screen-data/SKILL.md';
-  check(/^name: trace-screen-data$/m.test((await readOpfs(skillMd)) ?? '') && !(await panel.locator('.skill-offer').isVisible()) && !(await skillBox.isVisible()), '체크하고 연결하면 .claude/skills/trace-screen-data/SKILL.md 생성, 연결 후엔 체크박스 없음');
-  // 스킬이 없는 프로젝트(지웠거나 체크하지 않음)는 패널의 [이 프로젝트에 설치]로 설치한다
-  await panel.evaluate(async () => {
-    const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('.claude')).getDirectoryHandle('skills');
-    await d.removeEntry('trace-screen-data', { recursive: true });
-  });
-  await panel.locator('.skill-offer').waitFor({ timeout: 8000 });
-  panel.once('dialog', (d) => d.accept());
-  await panel.locator('.skill-offer').getByRole('button', { name: '이 프로젝트에 설치' }).click();
-  await panel.locator('.skill-offer').waitFor({ state: 'detached', timeout: 5000 });
-  check(/^name: trace-screen-data$/m.test((await readOpfs(skillMd)) ?? ''), '[이 프로젝트에 설치]로 다시 설치');
-  check((await readOpfs('.git/info/exclude')) === EXCLUDE_AFTER, '다시 설치해도 exclude 줄은 한 번만');
-  check((await readOpfs('.gitignore')) === 'node_modules\n' && !(await panel.locator('.skill-update').isVisible()), '팀 .gitignore 그대로, 최신 스킬이면 업데이트 안내 없음');
-  // 버전 표시 없는 파일(사용자가 직접 고친 것)은 덮어쓰기를 권하지 않는다
-  await panel.evaluate(async (p) => {
-    let d = await navigator.storage.getDirectory();
-    for (const name of p.split('/').slice(0, -1)) d = await d.getDirectoryHandle(name);
-    const w = await (await d.getFileHandle('SKILL.md')).createWritable();
-    await w.write('---\nname: trace-screen-data\n---\n# 직접 고친 스킬\n');
-    await w.close();
-  }, skillMd);
-  await panel.waitForTimeout(5600);
-  check(!(await panel.locator('.skill-update').isVisible()) && !(await panel.locator('.skill-offer').isVisible()), '직접 고친 스킬 파일은 업데이트·설치 안내 없음');
+  await panel.waitForTimeout(500);
+  check(!(await panel.locator('.skill-offer, .skill-update').count()), '패널에 점검 스킬 설치 · 업데이트 안내가 없음');
 
   // ---------- 페이지 위 툴바 (패널이 열려 있으면 뜬다) ----------
   const ov = (fn, arg) => app.locator('pinproof-overlay').evaluate(fn, arg);
@@ -253,6 +228,13 @@ try {
   };
   const current = panel.locator('.cat.current');
   const rows = () => current.locator('.ev');
+  /** 패널의 붙여넣기 칸에 텍스트를 붙여 넣는다(페이지 마커가 없는 항목이 생긴다) */
+  const pasteText = (text) =>
+    panel.evaluate((t) => {
+      const d = new DataTransfer();
+      d.setData('text/plain', t);
+      document.querySelector('.paste-zone').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
+    }, text);
   const addCategory = async (name) => {
     await openCatMenu();
     await catMenu.getByRole('button', { name: '새 카테고리' }).click();
@@ -419,7 +401,7 @@ try {
   check((await modeName.textContent()).includes('요소') && (await inMode()), '메뉴에서 요소를 고르면 모드가 바로 바뀜');
   await app.keyboard.press('Escape');
 
-  // ---------- 페이지 이동 후 계속 수집 + 컨테이너 + 네트워크 ----------
+  // ---------- 페이지 이동 후 계속 수집 + 컨테이너 + 붙여넣기 ----------
   await app.goto(`${BASE}/nodes`);
   await app.locator('#node-table').waitFor();
   await app.locator('pinproof-overlay .tb').waitFor({ timeout: 5000 });
@@ -433,11 +415,15 @@ try {
   await confirm();
   await rows().nth(4).waitFor();
   await app.keyboard.press('Escape');
-  await tool('네트워크').click();
+  check((await app.locator('pinproof-overlay .tb [data-act="network"]').count()) === 0, '툴바에 네트워크 담기 버튼이 없음');
+  await app.keyboard.press('Alt+Shift+N');
+  await app.waitForTimeout(300);
+  check((await rows().count()) === 5, 'Alt+Shift+N 을 눌러도 항목이 생기지 않음');
+  await pasteText('API 응답 메모: node-a CPU 12');
   await rows().nth(5).waitFor();
   await app.waitForTimeout(300);
   check((await pins()).join(',') === '5', `다른 페이지(/nodes)에서는 그 페이지의 마커만: ${(await pins()).join(',')}`);
-  check((await rows().nth(5).locator('.num.outline').count()) === 1, '페이지 마커가 없는 항목(네트워크)은 테두리 번호');
+  check((await rows().nth(5).locator('.num.outline').count()) === 1, '페이지 마커가 없는 항목(붙여넣기)은 테두리 번호');
   // 패널 목록에서 5번 줄을 펼치면 페이지의 5번 마커가 반짝인다 (방금 담아 이미 펼쳐져 있으면 접었다가 다시)
   const dHead = rows().nth(4).locator('.ev-head');
   if ((await dHead.getAttribute('aria-expanded')) === 'true') await dHead.click();
@@ -458,17 +444,13 @@ try {
     zone.dispatchEvent(new ClipboardEvent('paste', { clipboardData: img, bubbles: true, cancelable: true }));
   });
   await rows().nth(6).waitFor();
-  await panel.evaluate(() => {
-    const t = new DataTransfer();
-    t.setData('text/plain', 'Slack에서 받은 오류 로그\nError: 403 forbidden');
-    document.querySelector('.paste-zone').dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true }));
-  });
+  await pasteText('Slack에서 받은 오류 로그\nError: 403 forbidden');
   await rows().nth(7).waitFor();
-  check((await panel.locator('.ev.paste').count()) === 2, '붙여넣기 이미지·텍스트가 항목으로 추가');
+  check((await panel.locator('.ev.paste').count()) === 3, '붙여넣기 이미지·텍스트가 항목으로 추가');
   await panel.waitForTimeout(1200);
 
   // ---------- 파일 확인 ----------
-  // 1 #help · 2 지운 뒤 다시 담은 총합(번호 재사용) · 3 텍스트 · 4 영역 · 5 테이블 · 6 네트워크 · 7 이미지 · 8 텍스트 붙여넣기
+  // 1 #help · 2 지운 뒤 다시 담은 총합(번호 재사용) · 3 텍스트 · 4 영역 · 5 테이블 · 6 텍스트 붙여넣기 · 7 이미지 · 8 텍스트 붙여넣기
   check((await readOpfs('.pinproof/items/')) === '001.md,002.md,003.md,004.md,005.md,006.md,007.md,008.md,assets', `항목 하나 = md 하나: ${await readOpfs('.pinproof/items/')}`);
   const item = async (n) => (await readOpfs(`.pinproof/items/${String(n).padStart(3, '0')}.md`)) ?? '';
   const md2 = await item(2);
@@ -479,7 +461,7 @@ try {
   check((await item(3)).includes('## 텍스트 — /dashboard') && (await item(3)).includes('선택한 텍스트: "미설치 VM 목록 조회에 실패했습니다"'), '3: 텍스트 exact');
   check((await item(4)).includes('## 영역 — /dashboard') && /영역 안에 보이던 글자: .*"총 CPU 합계"/.test(await item(4)), '4: 영역 + 안에 보이던 글자');
   check((await item(5)).includes('## 컨테이너 — /nodes') && (await item(5)).includes('헤더: 이름 | CPU') && (await item(5)).includes('화면에 보이는 행: 3'), '5: 다른 페이지의 테이블 컨테이너');
-  check((await item(6)).includes('## 네트워크 — /nodes') && (await item(6)).includes('node-a') && (await item(6)).includes('→ 403'), '6: 네트워크(200 응답 본문 + 403)');
+  check((await item(6)).includes('## 붙여넣기 — /nodes') && (await item(6)).includes('API 응답 메모: node-a CPU 12'), '6: 붙여넣은 텍스트(다른 페이지)');
   check((await item(7)).includes('## 붙여넣기 — /nodes') && (await item(7)).includes('](assets/007.png)'), '7: 붙여넣은 이미지');
   check((await item(8)).includes('Error: 403 forbidden'), '8: 붙여넣은 텍스트');
   check(!/selector: `[^`]*x1a2b3c/.test(md2), 'selector에 해시 클래스 없음');
@@ -838,9 +820,10 @@ try {
   await app.locator('#node-table').waitFor();
   await app.locator('pinproof-overlay .tb').waitFor({ timeout: 5000 });
   await app.waitForTimeout(500);
-  await tool('네트워크').click();
+  check(await app.evaluate(() => !String(window.fetch).includes('[native code]')), '배포 주소에도 MAIN world 스크립트가 들어감(요청 수 세기)');
+  await pasteText('배포 응답 메모');
   await rows().nth(1).waitFor({ timeout: 5000 }).catch(() => {});
-  check((await current.locator('.ev.network').count()) === 1, '배포 주소에서도 네트워크 기록(MAIN world 스크립트) 동작');
+  check((await current.locator('.ev.paste').count()) === 1, '배포 주소에서도 붙여넣기 항목 담기');
   const deployNum = Number(await rows().first().locator('.num').textContent());
   check(deployNum > 77, `옛 기록(#077)이 있으면 다음 번호는 그 뒤부터: #${deployNum}`);
   await panel.waitForTimeout(1200);
@@ -854,7 +837,7 @@ try {
   const others = panel.locator('.section.others-items');
   check((await others.locator('.section-head').textContent()).includes('다른 주소 항목') && (await others.locator('.section-head .count').textContent()) === '2', '다른 주소 항목은 접어 두고 개수만');
   await others.locator('.section-head').click();
-  check((await others.locator('.ev.network .num.outline').count()) === 1, '편집용 원본이 없는 항목도 파일의 종류(kind: 네트워크)로 테두리 번호');
+  check((await others.locator('.ev.paste .num.outline').count()) === 1, '편집용 원본이 없는 항목도 파일의 종류(kind: 붙여넣기)로 테두리 번호');
   const otherRow = others.locator('.ev', { hasText: '배포에서 본 값' });
   await otherRow.locator('.ev-head').click();
   check((await otherRow.locator('.ev-body').textContent()).includes('deploy.test:5199') && !(await otherRow.locator('.ev-note').count()) && !(await otherRow.locator('.ev-del').count()), '펼치면 만든 주소 안내, 메모 칸·삭제 없음(읽기 전용)');
@@ -911,17 +894,6 @@ try {
   await app.waitForTimeout(300);
   check((await panel.evaluate(() => document.documentElement.dataset.theme)) === undefined && (await app.locator('pinproof-overlay').getAttribute('data-theme')) === null, '다시 누르면 시스템 설정으로 돌아감');
 
-  await app.goto(`${BASE}/dashboard`);
-  await app.locator('pinproof-overlay .tb').waitFor();
-  await app.evaluate(async () => {
-    history.pushState({}, '', '/dashboard?view=first#summary');
-    await (await fetch('/api/nodes?view=first')).text();
-    history.pushState({}, '', '/dashboard?view=second#details');
-    await (await fetch('/api/nodes?view=second')).text();
-  });
-  await app.waitForTimeout(200);
-  const routeSnapshot = await sw.evaluate((tabId) => chrome.tabs.sendMessage(tabId, { type: 'bn:network' }), tabId);
-  check(routeSnapshot.route === '/dashboard?view=second#details' && routeSnapshot.entries.some((e) => e.url.includes('view=second')) && !routeSnapshot.entries.some((e) => e.url.includes('view=first')), '쿼리와 해시로 다른 화면의 API 호출 분리');
   await app.goto(`${BASE}/dashboard`);
   await app.locator('pinproof-overlay .tb').waitFor();
   await app.evaluate(() => {
