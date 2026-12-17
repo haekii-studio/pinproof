@@ -15,6 +15,7 @@ import {
   moveItem,
   nextItemId,
   readCategories,
+  readRunnerLog,
   readRunnerStatus,
   ensureProjectId,
   renameItemCategory,
@@ -28,7 +29,7 @@ import type { WorkflowStatus } from '@/lib/fs';
 import { copyPrompt, itemFileName, itemsPrompt, padId, pagePath, sameTarget } from '@/lib/markdown';
 import { EvidenceEdit, MarkerInfo, OverlayState, PANEL_PORT, PortToContent, REVIEW_CHANNEL, ToContent, ToPanel } from '@/lib/messages';
 import { evidenceFromTransfer } from '@/lib/paste';
-import { DEFAULT_CATEGORY, Evidence, isRunnerReady, Item, ItemEditField, ItemSummary, newRunnerRequest, PendingItemSave, RecordSummary, RunnerRequest, RunnerStatus } from '@/lib/types';
+import { DEFAULT_CATEGORY, Evidence, isRunnerReady, SEND_TARGET_LABEL, SEND_TARGETS, SendTarget, stoppedRequestFor, Item, ItemEditField, ItemSummary, newRunnerRequest, PendingItemSave, RecordSummary, RunnerRequest, RunnerStatus } from '@/lib/types';
 import { nowStamp } from '@/lib/stamp';
 import { useReviewRun } from './useReviewRun';
 import { isCategorySaving, isItemSaving, leftoverSaves, useActiveSaves } from './useActiveSaves';
@@ -76,6 +77,8 @@ export function usePinProof() {
   /** 러너(apps/runner)의 연결 표시와 최근 요청. 러너가 없으면 null · [] */
   const [runnerStatus, setRunnerStatus] = useState<RunnerStatus | null>(null);
   const [runnerRequests, setRunnerRequests] = useState<RunnerRequest[]>([]);
+  /** 보내기의 대상(이 브라우저에 기억) */
+  const [sendTarget, setSendTargetState] = useState<SendTarget>('background');
   const requestStates = useRef(new Map<string, RunnerRequest['state']>());
   /** 러너를 이 컴퓨터에 설치했는지(Chrome 에 등록), 이 프로젝트를 러너에 연결했는지. 확인 전이면 null */
   const [runnerHost, setRunnerHost] = useState<{ installed: boolean; linked: boolean } | null>(null);
@@ -726,11 +729,35 @@ export function usePinProof() {
   );
 
   /** 러너에게 카테고리의 항목을 보낸다. 러너가 고른 에이전트로 처리하고, 결과는 항목 파일로 돌아온다 */
+  /**
+   * 보내는 곳이 터미널 · Claude 앱이면 호스트가 그 항목들로 새 대화형 세션을 연다. 요청 파일은 만들지 않는다.
+   * 처리 결과는 프롬프트 복사 때처럼 항목 파일의 완료로만 돌아온다. 열었으면 true
+   */
+  const launchInteractive = useCallback(
+    async (ids: number[], category: string | undefined) => {
+      const h = handleRef.current;
+      if (!h || sendTarget === 'background') return false;
+      const reply = await callRunnerHost({ type: 'launch', projectId: await ensureProjectId(h), target: sendTarget, items: ids.map(itemFileName), category });
+      if (reply?.ok) {
+        // 보낸 기록을 남긴다. 앞서 미완료 · 실패한 요청의 표시가 이 기록으로 가려진다(러너는 launched 를 처리하지 않는다)
+        await writeRunnerRequest(h, { ...newRunnerRequest(ids.map(itemFileName), category), state: 'launched', target: sendTarget }).catch(() => {});
+        return true;
+      }
+      say(`${SEND_TARGET_LABEL[sendTarget]}에서 열지 못했습니다: ${reply ? reply.error : 'PinProof 업데이트를 다시 실행해 주세요'}`, 'warn');
+      return false;
+    },
+    [sendTarget, say],
+  );
+
   const sendCategory = useCallback(
     async (name: string) => {
       const h = handleRef.current;
       const { ids, fresh } = categoryTargets(name);
       if (!h || ids.length === 0) return;
+      if (sendTarget !== 'background') {
+        if ((await launchInteractive(ids, name)) && (await markSent(ids))) say(`"${name}"의 항목 ${ids.length}건을 ${SEND_TARGET_LABEL[sendTarget]}에서 열었습니다.`);
+        return;
+      }
       try {
         await writeRunnerRequest(h, newRunnerRequest(ids.map(itemFileName), name));
       } catch (e) {
@@ -739,7 +766,7 @@ export function usePinProof() {
       }
       if (await markSent(ids)) say(fresh ? `"${name}"의 새 항목 ${ids.length}건을 보냈습니다.` : `"${name}"의 대기 항목 ${ids.length}건을 다시 보냈습니다.`);
     },
-    [categoryTargets, markSent, say],
+    [categoryTargets, markSent, say, sendTarget, launchInteractive],
   );
 
   /** 항목 하나만 러너에 보낸다. 요청의 카테고리는 그 항목의 카테고리 */
@@ -748,6 +775,10 @@ export function usePinProof() {
       const h = handleRef.current;
       const item = modelsRef.current.get(id);
       if (!h || !item) return;
+      if (sendTarget !== 'background') {
+        if ((await launchInteractive([id], item.category)) && (await markSent([id]))) say(`#${padId(id)} 를 ${SEND_TARGET_LABEL[sendTarget]}에서 열었습니다.`);
+        return;
+      }
       try {
         await writeRunnerRequest(h, newRunnerRequest([itemFileName(id)], item.category));
       } catch (e) {
@@ -756,7 +787,7 @@ export function usePinProof() {
       }
       if (await markSent([id])) say(`#${padId(id)} 를 보냈습니다.`);
     },
-    [markSent, say],
+    [markSent, say, sendTarget, launchInteractive],
   );
 
   // 러너가 요청을 끝내면 한 번 알린다. 패널을 처음 열었을 때 이미 끝나 있던 요청은 알리지 않는다
@@ -766,6 +797,11 @@ export function usePinProof() {
       const before = seen.get(r.id);
       if (before && before !== r.state) {
         if (r.state === 'done') say(`"${r.category ?? '항목'}" 처리를 마쳤습니다.`);
+        if (r.state === 'incomplete' && r.handedOff) say(`"${r.category ?? '항목'}" 처리를 터미널로 넘겼습니다.`);
+        else if (r.state === 'incomplete') {
+          const done = r.completed?.length ?? 0;
+          say(`"${r.category ?? '항목'}" 처리가 미완료로 끝났습니다${done ? ` (완료 ${done}건 · 미완료 ${r.incomplete?.length ?? 0}건)` : ''}.`, 'warn');
+        }
         if (r.state === 'failed') say(`"${r.category ?? '항목'}" 처리가 실패했습니다: ${r.error ?? '로그를 확인하세요'}`, 'warn');
       }
       seen.set(r.id, r.state);
@@ -1014,6 +1050,18 @@ export function usePinProof() {
     await loadOrigin();
   }, [origin, loadOrigin]);
 
+  // 보내는 곳: 이 브라우저에 기억한다
+  useEffect(() => {
+    void chrome.storage.local.get(SEND_TARGET_KEY).then((v) => {
+      const saved = v[SEND_TARGET_KEY] as SendTarget;
+      if (SEND_TARGETS.includes(saved)) setSendTargetState(saved);
+    });
+  }, []);
+  const setSendTarget = useCallback((target: SendTarget) => {
+    setSendTargetState(target);
+    void chrome.storage.local.set({ [SEND_TARGET_KEY]: target });
+  }, []);
+
   // connect.html 탭에서 연결을 마치면 다시 읽는다
   useEffect(() => {
     const onChange = (changes: Record<string, chrome.storage.StorageChange>) => {
@@ -1063,6 +1111,40 @@ export function usePinProof() {
       toContent({ type: 'bn:flash', selector: ev.selector, uid: ev.uid });
     },
     [tabUrl, toContent],
+  );
+
+  /** 요청의 실행 로그(진행 보기) */
+  const readRequestLog = useCallback(async (request: RunnerRequest) => {
+    const h = handleRef.current;
+    return h ? readRunnerLog(h, request.log) : '';
+  }, []);
+
+  /**
+   * 요청 하나를 터미널 새 창(러너의 watch)으로 연다. 처리 중이면 진행이 이어 보이고 Ctrl+C 로 멈춰 직접 지시할 수 있다.
+   * 터미널을 열 수 없으면 이어 열기 명령을 복사한다.
+   */
+  const openRunnerTerminal = useCallback(
+    async (request: RunnerRequest, app: 'terminal' | 'desktop' = 'terminal') => {
+      const h = handleRef.current;
+      if (!h) return;
+      const reply = await callRunnerHost({ type: 'open', projectId: await ensureProjectId(h), requestId: request.id, app });
+      if (reply?.ok) {
+        say(app === 'desktop' ? 'Claude 앱에서 열었습니다.' : '터미널을 열었습니다.');
+        return;
+      }
+      if (app === 'desktop') {
+        say(`Claude 앱에서 열지 못했습니다: ${reply ? reply.error : 'PinProof 업데이트를 다시 실행해 주세요'}`, 'warn');
+        return;
+      }
+      const why = reply ? reply.error : 'PinProof 업데이트를 다시 실행해 주세요';
+      if (request.resumeCommand) {
+        await navigator.clipboard.writeText(request.resumeCommand);
+        say(`터미널을 열지 못해 이어 열기 명령을 복사했습니다(${why}).`, 'warn');
+      } else {
+        say(`터미널을 열지 못했습니다: ${why}`, 'warn');
+      }
+    },
+    [say],
   );
 
   // ---------- 옛 기록(읽기 전용: 복사·보관·삭제) ----------
@@ -1183,8 +1265,14 @@ export function usePinProof() {
     copyCategory,
     sendCategory,
     sendItem,
-    /** 러너가 켜져 있어 [보내기] 를 쓸 수 있는지 */
+    /** 러너가 켜져 있어 백그라운드로 보낼 수 있는지 */
     runnerReady: isRunnerReady(runnerStatus),
+    /** 보내는 곳과, 그곳으로 [보내기] 를 쓸 수 있는지. 백그라운드는 러너가 켜져 있어야 하고, 터미널 · Claude 앱은 호스트에 연결만 돼 있으면 된다 */
+    sendTarget,
+    setSendTarget,
+    sendReady: sendTarget === 'background' ? isRunnerReady(runnerStatus) : Boolean(runnerHost?.installed && runnerHost.linked),
+    /** 보내기 버튼의 이름에 쓰는 에이전트 */
+    sendAgent: sendTarget === 'background' ? (runnerStatus?.agent ?? '에이전트') : 'Claude',
     runnerAgent: runnerStatus?.agent,
     /** 러너를 설치했는지 · 이 프로젝트를 연결했는지 · 연결 중인지 */
     runnerInstalled: runnerHost?.installed ?? false,
@@ -1193,6 +1281,10 @@ export function usePinProof() {
     linkRunner,
     /** 이 카테고리에서 러너가 아직 끝내지 않은 요청 */
     runnerPending: (name: string) => runnerRequests.find((r) => r.category === name && (r.state === 'queued' || r.state === 'running')),
+    /** 이 항목이 든 마지막 요청이 끝났는데 항목이 완료되지 않았으면 그 요청(멈춘 이유 · 이어 열기) */
+    runnerStoppedItem: (id: number) => stoppedRequestFor(runnerRequests, itemFileName(id)),
+    readRequestLog,
+    openRunnerTerminal,
     runnerPendingItem: (id: number) => runnerRequests.find((r) => r.items.includes(itemFileName(id)) && (r.state === 'queued' || r.state === 'running')),
     addPasted,
     goTo,
@@ -1206,5 +1298,8 @@ export function usePinProof() {
     removeRecords,
   };
 }
+
+/** 보내는 곳을 기억하는 chrome.storage.local 키 */
+const SEND_TARGET_KEY = 'pinproof.sendTarget';
 
 export type PinProof = ReturnType<typeof usePinProof>;

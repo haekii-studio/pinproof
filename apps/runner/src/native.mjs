@@ -1,6 +1,8 @@
 // Chrome Native Messaging 호스트: 패널이 chrome.runtime.sendNativeMessage 로 부르면 Chrome 이 이 프로그램을 켠다.
-// 하는 일은 두 가지뿐이다. (1) hello: 러너가 꺼져 있으면 켜고, 이 프로젝트가 연결되어 있는지 알려 준다.
-// (2) link: 패널이 고른 폴더를 디스크에서 찾아 러너에 연결한다. 요청 처리는 늘 그렇듯 러너(start)가 .pinproof/ 파일로 한다.
+// 하는 일은 네 가지뿐이다. (1) hello: 러너가 꺼져 있으면 켜고, 이 프로젝트가 연결되어 있는지 알려 준다.
+// (2) link: 패널이 고른 폴더를 디스크에서 찾아 러너에 연결한다. (3) open: 요청 하나를 터미널 새 창의 watch 로(또는 그 세션을 Claude 앱으로) 연다.
+// (4) launch: 보내는 곳이 터미널 · Claude 앱일 때, 항목 목록으로 만든 프롬프트로 새 대화형 세션을 연다.
+// 요청 처리는 늘 그렇듯 러너(start)가 .pinproof/ 파일로 한다.
 // 네트워크를 쓰지 않는다.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -8,7 +10,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXTENSION_ID, NATIVE_HOST, PROJECT_ID_FILE, RUNNER_DIR, RUNNER_PROTOCOL } from './protocol.mjs';
-import { linkProject, loadConfig, runnerHome, VERSION } from './runner.mjs';
+import { checkRequest, linkProject, loadConfig, promptFor, runnerHome, VERSION } from './runner.mjs';
+import { RUNNER_PROTOCOL as PROTOCOL } from './protocol.mjs';
+import { REQUEST_ID, requestPath } from './watch.mjs';
 
 const NOTES_DIR = '.pinproof';
 const RUNNER_BIN = fileURLToPath(new URL('../bin/pinproof-runner.mjs', import.meta.url));
@@ -131,6 +135,77 @@ export function ensureRunner() {
   return true;
 }
 
+// ---------- 터미널 열기 ----------
+
+const shell = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`;
+
+/** 터미널 창에서 실행할 스크립트(~/.pinproof/terminal/<요청>.command). 지금 node 와 PATH 로 watch 를 켠다 */
+export function writeWatchScript(root, requestId) {
+  const dir = path.join(runnerHome(), 'terminal');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${requestId}.command`);
+  const env = ['PATH', 'PINPROOF_RUNNER_HOME'].filter((k) => process.env[k]).map((k) => `export ${k}=${shell(process.env[k])}`);
+  const body = ['#!/bin/sh', ...env, `cd ${shell(root)} || exit 1`, `${shell(process.execPath)} ${shell(RUNNER_BIN)} watch ${shell(root)} ${shell(requestId)}`, ''];
+  fs.writeFileSync(file, body.join('\n'), { mode: 0o755 });
+  fs.chmodSync(file, 0o755);
+  return file;
+}
+
+/** 보내는 곳이 터미널일 때: 프로젝트 폴더에서 대화형 에이전트를 프롬프트와 함께 켜는 스크립트 */
+export function writeLaunchScript(root, args) {
+  const dir = path.join(runnerHome(), 'terminal');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `launch-${Date.now()}.command`);
+  const env = ['PATH'].filter((k) => process.env[k]).map((k) => `export ${k}=${shell(process.env[k])}`);
+  fs.writeFileSync(file, ['#!/bin/sh', ...env, `cd ${shell(root)} || exit 1`, `exec ${args.map(shell).join(' ')}`, ''].join('\n'), { mode: 0o755 });
+  fs.chmodSync(file, 0o755);
+  return file;
+}
+
+/** Claude 앱(Desktop)에서 새 Code 세션을 여는 링크. 폴더와 입력창의 프롬프트를 채운다 */
+export function desktopLink(root, prompt) {
+  return `claude://code/new?folder=${encodeURIComponent(root)}&q=${encodeURIComponent(prompt)}`;
+}
+
+/** 링크를 운영체제의 기본 앱으로 연다 */
+export function openUrl(url) {
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'linux' ? 'xdg-open' : null;
+  if (!cmd) throw new Error('이 운영체제에서는 Claude 앱을 열 수 없습니다.');
+  spawn(cmd, [url], { detached: true, stdio: 'ignore' }).unref();
+}
+
+/** 에이전트 명령을 프로젝트 폴더에서 창 없이 켠다(claude --desktop 처럼 다른 앱을 열고 끝나는 명령) */
+export function runDetached(root, args) {
+  const out = fs.openSync(path.join(runnerHome(), 'desktop.log'), 'a');
+  const child = spawn(args[0], args.slice(1), { cwd: root, detached: true, stdio: ['ignore', out, out], env: process.env });
+  child.on('error', () => {});
+  child.unref();
+  fs.closeSync(out);
+}
+
+const onPath = (cmd) => (process.env.PATH ?? '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, cmd)));
+
+/** 스크립트를 터미널 새 창으로 연다. macOS 는 Terminal, Linux 는 찾은 터미널 프로그램 */
+export function openTerminal(script) {
+  let cmd;
+  let args;
+  if (process.platform === 'darwin') {
+    [cmd, args] = ['open', ['-a', 'Terminal', script]];
+  } else if (process.platform === 'linux') {
+    const found = [
+      ['x-terminal-emulator', ['-e', script]],
+      ['gnome-terminal', ['--', script]],
+      ['konsole', ['-e', script]],
+      ['xterm', ['-e', script]],
+    ].find(([c]) => onPath(c));
+    if (!found) throw new Error(`터미널 프로그램을 찾지 못했습니다. 직접 실행하세요: ${script}`);
+    [cmd, args] = found;
+  } else {
+    throw new Error('이 운영체제에서는 터미널을 열 수 없습니다.');
+  }
+  spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
+}
+
 // ---------- 메시지 처리 ----------
 
 export function handle(message, options = {}) {
@@ -160,6 +235,44 @@ export function handle(message, options = {}) {
       ensureRunner();
       return ok({ linked: true, path: found });
     }
+    case 'open': {
+      if (!projectId) return { ok: false, error: '프로젝트 표시가 올바르지 않습니다.' };
+      const requestId = typeof message.requestId === 'string' && REQUEST_ID.test(message.requestId) ? message.requestId : null;
+      if (!requestId) return { ok: false, error: '요청 id 가 올바르지 않습니다.' };
+      const found = linkedPath(projectId);
+      if (!found) return { ok: false, error: '에이전트에 연결되지 않은 폴더입니다.' };
+      if (!fs.existsSync(requestPath(found, requestId))) return { ok: false, error: '요청 파일이 없습니다.' };
+      if (message.app === 'desktop') {
+        // 이어 열 세션은 요청 파일에서 읽는다(패널이 보낸 값을 믿지 않는다)
+        const request = JSON.parse(fs.readFileSync(requestPath(found, requestId), 'utf8'));
+        const agent = loadConfig().agents[request.agent];
+        if (request.state === 'running' || request.state === 'queued') return { ok: false, error: '처리 중인 세션은 Claude 앱으로 옮길 수 없습니다. 끝나거나 멈춘 뒤에 여세요.' };
+        if (!agent?.desktop?.length || typeof request.sessionId !== 'string') return { ok: false, error: '이 요청은 Claude 앱에서 이어 열 수 없습니다.' };
+        (options.runDetached ?? runDetached)(found, agent.desktop.map((a) => a.replaceAll('{sessionId}', request.sessionId)));
+        return ok({ linked: true, path: found });
+      }
+      (options.openTerminal ?? openTerminal)(writeWatchScript(found, requestId));
+      return ok({ linked: true, path: found });
+    }
+    case 'launch': {
+      if (!projectId) return { ok: false, error: '프로젝트 표시가 올바르지 않습니다.' };
+      if (message.target !== 'terminal' && message.target !== 'desktop') return { ok: false, error: '보내는 곳이 올바르지 않습니다.' };
+      const found = linkedPath(projectId);
+      if (!found) return { ok: false, error: '에이전트에 연결되지 않은 폴더입니다.' };
+      // 러너의 요청과 같은 검사: 항목 파일 이름과 카테고리만 받고, 프롬프트는 여기서 만든다
+      const problem = checkRequest(found, { protocol: PROTOCOL, items: message.items, category: message.category });
+      if (problem) return { ok: false, error: problem };
+      const prompt = promptFor(message.items, message.category);
+      if (message.target === 'desktop') {
+        (options.openUrl ?? openUrl)(desktopLink(found, prompt));
+      } else {
+        const config = loadConfig();
+        const template = config.agents[config.agent]?.interactive ?? config.agents.claude?.interactive;
+        if (!template?.length) return { ok: false, error: `"${config.agent}" 에이전트에 대화형 실행 명령(interactive)이 없습니다.` };
+        (options.openTerminal ?? openTerminal)(writeLaunchScript(found, template.map((a) => a.replaceAll('{prompt}', prompt))));
+      }
+      return ok({ linked: true, path: found });
+    }
     default:
       return { ok: false, error: `모르는 요청입니다: ${message?.type}` };
   }
@@ -179,7 +292,6 @@ export function hostDirs() {
   return bases.filter((b) => fs.existsSync(b)).map((b) => path.join(b, 'NativeMessagingHosts'));
 }
 
-const shell = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`;
 
 /**
  * Chrome 이 러너를 켤 수 있게 등록한다. 실행 파일(~/.pinproof/native-host.sh)은 지금 node 와 PATH 를 적어 둔다:

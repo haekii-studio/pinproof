@@ -637,6 +637,23 @@ export function writeRunnerRequest(root: Dir, request: RunnerRequest): Promise<v
   });
 }
 
+/** 요청의 실행 로그(.pinproof/ 기준 경로, 러너가 요청에 적음). 길면 끝부분 maxBytes 만 */
+export async function readRunnerLog(root: Dir, rel: string | undefined, maxBytes = 512 * 1024): Promise<string> {
+  const m = rel ? /^runner\/logs\/([\w-]+\.log)$/.exec(rel) : null;
+  if (!m) return '';
+  const dir = await getDir(root, [NOTES_DIR, RUNNER_DIR, 'logs'], false);
+  if (!dir) return '';
+  try {
+    const file = await (await dir.getFileHandle(m[1])).getFile();
+    if (file.size <= maxBytes) return await file.text();
+    const text = await file.slice(file.size - maxBytes).text();
+    // 잘린 첫 줄은 버린다
+    return text.slice(text.indexOf('\n') + 1);
+  } catch {
+    return '';
+  }
+}
+
 /** 요청 목록(최근 것부터 limit 개) */
 export async function listRunnerRequests(root: Dir, limit = 20): Promise<RunnerRequest[]> {
   const dir = await getDir(root, [NOTES_DIR, REQUESTS_DIR], false);
