@@ -11,6 +11,12 @@
 - **보관**: 승인한 항목은 보관함으로 옮기고, 반려한 항목은 이유와 함께 대기로 돌립니다
 - **로컬 전용**: 모든 기록은 내 컴퓨터의 `.pinproof/`에만 저장되고 외부로 전송되지 않습니다
 
+## 흐름
+
+![PinProof 흐름: 담기 → 넘기기 → 처리 → 검수 → 판정 · 보관](docs/architecture/images/workflow.png)
+
+단계마다 바뀌는 파일과 반려하고 다시 넘기는 길은 [항목 하나의 순환](docs/architecture/workflow.md)에 있습니다.
+
 ## 설치
 
 1. [최신 릴리스](https://github.com/haekii-studio/pinproof/releases/latest)에서 `pinproof-<버전>.zip`을 내려받습니다
