@@ -398,7 +398,6 @@ function CategoryBar({ bn }: { bn: PinProof }) {
 
   return (
     <div className="cat-bar" ref={root} onKeyDown={onMenuKey}>
-      <Icon name="basket" className="basket" />
       <button
         ref={trigger}
         className="cat-trigger"
@@ -542,9 +541,7 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
         </button>
       </div>
       {current && <PasteZone bn={bn} />}
-      {views.length === 0 ? (
-        current && <p className="muted small">페이지 아래 가운데 툴바의 요소·텍스트·영역으로 담으세요. 담을 때마다 번호가 붙은 항목으로 이 카테고리에 쌓입니다.</p>
-      ) : (
+      {views.length > 0 && (
         <div className="ev-list">
           {views.map((v) => (
             <ItemRow
