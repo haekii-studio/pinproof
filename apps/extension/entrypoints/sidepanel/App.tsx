@@ -99,7 +99,14 @@ export function App() {
           )}
         </div>
       )}
-      <PanelVersion />
+      <footer className="panel-end">
+        <PanelVersion />
+        {bn.connection === 'granted' && bn.runnerInstalled && !bn.runnerLinked && (
+          <button className="btn ghost runner-link" onClick={bn.linkRunner} disabled={bn.runnerLinking} aria-busy={bn.runnerLinking}>
+            에이전트 연결
+          </button>
+        )}
+      </footer>
       <PanelPaste bn={bn} />
     </div>
   );
@@ -252,6 +259,7 @@ function ThemeButton({ theme: [pref, cycle] }: { theme: [ThemePref, () => void] 
 
 function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => void] }) {
   const host = bn.origin!.replace(/^https?:\/\//, '');
+  const [withRunner, setWithRunner] = useState(true);
   return (
     <section className="conn">
       <div className="conn-row">
@@ -277,9 +285,15 @@ function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => v
         </p>
       )}
       {bn.connection === 'none' && (
-        <button className="btn primary block" onClick={() => bn.connect()}>
+        <button className="btn primary block" onClick={() => bn.connect(bn.runnerInstalled && withRunner)}>
           프로젝트 폴더 연결
         </button>
+      )}
+      {bn.connection === 'none' && bn.runnerInstalled && (
+        <label className="check">
+          <input type="checkbox" checked={withRunner} onChange={(e) => setWithRunner(e.target.checked)} />
+          에이전트도 연결
+        </label>
       )}
       {bn.connection === 'prompt' && (
         <div className="conn-actions">
@@ -510,6 +524,16 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
   const current = name === bn.category;
   const fresh = views.filter((v) => !v.summary.sent).length;
   const saving = bn.categorySaving(name, views);
+  // 러너가 켜져 있으면 [복사] 옆에 [보내기] 를 더하고, 둘 다 아이콘으로 줄인다
+  const runner = bn.runnerReady;
+  const pending = runner ? bn.runnerPending(name) : undefined;
+  const agent = bn.runnerAgent ?? '에이전트';
+  const empty = views.length === 0;
+  const scope = fresh > 0 ? `아직 넘기지 않은 ${fresh}건을` : '대기 항목 전부를';
+  const copyHint = saving ? SAVING_HINT : empty ? '담은 항목이 없어 복사할 것이 없습니다' : `${scope} 프롬프트로 복사합니다`;
+  const sendHint = saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다` : empty ? '담은 항목이 없어 보낼 것이 없습니다' : `${scope} ${agent}에게 보냅니다`;
+  // 검수할 항목이 있으면 진한 버튼은 검수 쪽 하나만 둔다
+  const strong = current && bn.review.waiting.length === 0 ? 'primary' : '';
   return (
     <section className={`cat ${current ? 'current' : ''}`}>
       <div className="cat-head">
@@ -520,24 +544,27 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
             여기에 담기
           </button>
         )}
-        <button
-          // 검수할 항목이 있으면 진한 버튼은 검수 쪽 하나만 둔다
-          className={`btn cat-copy ${current && bn.review.waiting.length === 0 ? 'primary' : ''}`}
-          disabled={views.length === 0 || saving}
-          aria-busy={saving || undefined}
-          onClick={() => bn.copyCategory(name)}
-          title={
-            saving
-              ? SAVING_HINT
-              : views.length === 0
-                ? '담은 항목이 없어 복사할 것이 없습니다'
-                : fresh > 0
-                  ? '아직 넘기지 않은 항목만 담아 복사합니다'
-                  : '모두 넘긴 항목입니다. 대기 항목 전부를 다시 복사합니다'
-          }
-        >
-          {fresh > 0 || views.length === 0 ? `프롬프트 복사${fresh > 0 ? ` (새 ${fresh})` : ''}` : '프롬프트 다시 복사'}
-        </button>
+        {runner ? (
+          <span className="cat-acts">
+            <button className="btn icon cat-copy" disabled={empty || saving} aria-busy={saving || undefined} onClick={() => bn.copyCategory(name)} title={copyHint} aria-label="프롬프트 복사">
+              <Icon name="copy" size={15} />
+            </button>
+            <button
+              className={`btn icon cat-send ${strong}`}
+              disabled={empty || saving || !!pending}
+              aria-busy={saving || !!pending || undefined}
+              onClick={() => bn.sendCategory(name)}
+              title={sendHint}
+              aria-label={`${agent}에게 보내기`}
+            >
+              <Icon name="send" size={15} />
+            </button>
+          </span>
+        ) : (
+          <button className={`btn cat-copy ${strong}`} disabled={empty || saving} aria-busy={saving || undefined} onClick={() => bn.copyCategory(name)} title={copyHint}>
+            {fresh > 0 || empty ? `프롬프트 복사${fresh > 0 ? ` (새 ${fresh})` : ''}` : '프롬프트 다시 복사'}
+          </button>
+        )}
       </div>
       {current && <PasteZone bn={bn} />}
       {views.length > 0 && (

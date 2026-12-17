@@ -1,0 +1,309 @@
+// PinProof 러너: 연결한 프로젝트의 .pinproof/requests/ 를 보고, 패널이 보낸 요청을 설정에서 고른 에이전트로 처리한다.
+// 네트워크를 쓰지 않는다. 요청 · 상태는 모두 프로젝트의 .pinproof/ 파일로 주고받는다.
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  HEARTBEAT_MS,
+  LOGS_DIR,
+  REQUESTS_DIR,
+  RUNNER_DIR,
+  RUNNER_PROTOCOL,
+  SESSION_FILE,
+  STATUS_FILE,
+} from './protocol.mjs';
+
+export const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
+const NOTES_DIR = '.pinproof';
+const ITEM_FILE = /^\d{3,}\.md$/;
+
+// ---------- 설정 ----------
+
+/** 설정 · 로그를 두는 폴더. 테스트는 PINPROOF_RUNNER_HOME 으로 바꾼다 */
+export const runnerHome = () => process.env.PINPROOF_RUNNER_HOME || path.join(os.homedir(), '.pinproof');
+export const configPath = () => path.join(runnerHome(), 'runner.json');
+
+/**
+ * 에이전트 실행 방법. {prompt} · {sessionId} 는 실행할 때 바꿔 넣는다.
+ * resume 이 있으면 같은 프로젝트의 다음 요청은 앞 세션을 이어서 실행한다.
+ * 헤드리스 실행은 도중에 승인을 물을 수 없어서, 파일 수정만 미리 허용한다(acceptEdits).
+ */
+export const DEFAULT_AGENTS = {
+  claude: {
+    start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits'],
+    resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits'],
+  },
+};
+
+export function defaultConfig() {
+  return { agent: 'claude', agents: structuredClone(DEFAULT_AGENTS), projects: [] };
+}
+
+export function loadConfig() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(configPath(), 'utf8'));
+    const base = defaultConfig();
+    return {
+      agent: typeof saved.agent === 'string' ? saved.agent : base.agent,
+      agents: { ...base.agents, ...(saved.agents ?? {}) },
+      projects: Array.isArray(saved.projects) ? saved.projects.filter((p) => typeof p === 'string') : [],
+    };
+  } catch {
+    return defaultConfig();
+  }
+}
+
+export function saveConfig(config) {
+  writeJson(configPath(), config);
+}
+
+/** 프로젝트 폴더를 연결한다. PinProof 확장프로그램으로 먼저 연결해 .pinproof/ 가 있어야 한다 */
+export function linkProject(dir) {
+  const root = path.resolve(dir);
+  if (!fs.existsSync(path.join(root, NOTES_DIR))) {
+    throw new Error(`${root} 에 .pinproof/ 가 없습니다. PinProof 패널에서 이 폴더를 먼저 연결하세요.`);
+  }
+  const config = loadConfig();
+  if (!config.projects.includes(root)) config.projects.push(root);
+  saveConfig(config);
+  return root;
+}
+
+export function unlinkProject(dir) {
+  const root = path.resolve(dir);
+  const config = loadConfig();
+  config.projects = config.projects.filter((p) => p !== root);
+  saveConfig(config);
+  return root;
+}
+
+// ---------- 파일 ----------
+
+function writeJson(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  // 패널이 쓰는 중인 파일을 읽지 않도록 임시 파일에 쓴 뒤 바꾼다
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(tmp, file);
+}
+
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+const notes = (root, ...rest) => path.join(root, NOTES_DIR, ...rest);
+
+/** 아직 맡지 않은 요청을 만든 순서대로 */
+export function queuedRequests(root) {
+  const dir = notes(root, REQUESTS_DIR);
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).filter((n) => n.endsWith('.json'));
+  } catch {
+    return [];
+  }
+  return names
+    .map((name) => ({ file: path.join(dir, name), request: readJson(path.join(dir, name)) }))
+    .filter(({ request }) => request && request.state === 'queued')
+    .sort((a, b) => String(a.request.createdAt).localeCompare(String(b.request.createdAt)));
+}
+
+// ---------- 프롬프트 ----------
+
+/**
+ * 요청의 항목 목록으로 프롬프트를 만든다. 요청 파일에 적힌 글을 그대로 넘기지 않는다:
+ * .pinproof/ 에 누가 요청 파일을 넣어도 에이전트가 받는 지시는 "WORKFLOW 대로 이 항목들을 처리" 로만 한정된다.
+ * 문구는 packages/shared 의 itemsPrompt 와 같다(확장프로그램 테스트가 확인한다).
+ */
+export function promptFor(items, category) {
+  const head = category
+    ? `\`.pinproof/WORKFLOW.md\` 절차대로 "${category}" 카테고리의 아래 항목 ${items.length}건을 처리해줘(목록에 없는 항목은 건드리지 마).`
+    : `\`.pinproof/WORKFLOW.md\` 절차대로 아래 항목을 처리해줘.`;
+  return (
+    `${head}\n` +
+    items.map((n) => `- \`.pinproof/items/${n}\``).join('\n') +
+    `\n처리를 끝낸 항목은 그 파일의 \`status\`를 \`완료\`로 바꾸고 \`## 처리 기록\`을 남겨줘.\n` +
+    `지금 폴더에 \`.pinproof/\`가 없으면 \`git worktree list\` 첫 줄(메인 워크트리)의 \`.pinproof/\`에서 찾아 읽고, 코드 수정은 지금 폴더에서 해줘.`
+  );
+}
+
+/** 요청이 처리할 수 있는 모양인지. 문제가 있으면 이유를 돌려준다 */
+export function checkRequest(root, request) {
+  if (request.protocol !== RUNNER_PROTOCOL) return `요청 형식 버전이 다릅니다(요청 ${request.protocol}, 러너 ${RUNNER_PROTOCOL}). 확장프로그램과 러너를 같은 버전으로 맞추세요.`;
+  if (!Array.isArray(request.items) || request.items.length === 0) return '처리할 항목이 없습니다.';
+  const bad = request.items.find((n) => typeof n !== 'string' || !ITEM_FILE.test(n));
+  if (bad !== undefined) return `항목 파일 이름이 올바르지 않습니다: ${bad}`;
+  const missing = request.items.find((n) => !fs.existsSync(notes(root, 'items', n)));
+  if (missing) return `항목 파일이 없습니다: .pinproof/items/${missing}`;
+  if (request.category !== undefined && (typeof request.category !== 'string' || /[\r\n]/.test(request.category))) return '카테고리 이름이 올바르지 않습니다.';
+  return null;
+}
+
+// ---------- 실행 ----------
+
+export function commandFor(agent, { resume, prompt, sessionId }) {
+  const template = resume && agent.resume ? agent.resume : agent.start;
+  if (!Array.isArray(template) || template.length === 0) throw new Error('에이전트 실행 명령(start)이 없습니다.');
+  const args = template.map((a) => a.replaceAll('{prompt}', prompt).replaceAll('{sessionId}', sessionId));
+  return { cmd: args[0], args: args.slice(1) };
+}
+
+/**
+ * 연결한 프로젝트들을 돌며 요청을 처리한다. 프로젝트마다 한 번에 하나씩, 만든 순서대로.
+ * log(문장) 로 진행을 알린다. tick() 을 주기적으로 부르면 된다(start() 가 그렇게 한다).
+ */
+export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
+  const busy = new Map(); // 프로젝트 → 처리 중인 요청 id
+  const lastBeat = new Map();
+  const recovered = new Set();
+
+  function beat(root, force = false) {
+    const t = now().getTime();
+    if (!force && t - (lastBeat.get(root) ?? 0) < HEARTBEAT_MS) return;
+    lastBeat.set(root, t);
+    const config = loadConfig();
+    writeJson(notes(root, RUNNER_DIR, STATUS_FILE), {
+      protocol: RUNNER_PROTOCOL,
+      version: VERSION,
+      agent: config.agent,
+      pid: process.pid,
+      updatedAt: now().toISOString(),
+      busy: busy.get(root) ?? null,
+    });
+  }
+
+  /** 앞선 러너가 처리하다 꺼진 요청은 실패로 돌린다(같은 요청을 몰래 다시 돌리지 않는다) */
+  function recover(root) {
+    if (recovered.has(root)) return;
+    recovered.add(root);
+    const dir = notes(root, REQUESTS_DIR);
+    let names = [];
+    try {
+      names = fs.readdirSync(dir).filter((n) => n.endsWith('.json'));
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      const file = path.join(dir, name);
+      const request = readJson(file);
+      if (request?.state === 'running' && request.runnerPid !== process.pid) {
+        writeJson(file, { ...request, state: 'failed', finishedAt: now().toISOString(), error: '러너가 처리 도중 꺼졌습니다. 다시 보내 주세요.' });
+      }
+    }
+  }
+
+  function run(root, file, request) {
+    const config = loadConfig();
+    const agentName = config.agent;
+    const agent = config.agents[agentName];
+    const fail = (error) => writeJson(file, { ...request, state: 'failed', finishedAt: now().toISOString(), error });
+    if (!agent) return fail(`설정에 "${agentName}" 에이전트의 실행 방법이 없습니다.`);
+    const problem = checkRequest(root, request);
+    if (problem) return fail(problem);
+
+    const sessionFile = notes(root, RUNNER_DIR, SESSION_FILE);
+    const saved = readJson(sessionFile);
+    const resume = Boolean(agent.resume) && !request.newSession && saved?.agent === agentName && typeof saved.sessionId === 'string';
+    const sessionId = resume ? saved.sessionId : randomUUID();
+    let command;
+    try {
+      command = commandFor(agent, { resume, prompt: promptFor(request.items, request.category), sessionId });
+    } catch (e) {
+      return fail(e.message);
+    }
+
+    const logFile = notes(root, RUNNER_DIR, LOGS_DIR, `${request.id}.log`);
+    fs.mkdirSync(path.dirname(logFile), { recursive: true });
+    const out = fs.openSync(logFile, 'a');
+    const running = {
+      ...request,
+      state: 'running',
+      runnerPid: process.pid,
+      agent: agentName,
+      sessionId,
+      resumed: resume,
+      startedAt: now().toISOString(),
+      log: path.relative(notes(root), logFile),
+    };
+    writeJson(file, running);
+    busy.set(root, request.id);
+    beat(root, true);
+    log(`${path.basename(root)} · ${request.id}: ${agentName} 실행 (${request.items.join(', ')})${resume ? ' · 이어서' : ''}`);
+
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (patch) => {
+        if (settled) return;
+        settled = true;
+        fs.closeSync(out);
+        writeJson(file, { ...running, ...patch, finishedAt: now().toISOString() });
+        if (patch.state === 'done') {
+          writeJson(sessionFile, { agent: agentName, sessionId, updatedAt: now().toISOString() });
+        } else if (resume) {
+          // 이어 갈 세션이 사라졌을 수 있다. 다음 요청은 새 세션으로 시작한다
+          fs.rmSync(sessionFile, { force: true });
+        }
+        busy.delete(root);
+        beat(root, true);
+        log(`${path.basename(root)} · ${request.id}: ${patch.state === 'done' ? '완료' : `실패 (${patch.error})`}`);
+        resolve();
+      };
+      let child;
+      try {
+        child = spawn(command.cmd, command.args, { cwd: root, stdio: ['ignore', out, out], env: process.env });
+      } catch (e) {
+        finish({ state: 'failed', error: `에이전트를 실행하지 못했습니다: ${e.message}` });
+        return;
+      }
+      child.on('error', (e) => finish({ state: 'failed', error: `에이전트를 실행하지 못했습니다: ${e.message}` }));
+      child.on('close', (code, signal) =>
+        finish(code === 0 ? { state: 'done', exitCode: 0 } : { state: 'failed', exitCode: code, error: signal ? `에이전트가 ${signal} 로 멈췄습니다.` : `에이전트가 코드 ${code} 로 끝났습니다. 로그를 확인하세요.` }),
+      );
+    });
+  }
+
+  /** 한 바퀴: 상태 파일을 고치고, 쉬고 있는 프로젝트에 요청이 있으면 실행을 시작한다(끝날 때까지 기다리지 않는다) */
+  function tick() {
+    const started = [];
+    for (const root of loadConfig().projects) {
+      if (!fs.existsSync(notes(root))) continue;
+      recover(root);
+      beat(root);
+      if (busy.has(root)) continue;
+      const [next] = queuedRequests(root);
+      if (next) started.push(run(root, next.file, next.request));
+    }
+    return Promise.all(started);
+  }
+
+  /** 러너를 끌 때 연결 표시를 바로 지운다 */
+  function stop() {
+    for (const root of loadConfig().projects) fs.rmSync(notes(root, RUNNER_DIR, STATUS_FILE), { force: true });
+  }
+
+  return { tick, stop, busy };
+}
+
+/** 한 컴퓨터에서 러너는 하나만 돈다 */
+export function acquireLock() {
+  const file = path.join(runnerHome(), 'runner.lock');
+  const other = Number(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : NaN);
+  if (Number.isInteger(other) && other !== process.pid) {
+    try {
+      process.kill(other, 0);
+      throw new Error(`러너가 이미 실행 중입니다(pid ${other}).`);
+    } catch (e) {
+      if (e.code !== 'ESRCH') throw e;
+    }
+  }
+  fs.mkdirSync(runnerHome(), { recursive: true });
+  fs.writeFileSync(file, String(process.pid));
+  return () => fs.rmSync(file, { force: true });
+}

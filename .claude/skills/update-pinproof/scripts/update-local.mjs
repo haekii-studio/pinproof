@@ -55,7 +55,20 @@ const chunks = path.join(out, 'chunks');
 const hasCommit = fs.readdirSync(chunks).some((file) => fs.readFileSync(path.join(chunks, file), 'utf8').includes(commit));
 if (built !== version || !hasCommit) stop(`빌드 결과가 소스와 다릅니다. 소스 ${version} · ${commit}, 빌드 ${built}`);
 
-console.log(`\n이전 빌드: ${before}\n새 빌드: ${version} · ${commit}\n폴더: ${out}`);
+// 러너를 Chrome 에 등록한다. 패널이 필요할 때 러너를 켜고, 폴더 연결도 패널에서 한다.
+// 매번 다시 해서 새 코드를 가리키게 하고, 떠 있던 러너는 꺼서 다음에 새 버전으로 켜지게 한다
+let runner = '등록함';
+if (process.platform === 'win32') {
+  runner = '등록 안 함(Windows 는 아직 지원하지 않음)';
+} else {
+  try {
+    execSync('node apps/runner/bin/pinproof-runner.mjs install-host', { cwd: root, stdio: 'inherit' });
+  } catch {
+    runner = '등록 실패(위 메시지 참고). 확장프로그램은 그대로 쓸 수 있고, [프롬프트 복사] 로 넘기면 된다';
+  }
+}
+
+console.log(`\n이전 빌드: ${before}\n새 빌드: ${version} · ${commit}\n폴더: ${out}\n러너: ${runner}`);
 if (before === '없음') {
   console.log('\n처음 빌드했습니다. chrome://extensions 에서 개발자 모드를 켜고 "압축해제된 확장 프로그램 로드" 로 위 폴더를 고르세요.');
 }

@@ -35,6 +35,8 @@
 /* 확인 필요: 색 대신 모양(테두리만 있는 원)으로 구분 */
 .dot.prompt { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-ink); }
 .conn-actions { display: flex; gap: 6px; }
+.check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-ink-soft); cursor: pointer; }
+.check input { margin: 0; accent-color: var(--color-ink); }
 .conn p { margin: 0; }
 .wf-update { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: var(--radius-s); background: var(--color-surface); color: var(--color-ink); font-size: 12px; }
 .wf-update span { flex: 1; min-width: 0; }
@@ -118,6 +120,9 @@
 .cat-head::after { right: -9px; clip-path: inset(0 calc(50% - 1px) 0 0); }
 .cat-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cat-head .cat-copy { height: 26px; padding: 0 10px; margin-left: auto; font-size: 12px; flex: none; }
+/* 러너가 연결되면 [복사] · [보내기] 를 아이콘 버튼 둘로 */
+.cat-head .cat-acts { display: inline-flex; gap: 4px; margin-left: auto; flex: none; }
+.cat-head .cat-acts .btn.icon { width: 26px; height: 26px; padding: 0; margin: 0; display: inline-grid; place-items: center; }
 .cat-head .link { flex: none; }
 
 /* 검수 대기: 번호표를 항목 수만큼 늘어놓는다. 찍은 번호는 잉크로 채운다 */
@@ -322,6 +327,10 @@
 .notice.warn { font-weight: 600; }
 .notice.warn::before { content: "! "; font-weight: 800; }
 /* 버전: 내용이 짧으면 패널 바닥에 붙는다. 바닥 구역(.panel-foot)이 있으면 남는 공간은 그쪽이 가져간다 */
+.panel-end { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+.panel-foot + .panel-end { margin-top: 0; }
+.panel-end .version { margin: 0; }
+.runner-link { margin-left: auto; height: 26px; padding: 0 10px; font-size: 12px; flex: none; }
 .version { margin: auto 0 0; font-size: var(--text-label); line-height: 1.5; color: var(--color-ink-soft); }
 .panel-foot + .version { margin-top: 0; }
 @keyframes pp-notice-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

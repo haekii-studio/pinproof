@@ -376,7 +376,7 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
     const notices = () => panel.evaluate(() => window.__notices);
     const clipboard = () => panel.evaluate(() => window.__clip ?? null);
 
-    return { ctx, sw, extId, app, panel, base, evidence, log, snap, readOpfs, waitOpfs, writeOpfs, exportOpfs, connect, toolbar, popover, confirmPopover, pins, rows, notices, clipboard, dialogs, pressIcon, close };
+    return { ctx, sw, extId, app, panel, base, evidence, profile, log, snap, readOpfs, waitOpfs, writeOpfs, exportOpfs, connect, toolbar, popover, confirmPopover, pins, rows, notices, clipboard, dialogs, pressIcon, close };
   } catch (e) {
     log(`실행 준비 실패: ${e.message}`);
     await close();

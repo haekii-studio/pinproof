@@ -10,6 +10,7 @@
 | --- | --- |
 | `apps/extension` | WXT + React 19 + TypeScript 기반 PinProof Chrome 확장프로그램 |
 | `apps/web` | 소개(온보딩) 페이지와 PinProof Archive (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD) |
+| `apps/runner` | 패널의 [보내기] 를 받아 고른 에이전트를 내 컴퓨터에서 실행하는 러너 (의존성 없는 Node 스크립트, 시제품) |
 | `packages/shared` | `.pinproof/` 도메인 타입, 마크다운 파서·렌더러, 무채색 디자인 토큰(`tokens.css`), `Paperlogy` 폰트 자산 |
 
 ## 명칭
@@ -50,6 +51,7 @@ npm run build:ext             # 크롬 확장프로그램 빌드
 npm run compile               # 전체 타입 검사
 npm test                      # 전체 단위 테스트 (Vitest)
 npm run check:local-first     # 외부 전송 코드 검사 (3단계 전까지)
+npm run runner -- install-host  # 러너를 Chrome 에 등록 (update-pinproof 가 함께 함, apps/runner/README.md)
 ```
 
 ## 프로젝트 규칙

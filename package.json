@@ -15,7 +15,8 @@
     "zip:ext": "npm --workspace=@pinproof/extension run zip",
     "build": "npm run build:ext && npm run build:web",
     "compile": "npm --workspace=@pinproof/extension run compile && npm --workspace=@pinproof/web run compile",
-    "test": "npm --workspace=@pinproof/extension run test && npm --workspace=@pinproof/web run test",
-    "check:local-first": "node .github/scripts/check-local-first.mjs"
+    "test": "npm --workspace=@pinproof/extension run test && npm --workspace=@pinproof/web run test && npm --workspace=@pinproof/runner run test",
+    "check:local-first": "node .github/scripts/check-local-first.mjs",
+    "runner": "node apps/runner/bin/pinproof-runner.mjs"
   }
 }
