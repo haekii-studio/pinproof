@@ -60,7 +60,7 @@ const openRow = async (id) => {
   if ((await row(id).locator('.ev-head').getAttribute('aria-expanded')) !== 'true') await row(id).locator('.ev-head').click();
   await row(id).locator('.ev-body').waitFor();
 };
-const copyOf = (id) => row(id).locator('.ev-actions button', { hasText: '프롬프트 복사' });
+const copyOf = (id) => row(id).locator('.ev-actions').getByRole('button', { name: '프롬프트 복사' });
 const del = (id) => row(id).locator('.ev-del');
 /** 꺼졌고 스피너가 보이는지(나타나는 동안은 기다린다) */
 const spinning = async (button) => {

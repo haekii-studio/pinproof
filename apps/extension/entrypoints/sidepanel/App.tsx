@@ -868,9 +868,8 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
           )}
           <div className="ev-actions">
             {mode === 'mine' && ev?.selector && (
-              <button className="chip go-page" onClick={() => bn.goTo(ev)} title="이 항목을 담은 화면으로 가서 그 요소를 찾아 반짝입니다">
-                <Icon name="go" size={13} />
-                페이지
+              <button className="go-page" onClick={() => bn.goTo(ev)} title="이 항목을 담은 화면으로 가서 그 요소를 찾아 반짝입니다">
+                페이지 이동
               </button>
             )}
             {editable && bn.categories.length > 1 && (
@@ -922,8 +921,9 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
                     </button>
                   </>
                 ) : (
-                  <button className="chip item-copy" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 프롬프트로 복사합니다'}>
-                    프롬프트 복사
+                  <button className="chip item-copy" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 프롬프트로 복사합니다'} aria-label="프롬프트 복사">
+                    프롬프트
+                    <Icon name="copy" size={13} />
                   </button>
                 )}
               </span>

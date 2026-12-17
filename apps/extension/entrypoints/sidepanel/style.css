@@ -231,6 +231,13 @@
 }
 .ev-actions .chip.move svg { position: absolute; right: 7px; pointer-events: none; }
 .ev-actions .chip.move:focus-within { border-color: var(--color-ink); }
+/* 페이지 이동: 버튼 대신 작고 연한 글자 링크 */
+.ev-actions .go-page {
+  flex: none; height: 26px; margin-right: 6px; padding: 0 2px; border: 0; background: none;
+  color: var(--color-ink-faint); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer;
+  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2px; transition: color var(--t), text-decoration-color var(--t);
+}
+.ev-actions .go-page:hover { color: var(--color-ink-soft); text-decoration-color: currentColor; }
 .ev-pass { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 .ev-pass .btn.icon { width: 28px; height: 26px; padding: 0; margin: 0; display: inline-grid; place-items: center; }
 
