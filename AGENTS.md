@@ -51,7 +51,7 @@ npm run build:ext             # 크롬 확장프로그램 빌드
 npm run compile               # 전체 타입 검사
 npm test                      # 전체 단위 테스트 (Vitest)
 npm run check:local-first     # 외부 전송 코드 검사 (3단계 전까지)
-npm run runner -- start       # 러너 실행 (link · install-service 는 apps/runner/README.md)
+npm run runner -- install-host  # 러너를 Chrome 에 등록 (update-pinproof 가 함께 함, apps/runner/README.md)
 ```
 
 ## 프로젝트 규칙

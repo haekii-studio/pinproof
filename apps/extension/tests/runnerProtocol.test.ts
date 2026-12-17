@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as shared from '../lib/types';
 import { itemsPrompt } from '../lib/markdown';
@@ -13,6 +15,18 @@ describe('러너와의 약속', () => {
     expect(shared.STATUS_FILE).toBe(runnerProtocol.STATUS_FILE);
     expect(shared.RUNNER_STALE_MS).toBe(runnerProtocol.RUNNER_STALE_MS);
     expect(shared.RUNNER_STALE_MS).toBeGreaterThan(runnerProtocol.HEARTBEAT_MS * 2);
+    expect(shared.PROJECT_ID_FILE).toBe(runnerProtocol.PROJECT_ID_FILE);
+    expect(shared.NATIVE_HOST).toBe(runnerProtocol.NATIVE_HOST);
+  });
+
+  it('러너가 Chrome 에 등록하는 확장 ID 는 manifest 의 key 로 정해지는 ID 와 같다', () => {
+    const config = readFileSync(new URL('../wxt.config.ts', import.meta.url), 'utf8');
+    const key = config.match(/key: '([A-Za-z0-9+/=]+)'/)?.[1];
+    expect(key).toBeTruthy();
+    // Chrome: 공개키(DER)의 SHA-256 앞 16바이트를 16진수로 쓰고 0-f 를 a-p 로 바꾼다
+    const hex = createHash('sha256').update(Buffer.from(key!, 'base64')).digest('hex').slice(0, 32);
+    const id = [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join('');
+    expect(runnerProtocol.EXTENSION_ID).toBe(id);
   });
 
   it('러너가 만드는 프롬프트는 [프롬프트 복사] 와 같다', () => {

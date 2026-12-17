@@ -2,18 +2,15 @@
 
 PinProof 확장프로그램 패널의 [보내기] 를 받아, 설정에서 고른 에이전트를 내 컴퓨터에서 실행하는 작은 프로그램입니다. 네트워크를 쓰지 않고, 요청과 상태는 프로젝트의 `.pinproof/` 파일로 주고받습니다(#13).
 
-> 시제품입니다. 지금은 Claude Code(`claude -p`)만 기본 설정에 들어 있고, macOS 자동 실행은 아직 실제 Mac 에서 확인하지 않았습니다.
+> 시제품입니다. 지금은 Claude Code(`claude -p`)만 기본 설정에 들어 있고, macOS · Linux 만 지원합니다.
 
-## 처음 한 번 설정
+## 설정
 
-저장소 루트에서 실행합니다. Node.js 22.12 이상과, 쓸 에이전트 CLI(예: `claude`)의 로그인이 필요합니다.
+Node.js 22.12 이상과, 쓸 에이전트 CLI(예: `claude`)의 로그인이 필요합니다.
 
-```bash
-npm run runner -- link ~/my-app        # PinProof 패널에서 연결한 프로젝트 폴더
-npm run runner -- install-service      # macOS: 로그인할 때 러너가 자동으로 켜지게
-```
-
-자동 실행 없이 직접 켜려면 `npm run runner -- start` 를 실행해 둡니다.
+1. **설치**: 확장프로그램을 `update-pinproof` 스킬(또는 `node .claude/skills/update-pinproof/scripts/update-local.mjs`)로 빌드하면 러너도 Chrome 에 등록됩니다(`install-host`). 따로 할 일이 없습니다.
+2. **프로젝트 연결**: 패널에서 폴더를 연결할 때 **러너도 연결** 을 켜 둡니다. 이미 연결한 폴더는 패널의 [러너 연결] 을 누릅니다.
+3. **그 뒤**: [보내기] 만 누릅니다. 러너는 패널이 열릴 때 꺼져 있으면 Chrome 이 켭니다.
 
 러너가 켜져 있으면 패널의 카테고리 머리에 아이콘 버튼 두 개(복사 · 보내기)가 보입니다. 러너가 꺼져 있으면 지금처럼 [프롬프트 복사] 만 보입니다.
 
@@ -25,7 +22,7 @@ npm run runner -- install-service      # macOS: 로그인할 때 러너가 자�
 | `list` | 설정 파일 위치, 고른 에이전트, 연결한 프로젝트 |
 | `agent [이름]` | 요청을 처리할 에이전트 고르기 |
 | `start` | 요청을 기다리며 처리(Ctrl+C 로 끔) |
-| `install-service` · `uninstall-service` | macOS 자동 실행 켜기 · 끄기 |
+| `install-host` · `uninstall-host` | Chrome 에 러너 등록 · 지우기(Native Messaging). 등록하면 떠 있던 러너를 꺼서 다음에 새 코드로 켜지게 한다 |
 
 ## 에이전트 설정
 
@@ -45,6 +42,13 @@ npm run runner -- install-service      # macOS: 로그인할 때 러너가 자�
 ```
 
 다른 에이전트는 헤드리스 실행 명령을 `agents` 에 더하고 `agent <이름>` 으로 고릅니다.
+
+## 패널과 러너가 만나는 방법
+
+Chrome 확장프로그램은 내 컴퓨터의 프로그램을 직접 실행할 수 없어서, Chrome 의 Native Messaging 을 씁니다. `install-host` 가 `~/.pinproof/native-host.sh` 와 Chrome 사용자 폴더의 `NativeMessagingHosts/dev.pinproof.runner.json` 을 쓰고, PinProof 확장프로그램(고정 ID)만 부를 수 있게 합니다. 실행 파일에는 설치할 때의 `node` 경로와 `PATH` 를 적어 둡니다(Chrome 이 켠 프로세스는 로그인 셸의 PATH 를 모릅니다).
+
+- **hello**: 패널이 열릴 때마다 부릅니다. 연결한 프로젝트가 있는데 러너가 꺼져 있으면 Chrome 과 떨어진 프로세스로 켜고(`start`, 로그는 `~/.pinproof/runner.log`), 이 프로젝트가 연결되어 있는지 알려 줍니다.
+- **link**: 패널은 폴더 이름만 알고 디스크 경로는 모릅니다. 그래서 패널이 `.pinproof/runner/project-id` 에 무작위 표시를 써 두고, 러너가 홈 폴더 아래에서 그 표시를 가진 폴더를 찾아 연결합니다. 숨김 폴더 · `node_modules` · `Library` 는 보지 않고, macOS 가 허용을 묻는 `Desktop` · `Documents` · `Downloads` 는 마지막에 봅니다. 8초 안에 못 찾으면 macOS 폴더 선택 창으로 묻고, 고른 폴더의 표시가 다르면 연결하지 않습니다.
 
 ## 동작
 

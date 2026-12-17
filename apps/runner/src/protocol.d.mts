@@ -7,3 +7,6 @@ export const LOGS_DIR: string;
 export const HEARTBEAT_MS: number;
 export const RUNNER_STALE_MS: number;
 export const REQUEST_STATES: string[];
+export const PROJECT_ID_FILE: string;
+export const NATIVE_HOST: string;
+export const EXTENSION_ID: string;

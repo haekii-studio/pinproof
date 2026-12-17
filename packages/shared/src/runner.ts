@@ -8,6 +8,11 @@ export const RUNNER_PROTOCOL = 1;
 export const REQUESTS_DIR = 'requests';
 export const RUNNER_DIR = 'runner';
 export const STATUS_FILE = 'status.json';
+/** 패널이 만드는 프로젝트 표시. 러너는 이 값으로 패널의 폴더가 디스크의 어디인지 찾는다 */
+export const PROJECT_ID_FILE = 'project-id';
+
+/** Chrome Native Messaging 으로 부르는 러너 이름 */
+export const NATIVE_HOST = 'dev.pinproof.runner';
 
 /** 러너는 5초마다 상태 파일을 고친다. 이보다 넉넉히 지나면 끊긴 것으로 본다 */
 export const RUNNER_STALE_MS = 20000;
@@ -58,3 +63,11 @@ export function newRunnerRequest(items: string[], category: string | undefined, 
   const id = `${now.toISOString().replace(/[-:.]/g, '').replace('T', '-').slice(0, 15)}-${Math.random().toString(36).slice(2, 8)}`;
   return { protocol: RUNNER_PROTOCOL, id, createdAt: now.toISOString(), category, items, state: 'queued' };
 }
+
+/** 러너(Native Messaging)에 보내는 메시지 */
+export type RunnerHostMessage = { type: 'hello'; projectId?: string } | { type: 'link'; projectId: string; folderName: string };
+
+/** 러너의 답. linked: 이 프로젝트가 러너에 연결되어 있는지, path: 연결한 폴더 */
+export type RunnerHostReply =
+  | { ok: true; version: string; protocol: number; agent: string; linked: boolean; path?: string }
+  | { ok: false; error: string; cancelled?: boolean };

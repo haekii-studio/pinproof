@@ -17,3 +17,10 @@ export const RUNNER_STALE_MS = 20000;
 
 /** 요청 상태: queued(패널이 만듦) → running(러너가 맡음) → done | failed */
 export const REQUEST_STATES = ['queued', 'running', 'done', 'failed'];
+
+/** 패널이 만드는 프로젝트 표시(.pinproof/runner/project-id). 러너는 이 값으로 패널의 폴더가 디스크의 어디인지 찾는다 */
+export const PROJECT_ID_FILE = 'project-id';
+
+/** Chrome Native Messaging 으로 패널이 러너를 부를 때 쓰는 이름과, 부를 수 있는 확장프로그램(apps/extension/wxt.config.ts 의 key 로 고정한 ID) */
+export const NATIVE_HOST = 'dev.pinproof.runner';
+export const EXTENSION_ID = 'cjhefepniacmcgnhmfheajiiehbbiclo';

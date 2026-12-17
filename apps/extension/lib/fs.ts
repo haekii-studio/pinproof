@@ -22,7 +22,7 @@ import {
   renderRecord,
   assetPath,
 } from './markdown';
-import { BugRecord, DEFAULT_CATEGORY, normalizeCategory, Item, ItemEditField, ItemSummary, RecordSummary, REQUESTS_DIR, RUNNER_DIR, RunnerRequest, RunnerStatus, STATUS_FILE } from './types';
+import { BugRecord, DEFAULT_CATEGORY, normalizeCategory, Item, ItemEditField, ItemSummary, RecordSummary, PROJECT_ID_FILE, REQUESTS_DIR, RUNNER_DIR, RunnerRequest, RunnerStatus, STATUS_FILE } from './types';
 
 const NOTES_DIR = '.pinproof';
 const ARCHIVE_DIR = 'archive';
@@ -615,6 +615,18 @@ export async function readRunnerStatus(root: Dir): Promise<RunnerStatus | null> 
   } catch {
     return null;
   }
+}
+
+/** 이 프로젝트의 표시(.pinproof/runner/project-id). 없으면 만든다. 러너는 이 값으로 패널의 폴더가 디스크의 어디인지 찾는다 */
+export function ensureProjectId(root: Dir): Promise<string> {
+  return serial(async () => {
+    const dir = (await getDir(root, [NOTES_DIR, RUNNER_DIR], true))!;
+    const saved = (await readText(dir, PROJECT_ID_FILE))?.trim();
+    if (saved && /^[0-9a-f-]{16,64}$/.test(saved)) return saved;
+    const id = crypto.randomUUID();
+    await writeFile(dir, PROJECT_ID_FILE, `${id}\n`);
+    return id;
+  });
 }
 
 /** 러너에게 보낼 요청을 만든다. 이후 상태는 러너가 같은 파일에 고친다 */

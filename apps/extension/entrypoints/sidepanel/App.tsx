@@ -252,6 +252,7 @@ function ThemeButton({ theme: [pref, cycle] }: { theme: [ThemePref, () => void] 
 
 function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => void] }) {
   const host = bn.origin!.replace(/^https?:\/\//, '');
+  const [withRunner, setWithRunner] = useState(true);
   return (
     <section className="conn">
       <div className="conn-row">
@@ -277,8 +278,19 @@ function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => v
         </p>
       )}
       {bn.connection === 'none' && (
-        <button className="btn primary block" onClick={() => bn.connect()}>
+        <button className="btn primary block" onClick={() => bn.connect(bn.runnerInstalled && withRunner)}>
           프로젝트 폴더 연결
+        </button>
+      )}
+      {bn.connection === 'none' && bn.runnerInstalled && (
+        <label className="check">
+          <input type="checkbox" checked={withRunner} onChange={(e) => setWithRunner(e.target.checked)} />
+          러너도 연결
+        </label>
+      )}
+      {bn.connection === 'granted' && bn.runnerInstalled && !bn.runnerLinked && (
+        <button className="btn ghost runner-link" onClick={bn.linkRunner} disabled={bn.runnerLinking} aria-busy={bn.runnerLinking}>
+          러너 연결
         </button>
       )}
       {bn.connection === 'prompt' && (

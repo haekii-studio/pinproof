@@ -1,15 +1,9 @@
 #!/usr/bin/env node
 // 사용법: node apps/runner/bin/pinproof-runner.mjs <명령>
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { acquireLock, configPath, createRunner, linkProject, loadConfig, runnerHome, saveConfig, unlinkProject, VERSION } from '../src/runner.mjs';
+import { installHost, uninstallHost } from '../src/native.mjs';
+import { acquireLock, configPath, createRunner, linkProject, loadConfig, saveConfig, unlinkProject, VERSION } from '../src/runner.mjs';
 
 const POLL_MS = 1500;
-const LABEL = 'dev.pinproof.runner';
-const plistPath = () => path.join(os.homedir(), 'Library', 'LaunchAgents', `${LABEL}.plist`);
 
 const HELP = `PinProof 러너 ${VERSION}
 
@@ -18,8 +12,8 @@ const HELP = `PinProof 러너 ${VERSION}
   list                 설정 파일 위치, 고른 에이전트, 연결한 프로젝트
   agent [이름]         요청을 처리할 에이전트를 고른다(설정의 agents 에 있는 이름)
   start                요청을 기다리며 처리한다(Ctrl+C 로 끈다)
-  install-service      macOS: 로그인할 때 러너가 자동으로 켜지게 한다
-  uninstall-service    macOS: 자동 실행을 끈다`;
+  install-host         Chrome 에 러너를 등록한다. 패널이 필요할 때 러너를 켜고, 폴더 연결도 패널에서 한다
+  uninstall-host       Chrome 등록을 지운다`;
 
 const [command = 'help', arg] = process.argv.slice(2);
 const say = (text) => console.log(`[${new Date().toLocaleTimeString()}] ${text}`);
@@ -55,56 +49,10 @@ async function start() {
   }
 }
 
-function installService() {
-  if (process.platform !== 'darwin') throw new Error('자동 실행 등록은 지금 macOS 만 지원합니다. 다른 OS 에서는 start 를 직접 실행하세요.');
-  const script = fileURLToPath(import.meta.url);
-  const logFile = path.join(runnerHome(), 'runner.log');
-  const xml = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  // launchd 는 로그인 셸의 PATH 를 모르므로, 에이전트 CLI 를 찾을 수 있게 지금 PATH 를 그대로 넘긴다
-  const plist = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>${LABEL}</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>${xml(process.execPath)}</string>
-    <string>${xml(script)}</string>
-    <string>start</string>
-  </array>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>PATH</key><string>${xml(process.env.PATH ?? '')}</string>
-  </dict>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>${xml(logFile)}</string>
-  <key>StandardErrorPath</key><string>${xml(logFile)}</string>
-</dict>
-</plist>
-`;
-  fs.mkdirSync(path.dirname(plistPath()), { recursive: true });
-  fs.mkdirSync(runnerHome(), { recursive: true });
-  fs.writeFileSync(plistPath(), plist);
-  const domain = `gui/${process.getuid()}`;
-  try {
-    execFileSync('launchctl', ['bootout', domain, plistPath()], { stdio: 'ignore' });
-  } catch {
-    /* 처음 등록하면 내릴 것이 없다 */
-  }
-  execFileSync('launchctl', ['bootstrap', domain, plistPath()], { stdio: 'inherit' });
-  console.log(`등록했습니다. 로그인할 때마다 러너가 켜집니다.\n  설정: ${plistPath()}\n  로그: ${logFile}`);
-}
-
-function uninstallService() {
-  if (process.platform !== 'darwin') throw new Error('자동 실행 등록은 지금 macOS 만 지원합니다.');
-  try {
-    execFileSync('launchctl', ['bootout', `gui/${process.getuid()}`, plistPath()], { stdio: 'ignore' });
-  } catch {
-    /* 이미 내려가 있다 */
-  }
-  fs.rmSync(plistPath(), { force: true });
-  console.log('자동 실행을 껐습니다.');
+function installHostCommand() {
+  const { launcher, dirs, stopped } = installHost();
+  console.log(`Chrome 에 러너를 등록했습니다. 이제 PinProof 패널이 필요할 때 러너를 켭니다.\n  실행 파일: ${launcher}\n  등록: ${dirs.join(', ')}`);
+  if (stopped) console.log(`떠 있던 러너(pid ${stopped})를 껐습니다. 패널을 다시 열면 새 버전으로 켜집니다.`);
 }
 
 try {
@@ -132,12 +80,14 @@ try {
     case 'start':
       await start();
       break;
-    case 'install-service':
-      installService();
+    case 'install-host':
+      installHostCommand();
       break;
-    case 'uninstall-service':
-      uninstallService();
+    case 'uninstall-host': {
+      const { stopped } = uninstallHost();
+      console.log(`Chrome 등록을 지웠습니다.${stopped ? ` 떠 있던 러너(pid ${stopped})를 껐습니다.` : ''}`);
       break;
+    }
     default:
       console.log(HELP);
   }

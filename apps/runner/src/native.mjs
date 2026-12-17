@@ -1,0 +1,219 @@
+// Chrome Native Messaging 호스트: 패널이 chrome.runtime.sendNativeMessage 로 부르면 Chrome 이 이 프로그램을 켠다.
+// 하는 일은 두 가지뿐이다. (1) hello: 러너가 꺼져 있으면 켜고, 이 프로젝트가 연결되어 있는지 알려 준다.
+// (2) link: 패널이 고른 폴더를 디스크에서 찾아 러너에 연결한다. 요청 처리는 늘 그렇듯 러너(start)가 .pinproof/ 파일로 한다.
+// 네트워크를 쓰지 않는다.
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { EXTENSION_ID, NATIVE_HOST, PROJECT_ID_FILE, RUNNER_DIR, RUNNER_PROTOCOL } from './protocol.mjs';
+import { linkProject, loadConfig, runnerHome, VERSION } from './runner.mjs';
+
+const NOTES_DIR = '.pinproof';
+const RUNNER_BIN = fileURLToPath(new URL('../bin/pinproof-runner.mjs', import.meta.url));
+const HOST_BIN = fileURLToPath(new URL('../bin/pinproof-native-host.mjs', import.meta.url));
+/** 프로젝트 표시 값의 모양. 패널이 crypto.randomUUID() 로 만든다 */
+const PROJECT_ID = /^[0-9a-f-]{16,64}$/;
+
+// ---------- 메시지 틀: 4바이트 길이(호스트 바이트 순서 = 리틀 엔디언) + UTF-8 JSON ----------
+
+export function encodeMessage(value) {
+  const body = Buffer.from(JSON.stringify(value), 'utf8');
+  const head = Buffer.alloc(4);
+  head.writeUInt32LE(body.length, 0);
+  return Buffer.concat([head, body]);
+}
+
+/** 버퍼에 메시지가 다 들어왔으면 { message, rest }, 아니면 null */
+export function decodeMessage(buffer) {
+  if (buffer.length < 4) return null;
+  const size = buffer.readUInt32LE(0);
+  if (buffer.length < 4 + size) return null;
+  return { message: JSON.parse(buffer.subarray(4, 4 + size).toString('utf8')), rest: buffer.subarray(4 + size) };
+}
+
+// ---------- 프로젝트 찾기 ----------
+
+const readId = (dir) => {
+  try {
+    return fs.readFileSync(path.join(dir, NOTES_DIR, RUNNER_DIR, PROJECT_ID_FILE), 'utf8').trim();
+  } catch {
+    return null;
+  }
+};
+
+/** 연결해 둔 프로젝트 가운데 이 표시를 가진 폴더 */
+export function linkedPath(projectId) {
+  return loadConfig().projects.find((p) => readId(p) === projectId) ?? null;
+}
+
+/** 내려가지 않는 폴더: 숨김 폴더, 의존성, 시스템 · 미디어 보관함 */
+const SKIP = new Set(['node_modules', 'Library', 'Applications', 'Pictures', 'Music', 'Movies', 'Public', 'vendor', 'dist', 'build', 'target']);
+/** macOS 가 접근할 때 허용을 묻는 폴더. 다른 곳을 다 본 뒤에 들어간다 */
+const PROTECTED = new Set(['Desktop', 'Documents', 'Downloads']);
+
+/**
+ * searchRoot 아래에서 .pinproof/runner/project-id 가 projectId 인 폴더를 찾는다(얕은 곳부터).
+ * 이미 연결한 프로젝트 옆 폴더를 먼저 보고, macOS 가 허용을 묻는 폴더는 마지막에 본다. 못 찾으면 null.
+ */
+export function findProject(projectId, { searchRoot = process.env.PINPROOF_SEARCH_ROOT || os.homedir(), maxDepth = 6, timeoutMs = 8000, hints = [] } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  const seen = new Set();
+  const search = (starts) => {
+    let level = starts.map((dir) => ({ dir, depth: 0 }));
+    while (level.length) {
+      const next = [];
+      for (const { dir, depth } of level) {
+        if (Date.now() > deadline) return null;
+        if (seen.has(dir)) continue;
+        seen.add(dir);
+        let entries;
+        try {
+          entries = fs.readdirSync(dir, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        if (entries.some((e) => e.name === NOTES_DIR && e.isDirectory()) && readId(dir) === projectId) return dir;
+        if (depth >= maxDepth) continue;
+        for (const e of entries) {
+          if (!e.isDirectory() || e.name.startsWith('.') || SKIP.has(e.name)) continue;
+          if (dir === searchRoot && PROTECTED.has(e.name)) continue;
+          next.push({ dir: path.join(dir, e.name), depth: depth + 1 });
+        }
+      }
+      level = next;
+    }
+    return null;
+  };
+  const near = [...new Set(hints.map((p) => path.dirname(p)))].filter((p) => p.startsWith(searchRoot));
+  return (
+    search(near) ??
+    search([searchRoot]) ??
+    search([...PROTECTED].map((name) => path.join(searchRoot, name)).filter((p) => fs.existsSync(p)))
+  );
+}
+
+/** macOS 폴더 선택 창. 취소하면 null */
+function chooseFolder(folderName) {
+  if (process.platform !== 'darwin') return undefined;
+  const prompt = `PinProof 러너에 연결할 "${folderName}" 폴더를 골라 주세요.`.replaceAll('"', '\\"');
+  try {
+    const out = execFileSync('osascript', ['-e', 'activate', '-e', `POSIX path of (choose folder with prompt "${prompt}")`], { encoding: 'utf8' });
+    return out.trim().replace(/\/$/, '');
+  } catch {
+    return null;
+  }
+}
+
+// ---------- 러너 켜기 ----------
+
+/** 러너(start)가 떠 있는지. runner.lock 의 pid 로 본다 */
+export function runnerPid() {
+  try {
+    const pid = Number(fs.readFileSync(path.join(runnerHome(), 'runner.lock'), 'utf8'));
+    if (!Number.isInteger(pid)) return null;
+    process.kill(pid, 0);
+    return pid;
+  } catch {
+    return null;
+  }
+}
+
+/** 연결한 프로젝트가 있는데 러너가 꺼져 있으면 Chrome 과 떨어진 프로세스로 켠다 */
+export function ensureRunner() {
+  if (runnerPid() || loadConfig().projects.length === 0) return false;
+  fs.mkdirSync(runnerHome(), { recursive: true });
+  const out = fs.openSync(path.join(runnerHome(), 'runner.log'), 'a');
+  const child = spawn(process.execPath, [RUNNER_BIN, 'start'], { detached: true, stdio: ['ignore', out, out], env: process.env });
+  child.unref();
+  fs.closeSync(out);
+  return true;
+}
+
+// ---------- 메시지 처리 ----------
+
+export function handle(message, options = {}) {
+  const ok = (extra) => ({ ok: true, version: VERSION, protocol: RUNNER_PROTOCOL, agent: loadConfig().agent, ...extra });
+  const projectId = typeof message?.projectId === 'string' && PROJECT_ID.test(message.projectId) ? message.projectId : null;
+  switch (message?.type) {
+    case 'hello': {
+      ensureRunner();
+      const found = projectId ? linkedPath(projectId) : null;
+      return ok({ linked: Boolean(found), ...(found ? { path: found } : {}) });
+    }
+    case 'link': {
+      if (!projectId) return { ok: false, error: '프로젝트 표시가 올바르지 않습니다.' };
+      const folderName = String(message.folderName ?? '');
+      let found = linkedPath(projectId);
+      if (!found) {
+        found = findProject(projectId, { hints: loadConfig().projects, ...options });
+        if (!found) {
+          const chosen = (options.chooseFolder ?? chooseFolder)(folderName);
+          if (chosen === null) return { ok: false, cancelled: true, error: '폴더 선택을 취소했습니다.' };
+          if (chosen === undefined) return { ok: false, error: `"${folderName}" 폴더를 찾지 못했습니다. 터미널에서 "npm run runner -- link <폴더>" 로 연결하세요.` };
+          if (readId(chosen) !== projectId) return { ok: false, error: `고른 폴더(${path.basename(chosen)})가 패널에 연결한 "${folderName}" 폴더가 아닙니다.` };
+          found = chosen;
+        }
+        linkProject(found);
+      }
+      ensureRunner();
+      return ok({ linked: true, path: found });
+    }
+    default:
+      return { ok: false, error: `모르는 요청입니다: ${message?.type}` };
+  }
+}
+
+// ---------- 설치 ----------
+
+/** 브라우저별 Native Messaging 등록 폴더. 그 브라우저의 사용자 폴더가 있는 것만 */
+export function hostDirs() {
+  const home = os.homedir();
+  const bases =
+    process.platform === 'darwin'
+      ? ['Google/Chrome', 'Google/Chrome Beta', 'Google/Chrome Canary', 'Chromium'].map((b) => path.join(home, 'Library', 'Application Support', b))
+      : process.platform === 'linux'
+        ? ['google-chrome', 'google-chrome-beta', 'chromium'].map((b) => path.join(home, '.config', b))
+        : [];
+  return bases.filter((b) => fs.existsSync(b)).map((b) => path.join(b, 'NativeMessagingHosts'));
+}
+
+const shell = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`;
+
+/**
+ * Chrome 이 러너를 켤 수 있게 등록한다. 실행 파일(~/.pinproof/native-host.sh)은 지금 node 와 PATH 를 적어 둔다:
+ * Chrome 이 켠 프로세스는 로그인 셸의 PATH 를 모르므로, 에이전트 CLI(claude 등)를 찾으려면 필요하다.
+ * dirs 를 주면 그 폴더들에만 등록한다(테스트 · 다른 브라우저 프로필).
+ */
+export function installHost({ dirs = hostDirs(), extensionIds = [EXTENSION_ID] } = {}) {
+  if (process.platform === 'win32') throw new Error('Windows 는 아직 지원하지 않습니다.');
+  if (dirs.length === 0) throw new Error('Chrome 사용자 폴더를 찾지 못했습니다. Chrome 을 한 번 실행한 뒤 다시 하세요.');
+  fs.mkdirSync(runnerHome(), { recursive: true });
+  const launcher = path.join(runnerHome(), 'native-host.sh');
+  const env = ['PATH', 'PINPROOF_RUNNER_HOME', 'PINPROOF_SEARCH_ROOT'].filter((k) => process.env[k]).map((k) => `export ${k}=${shell(process.env[k])}`);
+  fs.writeFileSync(launcher, ['#!/bin/sh', ...env, `exec ${shell(process.execPath)} ${shell(HOST_BIN)} "$@"`, ''].join('\n'), { mode: 0o755 });
+  const manifest = {
+    name: NATIVE_HOST,
+    description: 'PinProof runner',
+    path: launcher,
+    type: 'stdio',
+    allowed_origins: extensionIds.map((id) => `chrome-extension://${id}/`),
+  };
+  for (const dir of dirs) {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${NATIVE_HOST}.json`), `${JSON.stringify(manifest, null, 2)}\n`);
+  }
+  // 새로 설치한 코드로 돌도록, 떠 있던 러너는 끈다. 다음에 패널을 열면 다시 켜진다
+  const pid = runnerPid();
+  if (pid) process.kill(pid, 'SIGTERM');
+  return { launcher, dirs, stopped: pid };
+}
+
+export function uninstallHost({ dirs = hostDirs() } = {}) {
+  for (const dir of dirs) fs.rmSync(path.join(dir, `${NATIVE_HOST}.json`), { force: true });
+  fs.rmSync(path.join(runnerHome(), 'native-host.sh'), { force: true });
+  const pid = runnerPid();
+  if (pid) process.kill(pid, 'SIGTERM');
+  return { dirs, stopped: pid };
+}

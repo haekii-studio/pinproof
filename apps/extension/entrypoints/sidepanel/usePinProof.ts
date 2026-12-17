@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { callRunnerHost } from '@/lib/runnerHost';
 import { connectFolder, isSupportedUrl, LEGACY_CONFIRM, routeOf, sitePattern } from '@/lib/connect';
 import * as db from '@/lib/db';
 import {
@@ -15,6 +16,7 @@ import {
   nextItemId,
   readCategories,
   readRunnerStatus,
+  ensureProjectId,
   renameItemCategory,
   updateWorkflow,
   workflowStatus,
@@ -75,6 +77,9 @@ export function usePinProof() {
   const [runnerStatus, setRunnerStatus] = useState<RunnerStatus | null>(null);
   const [runnerRequests, setRunnerRequests] = useState<RunnerRequest[]>([]);
   const requestStates = useRef(new Map<string, RunnerRequest['state']>());
+  /** 러너를 이 컴퓨터에 설치했는지(Chrome 에 등록), 이 프로젝트를 러너에 연결했는지. 확인 전이면 null */
+  const [runnerHost, setRunnerHost] = useState<{ installed: boolean; linked: boolean } | null>(null);
+  const [runnerLinking, setRunnerLinking] = useState(false);
   const [folderName, setFolderName] = useState('');
   /** 옛 기록(이슈 단위, 읽기 전용) */
   const [records, setRecords] = useState<RecordSummary[]>([]);
@@ -404,6 +409,21 @@ export function usePinProof() {
     [origin, persistItem],
   );
 
+  /** 러너에게 인사한다. 러너가 꺼져 있으면 이때 켜지고, 이 프로젝트가 연결되어 있는지 알려 준다 */
+  const probeRunner = useCallback(async (h: FileSystemDirectoryHandle | null) => {
+    const hello = await callRunnerHost({ type: 'hello' });
+    if (!hello?.ok) {
+      setRunnerHost({ installed: false, linked: false });
+      return;
+    }
+    if (!h) {
+      setRunnerHost({ installed: true, linked: false });
+      return;
+    }
+    const reply = await callRunnerHost({ type: 'hello', projectId: await ensureProjectId(h) });
+    setRunnerHost({ installed: true, linked: Boolean(reply?.ok && reply.linked) });
+  }, []);
+
   const loadOrigin = useCallback(async () => {
     handleRef.current = null;
     setWorkflow(null);
@@ -427,6 +447,7 @@ export function usePinProof() {
       setFolderName(h.name);
       setConnection(granted ? 'granted' : 'prompt');
     }
+    void probeRunner(granted ? h : null).catch(() => setRunnerHost(null));
     setCategoryState((await db.getCurrentCategory(origin)) ?? DEFAULT_CATEGORY);
     setModels(new Map((await db.listItemModels(origin)).map((i) => [i.id, i])));
     if (!granted) return;
@@ -438,7 +459,7 @@ export function usePinProof() {
       if (await createItem(ev, DEFAULT_CATEGORY)) await db.removeInbox(ev.uid);
     }
     await refreshRecords();
-  }, [origin, createItem, loadPendingSaves, refreshRecords]);
+  }, [origin, createItem, loadPendingSaves, refreshRecords, probeRunner]);
 
   useEffect(() => {
     loadOrigin();
@@ -876,8 +897,32 @@ export function usePinProof() {
   }, [tabId, onCaptured, onEdit, toContent, connectPort, postState]);
 
   // ---------- 폴더 연결 ----------
-  /** 폴더를 골라 연결한다 */
-  const connect = useCallback(async () => {
+  /** 연결한 폴더를 러너에도 연결한다. 러너가 디스크에서 이 폴더를 찾고, 못 찾으면 폴더 선택 창으로 묻는다 */
+  const linkRunner = useCallback(async () => {
+    const h = handleRef.current;
+    if (!h) return;
+    setRunnerLinking(true);
+    try {
+      const reply = await callRunnerHost({ type: 'link', projectId: await ensureProjectId(h), folderName: h.name });
+      if (!reply) {
+        say('러너를 부르지 못했습니다. 러너를 설치했는지 확인하세요.', 'warn');
+      } else if (!reply.ok) {
+        if (!reply.cancelled) say(`러너를 연결하지 못했습니다: ${reply.error}`, 'warn');
+      } else {
+        setRunnerHost({ installed: true, linked: true });
+        say('러너를 연결했습니다.');
+        // 러너가 켜져 연결 표시를 쓰면 [보내기] 가 나타난다
+        window.setTimeout(() => void refreshRecords(), 2000);
+      }
+    } catch (e) {
+      say(`러너를 연결하지 못했습니다: ${String(e)}`, 'warn');
+    } finally {
+      setRunnerLinking(false);
+    }
+  }, [refreshRecords, say]);
+
+  /** 폴더를 골라 연결한다. withRunner 면 러너에도 연결한다 */
+  const connect = useCallback(async (withRunner = false) => {
     if (!origin) return;
     let root: FileSystemDirectoryHandle;
     try {
@@ -898,8 +943,9 @@ export function usePinProof() {
     if (ok) {
       await loadOrigin();
       say(`"${root.name}" 폴더에 연결했습니다.`);
+      if (withRunner) await linkRunner();
     }
-  }, [origin, loadOrigin, say]);
+  }, [origin, loadOrigin, linkRunner, say]);
 
   const reconnect = useCallback(async () => {
     const h = handleRef.current;
@@ -1120,6 +1166,11 @@ export function usePinProof() {
     /** 러너가 켜져 있어 [보내기] 를 쓸 수 있는지 */
     runnerReady: isRunnerReady(runnerStatus),
     runnerAgent: runnerStatus?.agent,
+    /** 러너를 설치했는지 · 이 프로젝트를 연결했는지 · 연결 중인지 */
+    runnerInstalled: runnerHost?.installed ?? false,
+    runnerLinked: runnerHost?.linked ?? false,
+    runnerLinking,
+    linkRunner,
     /** 이 카테고리에서 러너가 아직 끝내지 않은 요청 */
     runnerPending: (name: string) => runnerRequests.find((r) => r.category === name && (r.state === 'queued' || r.state === 'running')),
     addPasted,
