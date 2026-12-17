@@ -2,7 +2,7 @@ import { Fragment, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, us
 import { Icon } from '@/components/Icon';
 import { formatSize, padId, pagePath } from '@/lib/markdown';
 import { applyTheme, loadTheme, nextTheme, onThemeChange, THEME_KEY, THEME_LABEL, ThemePref } from '@/lib/theme';
-import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, progressLines, ProgressLine, RecordSummary, RunnerRequest } from '@/lib/types';
+import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, progressLines, ProgressLine, RecordSummary, RunnerRequest, SEND_TARGET_LABEL, SEND_TARGETS, SendTarget } from '@/lib/types';
 import { BuildCommit, versionLabel } from '@/lib/version';
 import { ItemView, PinProof, usePinProof } from './usePinProof';
 
@@ -112,6 +112,18 @@ export function App() {
       )}
       <footer className="panel-end">
         <PanelVersion />
+        {bn.connection === 'granted' && bn.runnerInstalled && bn.runnerLinked && (
+          <span className="chip send-target">
+            <select aria-label="보내는 곳" title="[보내기] 로 처리할 곳" value={bn.sendTarget} onChange={(e) => bn.setSendTarget(e.target.value as SendTarget)}>
+              {SEND_TARGETS.map((t) => (
+                <option key={t} value={t}>
+                  {SEND_TARGET_LABEL[t]}
+                </option>
+              ))}
+            </select>
+            <Icon name="chevron" size={12} />
+          </span>
+        )}
         {bn.connection === 'granted' && bn.runnerInstalled && !bn.runnerLinked && (
           <button className="btn ghost runner-link" onClick={bn.linkRunner} disabled={bn.runnerLinking} aria-busy={bn.runnerLinking}>
             에이전트 연결
@@ -639,6 +651,13 @@ function CategoryList({ bn }: { bn: PinProof }) {
   );
 }
 
+/** 보내기 버튼의 설명(보내는 곳마다) */
+const SEND_HINT: Record<SendTarget, (scope: string, agent: string) => string> = {
+  background: (scope, agent) => `${scope} ${agent}에게 보냅니다`,
+  terminal: (scope) => `${scope} 터미널의 Claude 로 엽니다`,
+  desktop: (scope) => `${scope} Claude 앱의 새 세션으로 엽니다`,
+};
+
 /** 저장하는 동안 꺼 둔 버튼의 안내. 스피너는 style.css 의 [aria-busy] 가 그린다 */
 const SAVING_HINT = '저장하는 중입니다. 끝나면 누를 수 있습니다';
 
@@ -647,15 +666,15 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
   const current = name === bn.category;
   const fresh = views.filter((v) => !v.summary.sent).length;
   const saving = bn.categorySaving(name, views);
-  // 러너가 켜져 있으면 [복사] 옆에 [보내기] 를 더하고, 둘 다 아이콘으로 줄인다
-  const runner = bn.runnerReady;
-  const pending = runner ? bn.runnerPending(name) : undefined;
+  // 보낼 수 있으면 [복사] 옆에 [보내기] 를 더하고, 둘 다 아이콘으로 줄인다. 처리 중 표시는 백그라운드로 보낸 요청에만 있다
+  const runner = bn.sendReady;
+  const pending = bn.runnerReady ? bn.runnerPending(name) : undefined;
   const [watching, setWatching] = useState(false);
-  const agent = bn.runnerAgent ?? '에이전트';
+  const agent = bn.sendAgent;
   const empty = views.length === 0;
   const scope = fresh > 0 ? `아직 넘기지 않은 ${fresh}건을` : '대기 항목 전부를';
   const copyHint = saving ? SAVING_HINT : empty ? '담은 항목이 없어 복사할 것이 없습니다' : `${scope} 프롬프트로 복사합니다`;
-  const sendHint = saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다 · 눌러서 진행 보기` : empty ? '담은 항목이 없어 보낼 것이 없습니다' : `${scope} ${agent}에게 보냅니다`;
+  const sendHint = saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다 · 눌러서 진행 보기` : empty ? '담은 항목이 없어 보낼 것이 없습니다' : SEND_HINT[bn.sendTarget](scope, agent);
   // 검수할 항목이 있으면 진한 버튼은 검수 쪽 하나만 둔다
   const strong = current && bn.review.waiting.length === 0 ? 'primary' : '';
   return (
@@ -949,12 +968,12 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
   const fresh = !!ev && ev.uid === bn.freshUid;
   const [shot, setShot] = useState(false);
   // 에이전트가 연결돼 있으면 [복사] 옆에 [보내기] 를 더하고 둘 다 아이콘으로 줄인다(카테고리 머리와 같은 규칙)
-  const runner = mode === 'mine' && bn.runnerReady;
-  const pending = runner ? bn.runnerPendingItem(s.id) : undefined;
+  const runner = mode === 'mine' && bn.sendReady;
+  const pending = mode === 'mine' && bn.runnerReady ? bn.runnerPendingItem(s.id) : undefined;
   // 보낸 처리가 미완료(권한 거부 · 질문) · 실패로 끝났고 이 항목은 완료되지 않았다. 러너가 꺼져 있어도 보여 준다
   const stopped = mode === 'mine' && !pending ? bn.runnerStoppedItem(s.id) : undefined;
   const [watching, setWatching] = useState(false);
-  const agent = bn.runnerAgent ?? '에이전트';
+  const agent = bn.sendAgent;
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (fresh) rowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -1085,10 +1104,17 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
                 </pre>
               )}
               {stopped.resumeCommand && (
-                <button className="chip resume" onClick={() => bn.openRunnerTerminal(stopped)} title={stopped.resumeCommand}>
-                  <Icon name="terminal" size={13} />
-                  터미널에서 이어 열기
-                </button>
+                <span className="agent-stop-acts">
+                  <button className="chip resume" onClick={() => bn.openRunnerTerminal(stopped)} title={stopped.resumeCommand}>
+                    <Icon name="terminal" size={13} />
+                    터미널에서 이어 열기
+                  </button>
+                  {bn.runnerInstalled && stopped.agent === 'claude' && (
+                    <button className="chip resume-desktop" onClick={() => bn.openRunnerTerminal(stopped, 'desktop')} title="같은 세션을 Claude 앱에서 이어 엽니다">
+                      Claude 앱에서 이어 열기
+                    </button>
+                  )}
+                </span>
               )}
             </div>
           )}
@@ -1140,7 +1166,7 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
                     aria-busy={saving || !!pending || undefined}
                     aria-expanded={pending ? watching : undefined}
                     onClick={() => (pending ? setWatching(!watching) : bn.sendItem(s.id))}
-                    title={saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다 · 눌러서 진행 보기` : `이 항목만 ${agent}에게 보냅니다`}
+                    title={saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다 · 눌러서 진행 보기` : SEND_HINT[bn.sendTarget]('이 항목만', agent)}
                     aria-label={pending ? `${agent} 진행 보기` : `${agent}에게 보내기`}
                   >
                     <Icon name="send" size={13} />

@@ -191,3 +191,10 @@ test('.pinproof 가 없는 폴더는 연결하지 않는다', () => {
   fs.mkdirSync(plain, { recursive: true });
   assert.throws(() => linkProject(plain), /\.pinproof\/ 가 없습니다/);
 });
+
+test('패널이 터미널 · Claude 앱으로 보낸 기록(launched)은 러너가 처리하지 않는다', async () => {
+  req('r1', { state: 'launched', target: 'desktop' });
+  await createRunner().tick();
+  assert.equal(read('r1').state, 'launched');
+  assert.equal(fs.existsSync(path.join(project, '.pinproof', 'fake-agent-calls.jsonl')), false);
+});

@@ -23,6 +23,9 @@
 - `agent-progress`: 펼친 진행은 요청 로그를 2초마다 읽어 시작 · 말 · 도구 호출 · 도구 오류 줄을 보여 준다. 시작 전이면 "차례를 기다리는 중입니다." 한 줄
 - `agent-terminal`: 진행의 [터미널에서 열기] 는 호스트가 터미널 새 창에서 러너의 `watch` 를 켜고 "터미널을 열었습니다" 알림. 창에도 같은 진행 줄이 나오고, 처리 중 Ctrl+C 는 멈추고 같은 세션을 대화형으로 연다(이 부분은 `apps/runner/test/watch.test.mjs` 가 확인)
 - `agent-send-item`: 연결 표시가 최근이면 펼친 항목의 버튼 줄 오른쪽에도 복사 · 보내기 아이콘이 있고, 보내기는 그 항목 파일 하나만 담은 요청을 만든다. 그 항목이 든 요청이 끝나기 전에는 스피너 · 진행 보기 버튼이고 누르면 그 항목 안에 진행이 펼쳐진다
+- `send-target`: 폴더가 에이전트에 연결돼 있으면 버전 줄 오른쪽 끝에 **보내는 곳**(백그라운드 · 터미널 · Claude 앱) 선택 칸이 있다. 기본은 백그라운드이고, 고른 값은 새로고침해도 남는다. 터미널 · Claude 앱이면 러너 연결 표시가 없어도 보내기가 보이고 이름이 `Claude에게 보내기` 다
+- `send-target-terminal`: 터미널로 보내면 "터미널에서 열었습니다", 호스트가 터미널 새 창에서 프로젝트 폴더의 대화형 `claude "<프롬프트>"` 를 켠다
+- `send-target-desktop`: Claude 앱으로 보내면 "Claude 앱에서 열었습니다", 호스트가 `claude://code/new?folder=…&q=…` 를 연다. 다시 보낸 항목은 앞의 미완료 · 실패 표시가 사라진다(`launched` 기록)
 - `agent-send-done`: 요청이 `done` 이 되면 "처리를 마쳤습니다"
 - `agent-send-incomplete`: 요청이 `incomplete` 가 되면 "미완료로 끝났습니다"(일부 완료면 "(완료 N건 · 미완료 M건)") 경고, 완료되지 않은 항목의 머리 표시가 넘김 대신 미완료(테두리)가 되고, 펼친 항목에 에이전트의 마지막 말과 [터미널에서 이어 열기] 가 보인다. 누르면 터미널 새 창에서 그 요청의 `watch` 가 열리고(Enter 로 같은 세션 이어 열기), 열 수 없으면 `resumeCommand` 를 복사한다. 다시 보낼 수 있다
 - `agent-send-failed`: 요청이 `failed` 가 되면 "처리가 실패했습니다" 경고, 머리 표시가 실패(칠함), 펼친 항목에 오류와 마지막 출력
@@ -51,7 +54,8 @@ Preconditions:
 - **끝남.** 그 요청 파일을 `state: done`(`completed: ['001.md']`)으로 고쳐 쓰면 알림 "처리를 마쳤습니다".
 - **미완료.** 항목 하나만 보낸 요청을 `state: incomplete`, `incomplete: ['001.md']`, `message`, `resumeCommand` 로 고쳐 쓰면 경고 "미완료로 끝났습니다", 그 줄의 `.tag.stopped.incomplete` 가 "미완료", `.agent-msg` 에 message. `getByRole('button', { name: '터미널에서 이어 열기' })` 의 `title` 이 resumeCommand 이고, 누르면 알림 "이어 열기 명령을 복사했습니다".
 - **실패.** 같은 요청을 `state: failed`, `error` 로 고쳐 쓰면 경고 "처리가 실패했습니다", `.tag.stopped.failed` 가 "실패", `.agent-error` 에 error.
-- **증거.** `checkbox` · `link-button` · `send-buttons` · `progress` · `done` · `incomplete` · `failed` 스냅샷, `close()` 가 내보낸 `opfs/.pinproof/requests/`.
+- **보내는 곳.** 여정은 PATH 앞에 대역 `claude`(받은 인자를 출력)와 `xdg-open`(받은 링크를 파일에 씀)도 두고, 디스크 폴더에 `.pinproof/items/001.md` 를 둔다(호스트가 확인함). `getByLabel('보내는 곳')` 을 `terminal` 로 고르고 항목의 보내기를 누르면 대역 터미널 출력에 `claude args: …items/001.md`, `desktop` 이면 링크 파일에 `claude://code/new` · `folder` · `q`. 새로고침해도 `desktop` 이 남는다.
+- **증거.** `checkbox` · `link-button` · `send-buttons` · `progress` · `done` · `incomplete` · `failed` · `send-target` 스냅샷, `close()` 가 내보낸 `opfs/.pinproof/requests/`.
 
 ## Gotchas
 

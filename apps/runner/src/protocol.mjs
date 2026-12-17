@@ -18,8 +18,9 @@ export const RUNNER_STALE_MS = 20000;
 /**
  * 요청 상태: queued(패널이 만듦) → running(러너가 맡음) → done | incomplete | failed
  * done: 보낸 항목이 모두 완료 · incomplete: 에이전트는 정상으로 끝났지만 완료되지 않은 항목이 있음 · failed: 실행 오류
+ * launched: 패널이 터미널 · Claude 앱으로 보낸 기록(러너는 처리하지 않는다)
  */
-export const REQUEST_STATES = ['queued', 'running', 'done', 'incomplete', 'failed'];
+export const REQUEST_STATES = ['queued', 'running', 'done', 'incomplete', 'failed', 'launched'];
 
 /** 패널이 만드는 프로젝트 표시(.pinproof/runner/project-id). 러너는 이 값으로 패널의 폴더가 디스크의 어디인지 찾는다 */
 export const PROJECT_ID_FILE = 'project-id';

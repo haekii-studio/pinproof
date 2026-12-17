@@ -156,3 +156,44 @@ test('open: 연결한 프로젝트의 요청을 터미널 새 창의 watch 로 �
   assert.ok(script.includes(`watch '${dir}' 'r1'`), script);
   assert.ok(fs.statSync(opened[0]).mode & 0o100, '실행할 수 있다');
 });
+
+test('launch: 터미널은 프로젝트 폴더에서 대화형 claude 를 프롬프트와 함께, Claude 앱은 새 Code 세션 링크로 연다', () => {
+  const dir = project('app');
+  fs.mkdirSync(path.join(dir, '.pinproof', 'items'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.pinproof', 'items', '013.md'), '---\nstatus: 대기\n---\n');
+  linkProject(dir);
+  const opened = [];
+  const urls = [];
+  const options = { openTerminal: (s) => opened.push(s), openUrl: (u) => urls.push(u) };
+  const send = (extra) => handle({ type: 'launch', projectId: ID, items: ['013.md'], category: 'UI·UX 개선', ...extra }, options);
+  assert.match(send({ target: 'cloud' }).error, /보내는 곳/);
+  assert.match(send({ target: 'terminal', items: ['../../x'] }).error, /항목 파일 이름/);
+  assert.match(send({ target: 'terminal', items: ['099.md'] }).error, /항목 파일이 없습니다/);
+  assert.match(send({ target: 'desktop', category: '버그\n딴 지시' }).error, /카테고리/);
+  assert.equal(opened.length + urls.length, 0);
+
+  assert.equal(send({ target: 'terminal' }).ok, true);
+  const script = fs.readFileSync(opened[0], 'utf8');
+  assert.ok(script.includes(`cd '${dir}'`), script);
+  assert.match(script, /exec 'claude' '`\.pinproof\/WORKFLOW\.md` 절차대로 "UI·UX 개선" 카테고리의 아래 항목 1건을 처리해줘/);
+
+  assert.equal(send({ target: 'desktop' }).ok, true);
+  const url = new URL(urls[0]);
+  assert.equal(`${url.protocol}//${url.host}${url.pathname}`, 'claude://code/new');
+  assert.equal(url.searchParams.get('folder'), dir);
+  assert.match(url.searchParams.get('q'), /- `\.pinproof\/items\/013\.md`/);
+});
+
+test('open app=desktop: 끝난 요청의 세션을 claude --desktop --resume 으로 열고, 처리 중이면 거절한다', () => {
+  const dir = project('app');
+  fs.mkdirSync(path.join(dir, '.pinproof', 'requests'), { recursive: true });
+  const write = (state) => fs.writeFileSync(path.join(dir, '.pinproof', 'requests', 'r1.json'), JSON.stringify({ id: 'r1', agent: 'claude', sessionId: 'S1', state }));
+  linkProject(dir);
+  const ran = [];
+  const options = { runDetached: (root, args) => ran.push({ root, args }) };
+  write('running');
+  assert.match(handle({ type: 'open', projectId: ID, requestId: 'r1', app: 'desktop' }, options).error, /처리 중인 세션/);
+  write('incomplete');
+  assert.equal(handle({ type: 'open', projectId: ID, requestId: 'r1', app: 'desktop' }, options).ok, true);
+  assert.deepEqual(ran, [{ root: dir, args: ['claude', '--desktop', '--resume', 'S1'] }]);
+});

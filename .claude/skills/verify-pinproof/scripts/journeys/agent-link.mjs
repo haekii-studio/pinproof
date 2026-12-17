@@ -30,6 +30,10 @@ const fakeBin = path.join(work, 'bin');
 const terminalOut = path.join(work, 'terminal.out');
 fs.mkdirSync(fakeBin, { recursive: true });
 fs.writeFileSync(path.join(fakeBin, 'x-terminal-emulator'), `#!/bin/sh\n"$2" > '${terminalOut}' 2>&1 < /dev/null\n`, { mode: 0o755 });
+// 대역 claude(받은 인자를 출력) · xdg-open(받은 링크를 파일에 씀): 보내는 곳이 터미널 · Claude 앱일 때 쓴다
+const linkOut = path.join(work, 'link.out');
+fs.writeFileSync(path.join(fakeBin, 'claude'), '#!/bin/sh\nprintf "claude args: %s\\n" "$@"\n', { mode: 0o755 });
+fs.writeFileSync(path.join(fakeBin, 'xdg-open'), `#!/bin/sh\nprintf "%s" "$1" > '${linkOut}'\n`, { mode: 0o755 });
 process.env.PATH = `${fakeBin}${path.delimiter}${process.env.PATH}`;
 
 const h = await launch({ name: 'agent-link' });
@@ -177,6 +181,29 @@ try {
   c.check(await until(async () => (await row.locator('.tag.stopped.failed').textContent()) === '실패'), 'agent-send-failed: 항목 머리 표시가 실패');
   c.check((await row.locator('.agent-error').textContent())?.includes('코드 1'), 'agent-send-failed: 펼친 항목에 오류');
   await h.snap('failed');
+
+  // 보내는 곳: 터미널 · Claude 앱. 러너 요청 없이 호스트가 대화형 세션을 연다. 호스트는 디스크의 항목 파일을 확인한다
+  fs.mkdirSync(path.join(disk, '.pinproof', 'items'), { recursive: true });
+  fs.writeFileSync(path.join(disk, '.pinproof', 'items', '001.md'), '---\nstatus: 대기\n---\n');
+  const target = panel.getByLabel('보내는 곳');
+  c.check((await target.inputValue()) === 'background', 'send-target: 기본은 백그라운드');
+  await target.selectOption('terminal');
+  c.check(await until(async () => (await itemSend.getAttribute('aria-label')) === 'Claude에게 보내기'), 'send-target: 터미널을 고르면 보내기 이름이 Claude');
+  fs.rmSync(terminalOut, { force: true });
+  await itemSend.click();
+  c.check(await noticed('터미널에서 열었습니다'), 'send-target-terminal: 터미널에서 열었다는 알림');
+  c.check(await until(async () => fs.existsSync(terminalOut) && fs.readFileSync(terminalOut, 'utf8').includes('.pinproof/items/001.md')), 'send-target-terminal: 터미널에서 대화형 claude 가 프롬프트와 함께 켜졌다');
+  h.log(`터미널 출력:\n${fs.existsSync(terminalOut) ? fs.readFileSync(terminalOut, 'utf8') : ''}`);
+  await target.selectOption('desktop');
+  await itemSend.click();
+  c.check(await noticed('Claude 앱에서 열었습니다'), 'send-target-desktop: Claude 앱에서 열었다는 알림');
+  c.check(await until(async () => fs.existsSync(linkOut)), 'send-target-desktop: 링크를 열었다');
+  const opened = fs.existsSync(linkOut) ? new URL(fs.readFileSync(linkOut, 'utf8')) : null;
+  c.check(opened?.href.startsWith('claude://code/new?') && opened.searchParams.get('folder') === disk && opened.searchParams.get('q')?.includes('.pinproof/items/001.md'), `send-target-desktop: claude://code/new 에 폴더와 프롬프트 (${opened?.href.slice(0, 80)})`);
+  c.check(await until(async () => (await row.locator('.tag.stopped').count()) === 0), 'send-target: 다시 보낸 항목은 앞의 실패 표시가 사라진다');
+  await h.snap('send-target');
+  await panel.reload();
+  c.check(await until(async () => (await panel.getByLabel('보내는 곳').inputValue()) === 'desktop'), 'send-target: 고른 곳을 기억한다');
 } catch (e) {
   c.fail(`예외: ${e.message}`);
   await h.snap('error').catch(() => {});

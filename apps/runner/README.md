@@ -23,7 +23,7 @@ PinProof 확장프로그램 패널의 보내기를 받아, 설정에서 고른 �
 
 ## 에이전트 설정
 
-설정은 `~/.pinproof/runner.json` 입니다. 에이전트마다 실행 명령을 적고, `{prompt}` · `{sessionId}` 는 실행할 때 바뀝니다. `resume` 이 있으면 같은 프로젝트의 다음 요청은 앞 세션을 이어서 실행하고, `open` 은 사용자가 그 세션을 터미널에서 대화형으로 이어 여는 명령입니다.
+설정은 `~/.pinproof/runner.json` 입니다. 에이전트마다 실행 명령을 적고, `{prompt}` · `{sessionId}` 는 실행할 때 바뀝니다. `resume` 이 있으면 같은 프로젝트의 다음 요청은 앞 세션을 이어서 실행하고, `open` 은 사용자가 그 세션을 터미널에서 대화형으로 이어 여는 명령, `desktop` 은 Claude 앱에서 이어 여는 명령, `interactive` 는 패널의 보내는 곳이 터미널일 때 새 대화형 세션을 여는 명령입니다.
 
 ```json
 {
@@ -32,7 +32,9 @@ PinProof 확장프로그램 패널의 보내기를 받아, 설정에서 고른 �
     "claude": {
       "start": ["claude", "-p", "{prompt}", "--session-id", "{sessionId}", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose"],
       "resume": ["claude", "-p", "{prompt}", "--resume", "{sessionId}", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose"],
-      "open": ["claude", "--resume", "{sessionId}"]
+      "open": ["claude", "--resume", "{sessionId}"],
+      "desktop": ["claude", "--desktop", "--resume", "{sessionId}"],
+      "interactive": ["claude", "{prompt}"]
     }
   },
   "projects": ["/Users/me/my-app"]

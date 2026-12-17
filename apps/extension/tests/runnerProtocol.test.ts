@@ -62,5 +62,8 @@ describe('러너와의 약속', () => {
     expect(shared.stoppedRequestFor([again, incomplete], '014.md')).toBeUndefined();
     const failed = { ...again, state: 'failed' as const, error: '에이전트가 코드 1 로 끝났습니다.' };
     expect(shared.stoppedRequestFor([failed, incomplete], '014.md')).toBe(failed);
+    // 터미널 · Claude 앱으로 다시 보낸 기록이 더 최근이면 앞의 실패 표시는 보이지 않는다
+    const launched = { ...again, id: 'r3', state: 'launched' as const, target: 'desktop' as const };
+    expect(shared.stoppedRequestFor([launched, failed], '014.md')).toBeUndefined();
   });
 });

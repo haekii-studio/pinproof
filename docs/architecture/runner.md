@@ -40,7 +40,8 @@
 ## 요청 상태
 
 ```
-[패널]  보내기 → requests/<id>.json  state: queued
+[패널]  보내기(백그라운드) → requests/<id>.json  state: queued
+        보내기(터미널 · Claude 앱) → 호스트 launch 뒤 state: launched 기록. 러너는 처리하지 않음
 [러너]  확인 주기마다 프로젝트별로 가장 오래된 queued 하나를 맡음 → state: running (runnerPid, sessionId, startedAt, 에이전트를 켠 뒤 agentPid)
 [watch]  처리 중 Ctrl+C → 요청에 handoffAt 을 쓰고 agentPid 에 SIGTERM → 러너가 끝을 받아 실패 대신 incomplete(handedOff)로 씀
 [러너]  에이전트가 끝나면 항목 md 의 status 를 읽어 completed · incomplete 를 나눔
@@ -59,6 +60,21 @@
 - 처리 중에 더 보낸 요청은 줄을 섰다가, 앞 요청을 처리한 세션을 이어서 실행합니다(`resume` 명령이 있는 에이전트).
 - 러너가 처리 도중 꺼지면 그 요청은 `running` 으로 남습니다. 다음에 켜진 러너가 이를 `failed`("러너가 처리 도중 꺼졌습니다")로 바꾸고 다시 실행하지 않습니다.
 - 패널은 상태 파일의 형식 버전이 같고 고친 시각이 최근일 때만(`RUNNER_STALE_MS`) 러너가 켜져 있다고 봅니다. 그때 카테고리 머리에 복사 · 보내기 아이콘 버튼이 보이고, 아니면 [프롬프트 복사] 하나로 돌아갑니다.
+
+## 보내는 곳
+
+패널 오른쪽 아래(버전 줄 끝)의 **보내는 곳** 으로 [보내기] 의 대상을 고릅니다. 고른 값은 이 브라우저에 기억합니다(`chrome.storage.local`).
+
+| 보내는 곳 | [보내기] 가 하는 일 | 필요한 것 | 패널이 아는 것 |
+| --- | --- | --- | --- |
+| 백그라운드 | `.pinproof/requests/` 에 `queued` 요청을 쓰고 러너가 헤드리스로 처리 | 러너 연결 표시가 최근 | 처리 중 · 진행 · 완료 · 미완료 · 실패 |
+| 터미널 | 호스트 `launch` 가 터미널 새 창에서 대화형 에이전트(`interactive`, 기본 `claude "<프롬프트>"`)를 켬 | 호스트 등록과 이 폴더의 연결 | 항목 파일의 완료만 |
+| Claude 앱 | 호스트 `launch` 가 `claude://code/new?folder=<폴더>&q=<프롬프트>` 를 열어 Claude 앱(Desktop)에 새 Code 세션을 엶 | 위와 같음. Claude 앱은 macOS 와 구독 로그인이 필요 | 항목 파일의 완료만 |
+
+- 프롬프트는 셋 다 같습니다. 호스트가 항목 파일 이름과 카테고리를 러너의 요청과 같은 규칙(`checkRequest`)으로 확인하고 [프롬프트 복사] 와 같은 문구(`promptFor`)를 직접 만듭니다.
+- 터미널 · Claude 앱으로 보내면 패널은 `launched` 요청 파일을 기록으로 남깁니다. 러너는 이 상태를 처리하지 않고, 패널은 이 기록으로 앞서 미완료 · 실패한 표시를 지웁니다.
+- Claude 앱 링크는 프롬프트를 입력창에 채우는 데까지입니다. 처음 그 폴더를 열 때의 확인과 전송은 Claude 앱에서 합니다.
+- 미완료 · 실패 항목의 [Claude 앱에서 이어 열기] 는 호스트 `open { app: 'desktop' }` 으로 요청의 세션을 `claude --desktop --resume <세션>`(`desktop` 명령)으로 엽니다. 처리 중인 세션은 Claude 앱으로 옮길 수 없어 거절합니다.
 
 ## 진행 보기와 터미널
 
@@ -95,7 +111,7 @@
 
 - **요청 글을 믿지 않음**: 누구든 `.pinproof/requests/` 에 파일을 넣을 수 있다고 봅니다. 러너는 요청의 글을 에이전트에게 넘기지 않고, 요청에 적힌 항목 파일 이름(`013.md` 꼴, 실제로 있는 파일만)으로 [프롬프트 복사] 와 같은 문구를 직접 만듭니다. 형식 버전이 다르거나 카테고리 이름에 줄바꿈이 있으면 실행하지 않고 실패로 남깁니다. 요청은 에이전트 실행 명령을 고를 수 없고, 명령은 `~/.pinproof/runner.json` 에서만 옵니다.
 - **부를 수 있는 확장프로그램 제한**: Chrome 등록 파일의 `allowed_origins` 에 PinProof 의 고정 확장 ID 하나만 적습니다(`EXTENSION_ID`, manifest 의 `key` 로 정해짐).
-- **호스트가 받는 값 제한**: 메시지는 `hello` · `link` · `open` 세 가지뿐이고, `projectId` · `requestId` 는 정해진 모양만 받습니다. 폴더는 표시가 같은 곳만 연결합니다. `open` 은 연결한 프로젝트에 있는 요청만 열고, 터미널이 실행하는 것은 러너의 `watch` 하나뿐입니다(에이전트 명령은 `~/.pinproof/runner.json` 에서만 옴).
+- **호스트가 받는 값 제한**: 메시지는 `hello` · `link` · `open` · `launch` 네 가지뿐이고, `projectId` · `requestId` 는 정해진 모양만, `launch` 의 항목은 실제로 있는 `NNN.md` 파일만 받습니다. 프롬프트 글은 받지 않고 호스트가 만듭니다. 폴더는 표시가 같은 곳만 연결합니다. `open` 은 연결한 프로젝트에 있는 요청만 열고, 터미널이 실행하는 것은 러너의 `watch` 하나뿐입니다(에이전트 명령은 `~/.pinproof/runner.json` 에서만 옴).
 - **네트워크를 쓰지 않음**: 요청 · 상태는 파일로만 주고받습니다. `apps/runner` 도 로컬 퍼스트 검사(`npm run check:local-first`) 대상입니다. 에이전트 자체의 통신은 그 에이전트의 몫입니다.
 - **헤드리스 권한**: 실행 도중에 승인을 물을 수 없어서, Claude Code 는 파일 수정만 미리 허용합니다(`--permission-mode acceptEdits`). 그 밖의 명령은 거절된 채로 진행합니다.
 

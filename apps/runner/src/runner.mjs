@@ -32,6 +32,7 @@ export const configPath = () => path.join(runnerHome(), 'runner.json');
  * 에이전트 실행 방법. {prompt} · {sessionId} 는 실행할 때 바꿔 넣는다.
  * resume 이 있으면 같은 프로젝트의 다음 요청은 앞 세션을 이어서 실행한다.
  * open 은 사용자가 터미널에서 그 세션을 대화형으로 이어 여는 명령이다(watch · 패널의 이어 열기).
+ * desktop 은 그 세션을 Claude 앱(Desktop)에서 이어 여는 명령, interactive 는 보내는 곳이 "터미널" 일 때 새 대화형 세션을 여는 명령이다.
  * 헤드리스 실행은 도중에 승인을 물을 수 없어서, 파일 수정만 미리 허용한다(acceptEdits).
  * stream-json 은 한 줄에 이벤트 하나를 바로바로 내서, 처리 중에도 로그로 진행을 볼 수 있다(agentLog.mjs 가 읽음).
  */
@@ -41,6 +42,8 @@ export const DEFAULT_AGENTS = {
     start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits', ...CLAUDE_STREAM],
     resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits', ...CLAUDE_STREAM],
     open: ['claude', '--resume', '{sessionId}'],
+    desktop: ['claude', '--desktop', '--resume', '{sessionId}'],
+    interactive: ['claude', '{prompt}'],
   },
 };
 
