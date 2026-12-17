@@ -100,8 +100,8 @@ try {
   // ---------- 메모 수정: 빠른 저장 ----------
   await openRow(1);
   const note = row(1).locator('.ev-note');
-  const before = { item: await size(copyOf(1)), cat: await size(cat('미분류').locator('.cat-copy')), move: await size(row(1).locator('.move-go')), del: await size(del(1)) };
-  const busy = { item: copyOf(1), cat: cat('미분류').locator('.cat-copy'), move: row(1).locator('.move-go'), del: del(1) };
+  const before = { item: await size(copyOf(1)), cat: await size(cat('카테고리 없음').locator('.cat-copy')), move: await size(row(1).locator('.move-go')), del: await size(del(1)) };
+  const busy = { item: copyOf(1), cat: cat('카테고리 없음').locator('.cat-copy'), move: row(1).locator('.move-go'), del: del(1) };
   await boxes();
   await note.click();
   await note.evaluate((t) => t.setSelectionRange(2, 2));
@@ -169,15 +169,15 @@ try {
   await mode('hold');
   await row(1).locator('.move-go').click();
   await held();
-  c.check((await spinning(cat('미분류').locator('.cat-copy'))) && (await spinning(cat('버그').locator('.cat-copy'))), '옮기는 동안 원래 카테고리와 옮길 카테고리의 복사가 꺼짐');
+  c.check((await spinning(cat('카테고리 없음').locator('.cat-copy'))) && (await spinning(cat('버그').locator('.cat-copy'))), '옮기는 동안 원래 카테고리와 옮길 카테고리의 복사가 꺼짐');
   await release();
   await cat('버그').locator('.ev', { hasText: '이어서' }).waitFor();
   await settled();
   c.check((await h.readOpfs(item(1)))?.includes('category: "버그"'), '옮긴 카테고리가 파일에 저장됨');
   await openRow(1);
-  await row(1).locator('.move-to').selectOption('미분류');
+  await row(1).locator('.move-to').selectOption('카테고리 없음');
   await row(1).locator('.move-go').click();
-  await cat('미분류').locator('.ev', { hasText: '이어서' }).waitFor();
+  await cat('카테고리 없음').locator('.ev', { hasText: '이어서' }).waitFor();
   await settled();
   await noBox('카테고리 옮기기');
 
@@ -234,7 +234,7 @@ try {
   c.check((await failed.locator('[role="alert"]').textContent()).includes('일부러 낸 저장 실패'), '저장에 실패하면 상자에 이유가 보임');
   c.check(await failed.getByRole('button', { name: '저장 다시 시도', exact: true }).isEnabled(), '[저장 다시 시도] 를 누를 수 있음');
   await settled();
-  c.check((await free(copyOf(1))) && (await free(cat('미분류').locator('.cat-copy'))) && (await free(del(1))), '저장에 실패하면 관련 버튼의 스피너가 사라짐');
+  c.check((await free(copyOf(1))) && (await free(cat('카테고리 없음').locator('.cat-copy'))) && (await free(del(1))), '저장에 실패하면 관련 버튼의 스피너가 사라짐');
   await h.snap('save-failed');
   await boxes();
   await row(1).locator('.ev-note').fill('실패한 뒤 고친 메모');

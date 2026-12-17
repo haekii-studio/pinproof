@@ -22,7 +22,7 @@ import {
   renderRecord,
   assetPath,
 } from './markdown';
-import { BugRecord, DEFAULT_CATEGORY, Item, ItemEditField, ItemSummary, RecordSummary } from './types';
+import { BugRecord, DEFAULT_CATEGORY, normalizeCategory, Item, ItemEditField, ItemSummary, RecordSummary } from './types';
 
 const NOTES_DIR = '.pinproof';
 const ARCHIVE_DIR = 'archive';
@@ -581,14 +581,14 @@ export async function nextItemId(root: Dir): Promise<number> {
   return max + 1;
 }
 
-/** 카테고리 목록(비어 있는 카테고리도 유지). 미분류는 늘 맨 앞 */
+/** 카테고리 목록(비어 있는 카테고리도 유지). 기본 카테고리는 늘 맨 앞 */
 export async function readCategories(root: Dir): Promise<string[]> {
   const notes = await getDir(root, [NOTES_DIR], false);
   let list: string[] = [];
   try {
     const text = notes ? await readText(notes, CATEGORIES_FILE) : null;
     const parsed = text ? JSON.parse(text) : [];
-    if (Array.isArray(parsed)) list = parsed.filter((c): c is string => typeof c === 'string' && c.trim() !== '');
+    if (Array.isArray(parsed)) list = parsed.filter((c): c is string => typeof c === 'string' && c.trim() !== '').map(normalizeCategory);
   } catch {
     /* 사람이 고치다 깨진 파일이면 기본값으로 */
   }

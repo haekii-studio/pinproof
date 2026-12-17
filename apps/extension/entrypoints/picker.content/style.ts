@@ -17,7 +17,7 @@ ${TOKENS_CSS}
   --t: var(--dur-tap) var(--ease-out);
   /* 작은 마커용: 떠 있는 카드 그림자(--shadow-float)는 22px 원에는 거의 안 보인다 */
   --shadow-pin: 0 2px 6px rgb(0 0 0 / 0.35);
-  /* 호스트 페이지가 비쳐 보이지 않게 섞은 불투명 회색(미분류 점) */
+  /* 호스트 페이지가 비쳐 보이지 않게 섞은 불투명 회색(기본 카테고리 점) */
   --color-ink-faint-solid: color-mix(in srgb, rgb(var(--ink-rgb)) 44%, rgb(var(--paper-rgb)));
 }
 * { box-sizing: border-box; font-family: var(--font-sans); }

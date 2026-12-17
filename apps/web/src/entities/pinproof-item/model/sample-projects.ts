@@ -423,7 +423,7 @@ export function createSampleProjects(): ArchiveProject[] {
         id: raw.projectId,
         name: raw.projectName,
         source: 'sample',
-        categories: ['미분류'],
+        categories: ['카테고리 없음'],
         items: [],
         lastLoadedAt: Date.now(),
       };

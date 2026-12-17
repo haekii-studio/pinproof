@@ -241,6 +241,14 @@ describe('항목(items/)', () => {
     expect(parseItemSummary(`${md}\n## 처리 기록\n- 고침`, '013.md', true)!.hasResult).toBe(true);
   });
 
+  it('기본 카테고리의 예전 이름(미분류)과 빈 카테고리는 카테고리 없음으로 읽는다', () => {
+    const named = (category: string) => md.replace('category: "데이터 정합성"', `category: "${category}"`);
+    expect(named('미분류')).not.toBe(md);
+    expect(parseItemSummary(named('미분류'), '013.md', false)!.category).toBe('카테고리 없음');
+    expect(parseItemSummary(named(''), '013.md', false)!.category).toBe('카테고리 없음');
+    expect(parseItemSummary(named('버그'), '013.md', false)!.category).toBe('버그');
+  });
+
   it('상태 줄만 바꾸고 읽는다(에이전트가 완료로, 되돌리면 대기로)', () => {
     const done = withStatus(md, '완료');
     expect(statusOf(done)).toBe('완료');

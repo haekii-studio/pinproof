@@ -1,5 +1,6 @@
 import {
   DEFAULT_CATEGORY,
+  normalizeCategory,
   itemAfterAssetPath,
   itemAssetPath,
   itemIdFromFileName,
@@ -105,7 +106,7 @@ export async function loadProjectFromHandle(
     try {
       const parsed = JSON.parse(catText);
       if (Array.isArray(parsed)) {
-        categories = [...new Set([DEFAULT_CATEGORY, ...parsed.filter((v): v is string => typeof v === 'string')])];
+        categories = [...new Set([DEFAULT_CATEGORY, ...parsed.filter((v): v is string => typeof v === 'string').map(normalizeCategory)])];
       }
     } catch {
       // ignore invalid json

@@ -242,18 +242,18 @@ try {
     await catMenu.getByRole('button', { name: '만들기', exact: true }).click();
     await panel.waitForTimeout(300);
   };
-  check((await curCat()) === '미분류', '처음 담을 곳은 미분류');
+  check((await curCat()) === '카테고리 없음', '처음 담을 곳은 카테고리 없음');
   await openCatMenu();
   check(
     (await catMenu.locator('.cat-opt').count()) === 1 && !(await catMenu.locator('.cat-opt-icon').count()) && (await catMenu.locator('.cat-add').count()) === 1,
-    '드롭다운: 미분류에는 연필·휴지통 없음, 맨 아래 새 카테고리',
+    '드롭다운: 카테고리 없음에는 연필·휴지통 없음, 맨 아래 새 카테고리',
   );
   await panel.keyboard.press('Escape');
   check(!(await catMenu.count()) && (await catTrigger.evaluate((el) => el === document.activeElement)), 'Esc 로 닫으면 드롭다운 버튼으로 포커스');
   await addCategory('데이터 정합성');
   check((await curCat()) === '데이터 정합성' && (await current.locator('.cat-name').textContent()) === '데이터 정합성' && !(await catMenu.count()), '새 카테고리를 만들면 그곳에 담기 시작(드롭다운은 닫힘)');
   check(await current.locator('.cat-copy').isDisabled(), '항목이 없는 카테고리는 프롬프트 복사 꺼짐');
-  check(JSON.parse(await readOpfs('.pinproof/categories.json')).join(',') === '미분류,데이터 정합성', 'categories.json 에 카테고리 목록');
+  check(JSON.parse(await readOpfs('.pinproof/categories.json')).join(',') === '카테고리 없음,데이터 정합성', 'categories.json 에 카테고리 목록');
   await app.waitForTimeout(300);
   check(!(await app.locator('pinproof-overlay .tb .rec').count()), '툴바에는 카테고리 · 대기 개수 칩이 없음');
 
@@ -266,7 +266,7 @@ try {
   const pick1 = pop.locator('.p-to select');
   const opts1 = await pick1.locator('option').allTextContents();
   check(
-    (await pop.locator('.p-to .lt').textContent()) === '1' && (await pick1.inputValue()) === '데이터 정합성' && opts1.join(',') === '미분류,데이터 정합성',
+    (await pop.locator('.p-to .lt').textContent()) === '1' && (await pick1.inputValue()) === '데이터 정합성' && opts1.join(',') === '카테고리 없음,데이터 정합성',
     `팝오버에 번호 + 카테고리 select(마지막에 쓴 카테고리가 골라져 있음): ${opts1.join(',')}`,
   );
   await confirm();
@@ -693,7 +693,7 @@ try {
   const dataCat = panel.locator('.cat', { has: panel.locator('.cat-name', { hasText: '데이터 정합성' }) });
   const first = dataCat.locator('.ev').first();
   if ((await first.locator('.ev-head').getAttribute('aria-expanded')) !== 'true') await first.locator('.ev-head').click();
-  check((await first.locator('.move-to').inputValue()) === '미분류', '옮길 카테고리 기본값은 첫 다른 카테고리');
+  check((await first.locator('.move-to').inputValue()) === '카테고리 없음', '옮길 카테고리 기본값은 첫 다른 카테고리');
   await first.locator('.move-to').selectOption('버그');
   await first.screenshot({ path: path.join(outDir, 'panel-move-to.png') });
   await first.locator('.move-go').click();
@@ -728,7 +728,7 @@ try {
   await catMenu.getByRole('button', { name: '"빈 카테고리" 삭제' }).click();
   await panel.waitForTimeout(300);
   check(dialogs.length === 1 && dialogs[0].startsWith('"빈 카테고리" 카테고리를 삭제할까요?'), '빈 카테고리도 한 번 묻고 지움');
-  check(!JSON.parse(await readOpfs('.pinproof/categories.json')).includes('빈 카테고리') && (await curCat()) === '미분류', '빈 카테고리 삭제 → 담는 곳은 미분류로');
+  check(!JSON.parse(await readOpfs('.pinproof/categories.json')).includes('빈 카테고리') && (await curCat()) === '카테고리 없음', '빈 카테고리 삭제 → 담는 곳은 카테고리 없음로');
   await addCategory('지울 카테고리');
   await panel.evaluate(() => {
     const t = new DataTransfer();
@@ -743,7 +743,7 @@ try {
   await catMenu.getByRole('button', { name: '"지울 카테고리" 삭제' }).click();
   await panel.waitForTimeout(500);
   check(
-    dialogs.length === 1 && !JSON.parse(await readOpfs('.pinproof/categories.json')).includes('지울 카테고리') && (await item(doomed)) === '' && (await curCat()) === '미분류',
+    dialogs.length === 1 && !JSON.parse(await readOpfs('.pinproof/categories.json')).includes('지울 카테고리') && (await item(doomed)) === '' && (await curCat()) === '카테고리 없음',
     '확인하면 카테고리와 그 대기 항목(md)까지 삭제',
   );
   await pickCategory('데이터 정합성');
@@ -979,7 +979,7 @@ try {
   await openCatMenu();
   await catMenu.getByRole('button', { name: '"보관 검증 변경" 삭제', exact: true }).click();
   await panel.waitForTimeout(300);
-  check((await panel.locator('.pending-save strong').allTextContents()).every((text) => text.includes('미분류')), '카테고리를 삭제해도 저장 대기 자료는 미분류에 보존');
+  check((await panel.locator('.pending-save strong').allTextContents()).every((text) => text.includes('카테고리 없음')), '카테고리를 삭제해도 저장 대기 자료는 카테고리 없음에 보존');
   await panel.screenshot({ path: path.join(outDir, 'save-retry.png'), fullPage: true });
   await panel.reload();
   await panel.locator('.pending-save').nth(1).waitFor();
@@ -989,7 +989,7 @@ try {
     await pendingRow.getByRole('button', { name: '저장 다시 시도', exact: true }).click();
     await pendingRow.waitFor({ state: 'detached' });
     const saved = await readOpfs(`.pinproof/items/${String(id).padStart(3, '0')}.md`);
-    check(saved?.includes(note) && saved.includes('스크린샷') && saved.includes('category: "미분류"'), `저장 재시도로 #${id} 메모와 스크린샷 파일 복구`);
+    check(saved?.includes(note) && saved.includes('스크린샷') && saved.includes('category: "카테고리 없음"'), `저장 재시도로 #${id} 메모와 스크린샷 파일 복구`);
   }
   const editRaceRow = panel.locator('.cat.current .ev', { hasText: '저장 실패 첫 자료' });
   if ((await editRaceRow.locator('.ev-head').getAttribute('aria-expanded')) !== 'true') await editRaceRow.locator('.ev-head').click();

@@ -1,10 +1,16 @@
-import { BugRecord, Evidence, Item, ItemEditField, PendingItemSave } from './types';
+import { BugRecord, Evidence, Item, ItemEditField, normalizeCategory, PendingItemSave } from './types';
+
+// 기본 카테고리의 예전 이름으로 저장된 값은 읽을 때 지금 이름으로 맞춘다
+const withCategory = <T extends { category: string }>(value: T): T =>
+  normalizeCategory(value.category) === value.category ? value : { ...value, category: normalizeCategory(value.category) };
+const itemOf = (item: Item | undefined) => (item ? withCategory(item) : item);
+const saveOf = <T extends PendingItemSave | undefined>(save: T): T => (save ? { ...save, item: withCategory(save.item) } : save);
 
 /**
  * 익스텐션 origin의 IndexedDB.
  * - handles: 앱 origin → 프로젝트 폴더 핸들
  * - records: 기록 건 모델 캐시(md를 다시 생성하기 위한 원본). 키 = `${origin}#${id}`
- * - inbox: 미분류 증거. 키 = uid, origin 필드로 앱 구분
+ * - inbox: 카테고리 없이 브라우저에만 있던 옛 증거. 키 = uid, origin 필드로 앱 구분
  * - state: 앱별 작성 중인 건 id, 지금 담을 카테고리 등
  * - items: 항목 편집용 원본(md 를 다시 쓰기 위한 것). 키 = `${origin}#${id}`
  */
@@ -67,18 +73,18 @@ export async function listInbox(origin: string): Promise<Evidence[]> {
 export const addInbox = (origin: string, e: Evidence) => put('inbox', e.uid, { origin, evidence: e } satisfies InboxItem);
 export const removeInbox = (uid: string) => del('inbox', uid);
 
-export const getItemModel = (origin: string, id: number) => get<Item>('items', `${origin}#${id}`);
+export const getItemModel = async (origin: string, id: number) => itemOf(await get<Item>('items', `${origin}#${id}`));
 export const setItemModel = (origin: string, item: Item) => put('items', `${origin}#${item.id}`, item);
 export const deleteItemModel = (origin: string, id: number) => del('items', `${origin}#${id}`);
 
 /** 이 앱(origin)의 항목 편집용 원본 전부 */
 export async function listItemModels(origin: string): Promise<Item[]> {
   const all = await tx<Item[]>('items', 'readonly', (s) => s.getAll() as IDBRequest<Item[]>);
-  return all.filter((i) => i.app === origin);
+  return all.filter((i) => i.app === origin).map(withCategory);
 }
 
-export const listAllItemModels = () => tx<Item[]>('items', 'readonly', (s) => s.getAll() as IDBRequest<Item[]>);
-export const getPendingSave = (uid: string) => get<PendingItemSave>('state', `save:${uid}`);
+export const listAllItemModels = async () => (await tx<Item[]>('items', 'readonly', (s) => s.getAll() as IDBRequest<Item[]>)).map(withCategory);
+export const getPendingSave = async (uid: string) => saveOf(await get<PendingItemSave>('state', `save:${uid}`));
 export async function setPendingSave(save: PendingItemSave): Promise<PendingItemSave> {
   const next = { ...save, revision: crypto.randomUUID() };
   await put('state', `save:${save.item.evidence.uid}`, next);
@@ -138,7 +144,7 @@ export async function listPendingSaves(folder: FileSystemDirectoryHandle): Promi
   const all = await tx<unknown[]>('state', 'readonly', (s) => s.getAll());
   const saves = all.filter((value): value is PendingItemSave => !!value && typeof value === 'object' && 'kind' in value && value.kind === 'item-save');
   const matching = await Promise.all(saves.map(async (save) => (await folder.isSameEntry(save.folder)) ? save : null));
-  return matching.filter((save): save is PendingItemSave => save !== null);
+  return matching.filter((save): save is PendingItemSave => save !== null).map(saveOf);
 }
 
 /** 반려한 항목의 저장 대기에서 넘김 시각을 뺀다. 남겨 두면 다시 저장할 때 지운 넘김 표시가 살아난다 */
@@ -171,5 +177,8 @@ export const getReviewShots = async (origin: string) => (await get<ReviewShots>(
 export const setReviewShots = (origin: string, shots: ReviewShots) => put('state', `review:${origin}`, shots);
 
 /** 앱별 "지금 담을 카테고리" */
-export const getCurrentCategory = (origin: string) => get<string>('state', `cat:${origin}`);
+export const getCurrentCategory = async (origin: string) => {
+  const category = await get<string>('state', `cat:${origin}`);
+  return category === undefined ? category : normalizeCategory(category);
+};
 export const setCurrentCategory = (origin: string, category: string) => put('state', `cat:${origin}`, category);

@@ -48,7 +48,7 @@ export interface RegionChild {
 }
 
 export interface Evidence {
-  /** 기록 건 안에서의 문자(A, B, …). 미분류에서는 비어 있음 */
+  /** 기록 건 안에서의 문자(A, B, …). 기본 카테고리에서는 비어 있음 */
   letter?: string;
   uid: string;
   kind: EvidenceKind;
@@ -118,7 +118,13 @@ export interface RecordSummary {
 }
 
 /** 항목을 담을 기본 카테고리(지울 수 없음) */
-export const DEFAULT_CATEGORY = '미분류';
+export const DEFAULT_CATEGORY = '카테고리 없음';
+
+/** 기본 카테고리의 예전 이름. 파일 · 브라우저에 남은 값을 읽을 때 DEFAULT_CATEGORY 로 맞춘다 */
+export const LEGACY_DEFAULT_CATEGORIES: readonly string[] = ['미분류'];
+
+export const normalizeCategory = (category: string): string =>
+  LEGACY_DEFAULT_CATEGORIES.includes(category) ? DEFAULT_CATEGORY : category;
 
 /** 대기: 아직 처리 안 됨 · 완료: 에이전트가 처리를 끝냄(사람이 검수에서 승인하면 보관한다) */
 export type ItemStatus = '대기' | '완료';

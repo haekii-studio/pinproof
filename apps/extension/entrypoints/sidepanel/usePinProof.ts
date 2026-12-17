@@ -419,7 +419,7 @@ export function usePinProof() {
     setModels(new Map((await db.listItemModels(origin)).map((i) => [i.id, i])));
     if (!granted) return;
     // 예전 방식의 흔적 정리: 작성 중 이슈 표시는 지우고(기록 파일은 읽기 전용으로 남음),
-    // 브라우저에만 있던 미분류 증거는 미분류 카테고리의 항목(파일)으로 옮긴다
+    // 브라우저에만 있던 옛 증거는 기본 카테고리의 항목(파일)으로 옮긴다
     await db.setDraftId(origin, null);
     const oldInbox = await db.listInbox(origin);
     for (const ev of oldInbox) {
