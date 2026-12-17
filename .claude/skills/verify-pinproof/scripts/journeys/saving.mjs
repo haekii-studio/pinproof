@@ -60,7 +60,7 @@ const openRow = async (id) => {
   if ((await row(id).locator('.ev-head').getAttribute('aria-expanded')) !== 'true') await row(id).locator('.ev-head').click();
   await row(id).locator('.ev-body').waitFor();
 };
-const copyOf = (id) => row(id).locator('.ev-actions button', { hasText: '프롬프트 복사' });
+const copyOf = (id) => row(id).locator('.ev-actions').getByRole('button', { name: '프롬프트 복사' });
 const del = (id) => row(id).locator('.ev-del');
 /** 꺼졌고 스피너가 보이는지(나타나는 동안은 기다린다) */
 const spinning = async (button) => {
@@ -100,8 +100,8 @@ try {
   // ---------- 메모 수정: 빠른 저장 ----------
   await openRow(1);
   const note = row(1).locator('.ev-note');
-  const before = { item: await size(copyOf(1)), cat: await size(cat('카테고리 없음').locator('.cat-copy')), move: await size(row(1).locator('.move-go')), del: await size(del(1)) };
-  const busy = { item: copyOf(1), cat: cat('카테고리 없음').locator('.cat-copy'), move: row(1).locator('.move-go'), del: del(1) };
+  const before = { item: await size(copyOf(1)), cat: await size(cat('카테고리 없음').locator('.cat-copy')), del: await size(del(1)) };
+  const busy = { item: copyOf(1), cat: cat('카테고리 없음').locator('.cat-copy'), del: del(1) };
   await boxes();
   await note.click();
   await note.evaluate((t) => t.setSelectionRange(2, 2));
@@ -136,7 +136,7 @@ try {
 
   c.check((await free(del(2))) && (await free(cat('버그').locator('.cat-copy'))) && (await free(del(3))), '저장과 관계없는 항목과 카테고리의 버튼은 켜져 있음');
   await openRow(2);
-  c.check((await free(copyOf(2))) && (await free(row(2).locator('.move-go'))), '같은 카테고리의 다른 항목은 [프롬프트 복사] 와 [이동] 이 켜져 있음');
+  c.check((await free(copyOf(2))) && (await row(2).locator('.move-to').isEnabled()), '같은 카테고리의 다른 항목은 [프롬프트 복사] 와 카테고리 옮기기가 켜져 있음');
   await openRow(1);
   await note.click();
   await note.press('End');
@@ -165,9 +165,8 @@ try {
   await noBox('프롬프트 복사');
 
   // ---------- 옮기기 ----------
-  await row(1).locator('.move-to').selectOption('버그');
   await mode('hold');
-  await row(1).locator('.move-go').click();
+  await row(1).locator('.move-to').selectOption('버그'); // 고르면 바로 옮긴다
   await held();
   c.check((await spinning(cat('카테고리 없음').locator('.cat-copy'))) && (await spinning(cat('버그').locator('.cat-copy'))), '옮기는 동안 원래 카테고리와 옮길 카테고리의 복사가 꺼짐');
   await release();
@@ -176,7 +175,6 @@ try {
   c.check((await h.readOpfs(item(1)))?.includes('category: "버그"'), '옮긴 카테고리가 파일에 저장됨');
   await openRow(1);
   await row(1).locator('.move-to').selectOption('카테고리 없음');
-  await row(1).locator('.move-go').click();
   await cat('카테고리 없음').locator('.ev', { hasText: '이어서' }).waitFor();
   await settled();
   await noBox('카테고리 옮기기');

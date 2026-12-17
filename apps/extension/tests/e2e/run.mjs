@@ -517,19 +517,19 @@ try {
 
   // ---------- 프롬프트: 카테고리째는 아직 넘기지 않은 항목만, 넘긴 항목엔 넘김 표시 ----------
   const catCopy = current.locator('.cat-copy');
-  check((await catCopy.textContent()) === '프롬프트 복사 (새 8)', `카테고리 복사 버튼에 새 항목 수: ${await catCopy.textContent()}`);
+  check((await catCopy.getAttribute('aria-label')) === '프롬프트 복사 (새 8)', `카테고리 복사 버튼에 새 항목 수: ${await catCopy.getAttribute('aria-label')}`);
   await catCopy.click();
   await current.locator('.tag.sent').nth(7).waitFor({ timeout: 5000 }).catch(() => {});
   let clip = await panel.evaluate(() => window.__clip);
   check(clip.includes('"데이터 정합성" 카테고리의 아래 항목 8건') && clip.includes('`.pinproof/items/001.md`') && clip.includes('`.pinproof/items/008.md`'), '카테고리째 프롬프트: 대기 항목 파일을 하나하나 적음');
   check(/^sent: \d{4}-/m.test(await item(1)) && (await current.locator('.tag.sent').count()) === 8, '넘긴 항목엔 sent 시각과 "넘김" 표시');
-  check((await catCopy.textContent()) === '프롬프트 다시 복사', '모두 넘기면 "프롬프트 다시 복사"');
+  check((await catCopy.getAttribute('aria-label')) === '프롬프트 다시 복사', '모두 넘기면 "프롬프트 다시 복사"');
   await tool('요소').click();
   await app.click('h1');
   await confirm('새로 담은 것');
   await app.keyboard.press('Escape');
   await rows().nth(8).waitFor();
-  check((await catCopy.textContent()) === '프롬프트 복사 (새 1)', '그 뒤에 담은 항목만 새로 셈');
+  check((await catCopy.getAttribute('aria-label')) === '프롬프트 복사 (새 1)', '그 뒤에 담은 항목만 새로 셈');
   await catCopy.click();
   await panel.waitForTimeout(600);
   clip = await panel.evaluate(() => window.__clip);
@@ -693,10 +693,9 @@ try {
   const dataCat = panel.locator('.cat', { has: panel.locator('.cat-name', { hasText: '데이터 정합성' }) });
   const first = dataCat.locator('.ev').first();
   if ((await first.locator('.ev-head').getAttribute('aria-expanded')) !== 'true') await first.locator('.ev-head').click();
-  check((await first.locator('.move-to').inputValue()) === '카테고리 없음', '옮길 카테고리 기본값은 첫 다른 카테고리');
-  await first.locator('.move-to').selectOption('버그');
+  check((await first.locator('.move-to').inputValue()) === '데이터 정합성', '카테고리 칩은 지금 카테고리를 보여 줌');
   await first.screenshot({ path: path.join(outDir, 'panel-move-to.png') });
-  await first.locator('.move-go').click();
+  await first.locator('.move-to').selectOption('버그'); // 고르면 바로 옮긴다
   await panel.waitForTimeout(600);
   check((await item(1)).includes('category: "버그"') && (await current.locator('.ev .num').allTextContents()).join(',') === '1', '카테고리 옮기기: frontmatter 한 줄 + 목록 이동');
   await dataCat.getByRole('button', { name: '여기에 담기' }).click();

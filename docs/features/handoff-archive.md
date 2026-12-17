@@ -1,6 +1,6 @@
 # 넘기기, 검수, 보관
 
-사용자는 카테고리 상자의 [프롬프트 복사 (새 n)]로 아직 넘기지 않은 대기 항목만 에이전트에게 넘기고, 넘긴 항목에는 넘김 표시가 남는다. 에이전트가 항목 md 의 `status` 를 `완료` 로 바꾸면 패널이 5초 주기로 이를 알아채 검수 대기에 보여 준다. 사용자가 [검수 시작]을 누르면 담은 자리를 다시 찍고 검수 탭(`review.html`)을 연다. 승인하면 보관함(`items/archive/`)으로 옮기고, 반려하면 이유와 함께 대기로 돌린다.
+사용자는 카테고리 상자의 [프롬프트 (+n)] 복사 버튼으로 아직 넘기지 않은 대기 항목만 에이전트에게 넘기고, 넘긴 항목에는 넘김 표시가 남는다. 에이전트가 항목 md 의 `status` 를 `완료` 로 바꾸면 패널이 5초 주기로 이를 알아채 검수 대기에 보여 준다. 사용자가 [검수 시작]을 누르면 담은 자리를 다시 찍고 검수 탭(`review.html`)을 연다. 승인하면 보관함(`items/archive/`)으로 옮기고, 반려하면 이유와 함께 대기로 돌린다.
 
 | 구분 | 내용 |
 | --- | --- |
@@ -12,7 +12,7 @@
 
 - `handoff-category`: 카테고리째 복사는 넘기지 않은 대기 항목의 파일만 하나하나 적는다
 - `handoff-sent`: 넘긴 항목의 md 에 `sent:` 시각이, 패널 줄에 넘김 표시가 생긴다
-- `handoff-item`: 펼친 항목의 [프롬프트 복사]는 그 항목만 적는다
+- `handoff-item`: 펼친 항목의 복사 아이콘 버튼은 그 항목만 적는다
 - `review-waiting`: `status: 완료` 가 된 항목은 자동으로 보관되지 않고 검수 대기에 개수와 번호로 보인다
 - `review-run`: [검수 시작]은 같은 자리를 다시 찍어 `assets/NNN-after.png` 로 저장하고 앱 탭을 원래 주소로 되돌린다. 찍을 수 없는 항목은 이유와 함께 "직접 확인"이 된다
 - `review-compare`: 검수 탭은 변화 없음, 직접 확인, 바뀜 순서로 전후 화면과 처리 기록을 보여 준다. Space 를 누르는 동안 수정 전 화면이 보인다
@@ -21,8 +21,8 @@
 
 ## How to get to it (user POV)
 
-- 카테고리 상자 머리의 [프롬프트 복사 (새 n)] · [프롬프트 다시 복사]
-- 항목을 펼친 뒤의 [프롬프트 복사]
+- 카테고리 상자 머리의 [프롬프트 (+n)] · [프롬프트] 복사 버튼(접근 이름 `프롬프트 복사 (새 n)` · `프롬프트 다시 복사`)
+- 항목을 펼친 뒤의 복사 아이콘 버튼(접근 이름 `프롬프트 복사`)
 - 에이전트가 `/pinproof` 로 처리하며 md 를 고침(패널의 검수 대기에 나타남)
 - 검수 대기의 [검수 시작] · [남은 N건 찍기] · [찍은 화면으로 검수하기], 검수 탭의 승인 · 반려 · 되돌리기
 - 패널 아래 보관함 구역의 [되돌리기] · 삭제
@@ -33,8 +33,8 @@ Preconditions:
 
 - `connect()` 뒤 지금 카테고리에 대기 항목이 하나 이상 있다(예: `capture-page.md` 의 담기 단계를 먼저 한다).
 
-- **카테고리째 복사.** `const copy = h.panel.locator('.cat.current .cat-copy')`. 글자가 `프롬프트 복사 (새 1)` 이다. `await copy.click()` 뒤 `await h.clipboard()` 에 `` `.pinproof/items/001.md` `` 가 있다.
-- **넘김 표시.** `await h.waitOpfs('.pinproof/items/001.md', (t) => /^sent: \d{4}-/m.test(t))` 가 돌아오고, `h.panel.locator('.cat.current .tag.sent')` 가 1개이며, 버튼 글자는 `프롬프트 다시 복사` 다.
+- **카테고리째 복사.** `const copy = h.panel.locator('.cat.current .cat-copy')`. `aria-label` 이 `프롬프트 복사 (새 1)` 이다. `await copy.click()` 뒤 `await h.clipboard()` 에 `` `.pinproof/items/001.md` `` 가 있다.
+- **넘김 표시.** `await h.waitOpfs('.pinproof/items/001.md', (t) => /^sent: \d{4}-/m.test(t))` 가 돌아오고, `h.panel.locator('.cat.current .tag.sent')` 가 1개이며, 버튼의 `aria-label` 은 `프롬프트 다시 복사` 다.
 - **항목 하나만.** 줄의 `.ev-head` 를 눌러 펼치고 `.ev-body` 안의 `getByRole('button', { name: '프롬프트 복사' })` 를 누른다. `h.clipboard()` 에 그 항목 파일만 있다.
 - **에이전트 처리(대역).** md 를 읽어 `status: 대기` 를 `status: 완료` 로 바꾸고 끝에 `\n## 처리 기록\n- 원인: 에이전트가 처리\n` 를 붙여 `h.writeOpfs` 로 쓴다.
 - **검수.** `node .claude/skills/verify-pinproof/scripts/journeys/review.mjs` 가 담기부터 촬영, 전후 비교, 승인 · 반려 · 되돌리기 · 모두 승인까지 한 번에 확인한다. 검수 탭 화면은 증거 폴더의 `review-*.png` 에 남는다.

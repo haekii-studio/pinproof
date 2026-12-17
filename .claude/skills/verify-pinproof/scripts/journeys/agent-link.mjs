@@ -78,7 +78,7 @@ try {
   await h.waitOpfs('.pinproof/items/001.md', (t) => t.includes('보낼 항목'));
   c.check((await panel.getByRole('button', { name: /에게 보내기$/ }).count()) === 0, 'agent-send-hidden: 러너 연결 표시가 없으면 보내기 버튼이 없다');
   await heartbeat();
-  const send = panel.getByRole('button', { name: 'claude에게 보내기' });
+  const send = panel.locator('.cat-acts').getByRole('button', { name: 'claude에게 보내기' });
   c.check(await until(async () => (await send.count()) === 1, 8000), 'agent-send-buttons: 연결 표시가 최근이면 복사 · 보내기 아이콘 버튼');
   c.check((await panel.locator('.cat-acts').getByRole('button', { name: '프롬프트 복사' }).count()) === 1, 'agent-send-buttons: 복사 아이콘도 함께 있다');
   await h.snap('send-buttons');
@@ -95,8 +95,23 @@ try {
   await heartbeat();
   await h.writeOpfs(file, JSON.stringify({ ...request, state: 'done', finishedAt: new Date().toISOString() }));
   c.check(await noticed('처리를 마쳤습니다'), 'agent-send-done: 처리가 끝나면 알림');
-  c.check((await panel.locator('.notice.warn').count()) === 0, '경고 알림 없음');
   await h.snap('done');
+
+  // 항목 하나만 보내기: 펼친 항목의 버튼 줄
+  const row = h.rows().first();
+  if ((await row.locator('.ev-head').getAttribute('aria-expanded')) !== 'true') await row.locator('.ev-head').click();
+  const itemSend = row.locator('.ev-actions').getByRole('button', { name: 'claude에게 보내기' });
+  c.check(await until(async () => (await itemSend.count()) === 1 && (await row.locator('.ev-actions').getByRole('button', { name: '프롬프트 복사' }).count()) === 1), 'agent-send-item: 펼친 항목에 복사 · 보내기 아이콘');
+  await h.snap('item-send');
+  await itemSend.click();
+  const fresh = async () => String((await h.readOpfs('.pinproof/requests/')) ?? '').split(',').filter((n) => n.endsWith('.json') && !names.includes(n));
+  await until(async () => (await fresh()).length > 0);
+  const after = await fresh();
+  c.check(after.length === 1, `agent-send-item: 새 요청 파일 하나(${after})`);
+  const one = JSON.parse(await h.readOpfs(`.pinproof/requests/${after[0]}`));
+  c.check(one.state === 'queued' && one.items.join() === '001.md' && one.category === '카테고리 없음', `agent-send-item: 그 항목 하나만 담은 요청 (${one.items}, ${one.category})`);
+  c.check(await until(async () => await itemSend.isDisabled()), 'agent-send-item: 그 항목이 든 요청이 끝나기 전에는 꺼진다');
+  c.check((await panel.locator('.notice.warn').count()) === 0, '경고 알림 없음');
 } catch (e) {
   c.fail(`예외: ${e.message}`);
   await h.snap('error').catch(() => {});
