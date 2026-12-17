@@ -30,6 +30,14 @@ export function App() {
   const theme = useThemePref();
   // 연결 직후 잠깐 찢긴 티켓이 붙는 모습을 보여 주고 나서 담기 화면으로 넘어간다
   const [sealing, setSealing] = useState(false);
+  // 티켓이 사라진 직후 담기 화면이 서서히 나타나는 동안
+  const [arriving, setArriving] = useState(false);
+  const endSealing = (on: boolean) => {
+    setSealing(on);
+    if (on || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    setArriving(true);
+    setTimeout(() => setArriving(false), ARRIVE_MS);
+  };
 
   if (!bn.origin) {
     return (
@@ -59,9 +67,9 @@ export function App() {
 
   const cleanable = bn.connection === 'granted' && (bn.archivedItems.length > 0 || bn.records.length > 0);
   return (
-    <div className="panel">
+    <div className={`panel ${arriving ? 'arriving' : ''}`}>
       <ConnectionBar bn={bn} theme={theme} />
-      {(bn.connection === 'none' || sealing) && <ConnectTicket bn={bn} sealed={sealing && bn.connection === 'granted'} onSealing={setSealing} />}
+      {(bn.connection === 'none' || sealing) && <ConnectTicket bn={bn} sealed={sealing && bn.connection === 'granted'} onSealing={endSealing} />}
       {bn.pendingSaves.length > 0 && (
         <section className="pending-saves" aria-label="저장 대기 항목">
           <h2>저장 대기 {bn.pendingSaves.length}개</h2>
@@ -332,8 +340,10 @@ function tearLine(w: number, y0: number): [number, number][] {
   pts.push([w, y0 + Math.sin(pts.length * 1.7) * 0.7 + Math.sin(pts.length * 0.45) * 0.9]);
   return pts;
 }
-/** 연결 뒤 티켓이 붙고(0.5초) 결이 오른쪽부터 점선으로 바뀌고(0.4초) 잠깐 머문 뒤 사라지는(0.3초) 데 걸리는 시간. style.css 의 붙기 단계와 맞춘다 */
-const SEAL_MS = 1600;
+/** 연결 뒤 티켓이 붙고 결이 오른쪽부터 점선으로 바뀌고 잠깐 머문 뒤 흐려지며 사라지는 데 걸리는 시간. style.css 의 붙기 단계와 맞춘다 */
+const SEAL_MS = 2100;
+/** 티켓이 사라진 뒤 담기 화면이 서서히 나타나는 시간. style.css 의 .panel.arriving 과 맞춘다 */
+const ARRIVE_MS = 600;
 
 function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: number; h: number }] {
   const ref = useRef<T>(null);

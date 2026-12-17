@@ -405,7 +405,7 @@
 .ct-sub { margin: 3px 0 0; font-size: 11.5px; color: var(--color-ink-soft); }
 .ct-body {
   display: flex; flex-direction: column; gap: 14px; padding: 18px;
-  transform: translate(0, 9px) rotate(-0.8deg); transform-origin: 0 0; transition: transform 520ms var(--ease-spring);
+  transform: translate(0, 9px) rotate(-0.8deg); transform-origin: 0 0; transition: transform 760ms var(--ease-spring);
 }
 .ct-tree { margin: 0; padding: 0; list-style: none; font-size: 11.5px; line-height: 1.95; }
 .ct-tree li { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -446,12 +446,15 @@
 }
 .ct-perf::before { left: -8px; clip-path: inset(0 0 0 calc(50% - 1px)); }
 .ct-perf::after { right: -8px; clip-path: inset(0 calc(50% - 1px) 0 0); }
-.connect-ticket.sealed .ct-perf { animation: ct-perf 420ms var(--ease-in-out) 380ms forwards; }
-.connect-ticket.sealed .ct-tear { animation: ct-unwave 420ms var(--ease-in-out) 380ms forwards; }
+.connect-ticket.sealed .ct-perf { animation: ct-perf 640ms var(--ease-in-out) 600ms forwards; }
+.connect-ticket.sealed .ct-tear { animation: ct-unwave 640ms var(--ease-in-out) 600ms forwards; }
 @keyframes ct-perf { to { clip-path: inset(-12px -12px -12px -12px); } }
 @keyframes ct-unwave { from { clip-path: inset(-4px -1px -4px -1px); } to { clip-path: inset(-4px calc(100% + 1px) -4px -1px); } }
-.connect-ticket.sealed .ct { animation: ct-away 300ms var(--ease-in-out) 1250ms forwards; }
-@keyframes ct-away { to { opacity: 0; transform: translateY(-8px) scale(0.98); } }
+.connect-ticket.sealed .ct { animation: ct-away 450ms var(--ease-in-out) 1650ms forwards; }
+@keyframes ct-away { to { opacity: 0; transform: scale(0.985); } }
+/* 티켓이 사라진 뒤 담기 화면(연결 표시줄과 바닥을 뺀 나머지)이 서서히 나타난다 */
+.panel.arriving > :not(.conn, .panel-end, .panel-foot) { animation: pp-arrive 600ms var(--ease-out) both; }
+@keyframes pp-arrive { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) {
   .ct-body { transform: none; }
 }
