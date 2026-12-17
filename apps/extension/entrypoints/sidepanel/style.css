@@ -118,6 +118,9 @@
 .cat-head::after { right: -9px; clip-path: inset(0 calc(50% - 1px) 0 0); }
 .cat-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cat-head .cat-copy { height: 26px; padding: 0 10px; margin-left: auto; font-size: 12px; flex: none; }
+/* 러너가 연결되면 [복사] · [보내기] 를 아이콘 버튼 둘로 */
+.cat-head .cat-acts { display: inline-flex; gap: 4px; margin-left: auto; flex: none; }
+.cat-head .cat-acts .btn.icon { width: 26px; height: 26px; padding: 0; margin: 0; display: inline-grid; place-items: center; }
 .cat-head .link { flex: none; }
 
 /* 검수 대기: 번호표를 항목 수만큼 늘어놓는다. 찍은 번호는 잉크로 채운다 */

@@ -9,21 +9,24 @@ import {
   hasLegacy,
   listItems,
   listRecords,
+  listRunnerRequests,
   migrateLegacy,
   moveItem,
   nextItemId,
   readCategories,
+  readRunnerStatus,
   renameItemCategory,
   updateWorkflow,
   workflowStatus,
   writeCategories,
   writeItem,
+  writeRunnerRequest,
 } from '@/lib/fs';
 import type { WorkflowStatus } from '@/lib/fs';
 import { copyPrompt, itemFileName, itemsPrompt, padId, pagePath, sameTarget } from '@/lib/markdown';
 import { EvidenceEdit, MarkerInfo, OverlayState, PANEL_PORT, PortToContent, REVIEW_CHANNEL, ToContent, ToPanel } from '@/lib/messages';
 import { evidenceFromTransfer } from '@/lib/paste';
-import { DEFAULT_CATEGORY, Evidence, Item, ItemEditField, ItemSummary, PendingItemSave, RecordSummary } from '@/lib/types';
+import { DEFAULT_CATEGORY, Evidence, isRunnerReady, Item, ItemEditField, ItemSummary, newRunnerRequest, PendingItemSave, RecordSummary, RunnerRequest, RunnerStatus } from '@/lib/types';
 import { nowStamp } from '@/lib/stamp';
 import { useReviewRun } from './useReviewRun';
 import { isCategorySaving, isItemSaving, leftoverSaves, useActiveSaves } from './useActiveSaves';
@@ -68,6 +71,10 @@ export function usePinProof() {
   const [tabId, setTabId] = useState<number | null>(FIXED_TAB);
   const [tabUrl, setTabUrl] = useState<string>('');
   const [connection, setConnection] = useState<Connection>('none');
+  /** 러너(apps/runner)의 연결 표시와 최근 요청. 러너가 없으면 null · [] */
+  const [runnerStatus, setRunnerStatus] = useState<RunnerStatus | null>(null);
+  const [runnerRequests, setRunnerRequests] = useState<RunnerRequest[]>([]);
+  const requestStates = useRef(new Map<string, RunnerRequest['state']>());
   const [folderName, setFolderName] = useState('');
   /** 옛 기록(이슈 단위, 읽기 전용) */
   const [records, setRecords] = useState<RecordSummary[]>([]);
@@ -283,6 +290,8 @@ export function usePinProof() {
       setRecords(await listRecords(h));
       setWorkflow(await workflowStatus(h));
       setLegacy(await hasLegacy(h));
+      setRunnerStatus(await readRunnerStatus(h));
+      setRunnerRequests(await listRunnerRequests(h));
     } catch (e) {
       say(`기록 목록을 읽지 못했습니다: ${String(e)}`, 'warn');
     }
@@ -406,6 +415,9 @@ export function usePinProof() {
     setModels(new Map());
     setPendingSaves([]);
     setCategories([DEFAULT_CATEGORY]);
+    setRunnerStatus(null);
+    setRunnerRequests([]);
+    requestStates.current.clear();
     if (!origin) return;
     const h = await db.getHandle(origin);
     const granted = !!h && (await ensurePermission(h, false));
@@ -637,10 +649,9 @@ export function usePinProof() {
     [origin, refreshRecords, say],
   );
 
-  /** 프롬프트를 복사하고, 넘긴 항목에 넘긴 시각을 남긴다 */
-  const sendItems = useCallback(
-    async (ids: number[], prompt: string) => {
-      await navigator.clipboard.writeText(prompt);
+  /** 넘긴 항목에 넘긴 시각을 남긴다 */
+  const markSent = useCallback(
+    async (ids: number[]) => {
       const sent = nowStamp();
       let saved = true;
       for (const id of ids) {
@@ -653,6 +664,15 @@ export function usePinProof() {
     [persistItem, refreshRecords],
   );
 
+  /** 프롬프트를 복사하고, 넘긴 항목에 넘긴 시각을 남긴다 */
+  const sendItems = useCallback(
+    async (ids: number[], prompt: string) => {
+      await navigator.clipboard.writeText(prompt);
+      return markSent(ids);
+    },
+    [markSent],
+  );
+
   const copyItem = useCallback(
     async (id: number) => {
       if (await sendItems([id], itemsPrompt([itemFileName(id)]))) say(`#${padId(id)} 프롬프트를 복사했습니다.`);
@@ -660,23 +680,59 @@ export function usePinProof() {
     [sendItems, say],
   );
 
-  /** 카테고리째: 아직 넘기지 않은 대기 항목만. 없으면 대기 항목 전부를 다시 */
-  const copyCategory = useCallback(
-    async (name: string) => {
+  /** 카테고리째 넘길 항목: 아직 넘기지 않은 대기 항목만. 없으면 대기 항목 전부를 다시 */
+  const categoryTargets = useCallback(
+    (name: string) => {
       const pending = views.mine.filter((v) => v.summary.category === name);
       const fresh = pending.filter((v) => !v.summary.sent);
-      const list = fresh.length ? fresh : pending;
-      if (list.length === 0) {
+      return { ids: (fresh.length ? fresh : pending).map((v) => v.summary.id), fresh: fresh.length > 0 };
+    },
+    [views],
+  );
+
+  const copyCategory = useCallback(
+    async (name: string) => {
+      const { ids, fresh } = categoryTargets(name);
+      if (ids.length === 0) {
         say(`"${name}"에 넘길 대기 항목이 없습니다.`, 'warn');
         return;
       }
-      const ids = list.map((v) => v.summary.id);
       if (await sendItems(ids, itemsPrompt(ids.map(itemFileName), name))) {
-        say(fresh.length ? `"${name}"의 새 항목 ${ids.length}건을 복사했습니다.` : `"${name}"의 대기 항목 ${ids.length}건을 다시 복사했습니다.`);
+        say(fresh ? `"${name}"의 새 항목 ${ids.length}건을 복사했습니다.` : `"${name}"의 대기 항목 ${ids.length}건을 다시 복사했습니다.`);
       }
     },
-    [views, sendItems, say],
+    [categoryTargets, sendItems, say],
   );
+
+  /** 러너에게 카테고리의 항목을 보낸다. 러너가 고른 에이전트로 처리하고, 결과는 항목 파일로 돌아온다 */
+  const sendCategory = useCallback(
+    async (name: string) => {
+      const h = handleRef.current;
+      const { ids, fresh } = categoryTargets(name);
+      if (!h || ids.length === 0) return;
+      try {
+        await writeRunnerRequest(h, newRunnerRequest(ids.map(itemFileName), name));
+      } catch (e) {
+        say(`보내지 못했습니다: ${String(e)}`, 'warn');
+        return;
+      }
+      if (await markSent(ids)) say(fresh ? `"${name}"의 새 항목 ${ids.length}건을 보냈습니다.` : `"${name}"의 대기 항목 ${ids.length}건을 다시 보냈습니다.`);
+    },
+    [categoryTargets, markSent, say],
+  );
+
+  // 러너가 요청을 끝내면 한 번 알린다. 패널을 처음 열었을 때 이미 끝나 있던 요청은 알리지 않는다
+  useEffect(() => {
+    const seen = requestStates.current;
+    for (const r of runnerRequests) {
+      const before = seen.get(r.id);
+      if (before && before !== r.state) {
+        if (r.state === 'done') say(`"${r.category ?? '항목'}" 처리를 마쳤습니다.`);
+        if (r.state === 'failed') say(`"${r.category ?? '항목'}" 처리가 실패했습니다: ${r.error ?? '로그를 확인하세요'}`, 'warn');
+      }
+      seen.set(r.id, r.state);
+    }
+  }, [runnerRequests, say]);
 
   // ---------- 카테고리 ----------
   const addCategory = useCallback(
@@ -1060,6 +1116,12 @@ export function usePinProof() {
     removeArchived,
     copyItem,
     copyCategory,
+    sendCategory,
+    /** 러너가 켜져 있어 [보내기] 를 쓸 수 있는지 */
+    runnerReady: isRunnerReady(runnerStatus),
+    runnerAgent: runnerStatus?.agent,
+    /** 이 카테고리에서 러너가 아직 끝내지 않은 요청 */
+    runnerPending: (name: string) => runnerRequests.find((r) => r.category === name && (r.state === 'queued' || r.state === 'running')),
     addPasted,
     goTo,
     locate,

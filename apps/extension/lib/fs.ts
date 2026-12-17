@@ -22,7 +22,7 @@ import {
   renderRecord,
   assetPath,
 } from './markdown';
-import { BugRecord, DEFAULT_CATEGORY, normalizeCategory, Item, ItemEditField, ItemSummary, RecordSummary } from './types';
+import { BugRecord, DEFAULT_CATEGORY, normalizeCategory, Item, ItemEditField, ItemSummary, RecordSummary, REQUESTS_DIR, RUNNER_DIR, RunnerRequest, RunnerStatus, STATUS_FILE } from './types';
 
 const NOTES_DIR = '.pinproof';
 const ARCHIVE_DIR = 'archive';
@@ -601,4 +601,44 @@ export function writeCategories(root: Dir, list: string[]): Promise<void> {
     const clean = [DEFAULT_CATEGORY, ...list.filter((c) => c.trim() && c !== DEFAULT_CATEGORY)];
     await writeFile(notes, CATEGORIES_FILE, `${JSON.stringify(clean, null, 2)}\n`);
   });
+}
+
+// ---------- 러너(apps/runner) ----------
+
+/** 러너의 연결 표시. 없거나 깨졌으면 null */
+export async function readRunnerStatus(root: Dir): Promise<RunnerStatus | null> {
+  const dir = await getDir(root, [NOTES_DIR, RUNNER_DIR], false);
+  const text = dir ? await readText(dir, STATUS_FILE) : null;
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as RunnerStatus;
+  } catch {
+    return null;
+  }
+}
+
+/** 러너에게 보낼 요청을 만든다. 이후 상태는 러너가 같은 파일에 고친다 */
+export function writeRunnerRequest(root: Dir, request: RunnerRequest): Promise<void> {
+  return serial(async () => {
+    const dir = (await getDir(root, [NOTES_DIR, REQUESTS_DIR], true))!;
+    await writeFile(dir, `${request.id}.json`, `${JSON.stringify(request, null, 2)}\n`);
+  });
+}
+
+/** 요청 목록(최근 것부터 limit 개) */
+export async function listRunnerRequests(root: Dir, limit = 20): Promise<RunnerRequest[]> {
+  const dir = await getDir(root, [NOTES_DIR, REQUESTS_DIR], false);
+  if (!dir) return [];
+  const names = (await listNames(dir)).filter((name) => name.endsWith('.json'));
+  names.sort().reverse();
+  const out: RunnerRequest[] = [];
+  for (const name of names.slice(0, limit)) {
+    try {
+      const text = await readText(dir, name);
+      if (text) out.push(JSON.parse(text) as RunnerRequest);
+    } catch {
+      /* 러너가 쓰는 중이면 다음 바퀴에 읽는다 */
+    }
+  }
+  return out;
 }

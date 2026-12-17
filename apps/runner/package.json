@@ -1,0 +1,18 @@
+{
+  "name": "@pinproof/runner",
+  "description": "PinProof 확장프로그램이 보낸 요청을 받아, 설정에서 고른 에이전트를 내 컴퓨터에서 실행하는 러너",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "pinproof-runner": "bin/pinproof-runner.mjs"
+  },
+  "scripts": {
+    "start": "node bin/pinproof-runner.mjs start",
+    "test": "node --test test/runner.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
