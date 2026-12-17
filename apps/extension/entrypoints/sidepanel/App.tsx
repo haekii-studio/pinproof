@@ -569,8 +569,9 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
             title={copyHint}
             aria-label={fresh > 0 || empty ? `프롬프트 복사${fresh > 0 ? ` (새 ${fresh})` : ''}` : '프롬프트 다시 복사'}
           >
-            {fresh > 0 ? `프롬프트 (새 ${fresh})` : '프롬프트'}
+            프롬프트
             <Icon name="copy" size={13} />
+            {fresh > 0 && <span className="fresh-count">(+{fresh})</span>}
           </button>
         )}
       </div>
@@ -674,7 +675,7 @@ function Target({ ev }: { ev: Evidence }) {
     return (
       <div className="target">
         <div className="target-name">
-          {ev.rect?.width}×{ev.rect?.height} 영역 · 안쪽 요소 {ev.children?.length ?? 0}개
+          {ev.rect?.width}×{ev.rect?.height} · 안쪽 요소 {ev.children?.length ?? 0}개
         </div>
         {ev.regionTexts && ev.regionTexts.length > 0 && (
           <div className="target-texts" title={ev.regionTexts.join(' · ')}>
@@ -734,7 +735,7 @@ function rowWhat(e: Evidence): { text: string; bad?: number } {
   }
   if (e.kind === 'paste') return { text: e.pastedText ? `"${e.pastedText.replace(/\s+/g, ' ').slice(0, 60)}"` : '이미지' };
   if (e.kind === 'text') return { text: `"${e.quote?.exact.replace(/\s+/g, ' ').trim().slice(0, 60) ?? ''}"` };
-  if (e.kind === 'region') return { text: `영역 ${e.rect?.width}×${e.rect?.height}` };
+  if (e.kind === 'region') return { text: `${e.rect?.width}×${e.rect?.height}` };
   const name = `<${e.label ?? e.tag}>`;
   return { text: e.text ? `${name} "${e.text.replace(/\s+/g, ' ').slice(0, 40)}"` : name };
 }
@@ -751,8 +752,7 @@ function Num({ id, kind }: { id: number; kind?: EvidenceKind }) {
 
 /** 편집용 원본이 없을 때(다른 주소·다른 브라우저에서 만든 항목) 파일 요약으로 보여줄 "무엇을 담았나" */
 function summaryWhat(s: ItemSummary): string {
-  const label = s.kind ? KIND_LABEL[s.kind] : '항목';
-  return s.page ? `${label} ${s.page}` : label;
+  return s.page ?? '';
 }
 
 function hostOf(app?: string): string {
@@ -778,6 +778,8 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
     if (fresh) rowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [fresh]);
   const what = ev ? rowWhat(ev) : { text: summaryWhat(s) };
+  const kind = ev?.kind ?? s.kind;
+  const route = ev ? pagePath(ev.url) : (s.page ?? '');
   const note = ev ? ev.note : s.note;
   const editable = mode === 'mine' && !!item;
   const saving = bn.itemSaving(s);
@@ -794,11 +796,17 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
           title={open ? '접기' : '펼치기 · 이 페이지에 있으면 마커를 반짝입니다'}
         >
           <Num id={s.id} kind={s.kind} />
-          <span className="what mono" title={what.text}>
+          <span className="kind">{kind ? KIND_LABEL[kind] : '항목'}</span>
+          <span className="row-main">
             {what.bad !== undefined && <span className="code-bad">{what.bad || 'ERR'}</span>}
-            {what.text}
+            {note ? (
+              <span className="memo">{note}</span>
+            ) : (
+              <span className="what mono" title={what.text}>
+                {what.text}
+              </span>
+            )}
           </span>
-          <span className={`memo ${note ? '' : 'none'}`}>{note || '메모 없음'}</span>
           {mode !== 'mine' ? (
             <span className="tag">{s.category}</span>
           ) : (
@@ -807,6 +815,11 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
                 넘김
               </span>
             )
+          )}
+          {route && (
+            <span className="route mono" title={route}>
+              {route}
+            </span>
           )}
         </button>
         {mode === 'mine' && (
@@ -875,11 +888,6 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
             </div>
           )}
           <div className="ev-actions">
-            {mode === 'mine' && ev?.selector && (
-              <button className="go-page" onClick={() => bn.goTo(ev)} title="이 항목을 담은 화면으로 가서 그 요소를 찾아 반짝입니다">
-                페이지 이동
-              </button>
-            )}
             {editable && bn.categories.length > 1 && (
               <span className="chip move" aria-busy={saving || undefined}>
                 <select
@@ -915,7 +923,7 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
                 {runner ? (
                   <>
                     <button className="btn icon item-copy" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 프롬프트로 복사합니다'} aria-label="프롬프트 복사">
-                      <Icon name="copy" size={15} />
+                      <Icon name="copy" size={14} />
                     </button>
                     <button
                       className="btn icon primary item-send"
@@ -925,20 +933,27 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
                       title={saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다` : `이 항목만 ${agent}에게 보냅니다`}
                       aria-label={`${agent}에게 보내기`}
                     >
-                      <Icon name="send" size={15} />
+                      <Icon name="send" size={14} />
                     </button>
                   </>
                 ) : (
                   <button className="chip item-copy" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 프롬프트로 복사합니다'} aria-label="프롬프트 복사">
                     프롬프트
-                    <Icon name="copy" size={13} />
+                    <Icon name="copy" size={12} />
                   </button>
                 )}
               </span>
             )}
           </div>
-          <div className="ev-dates">
-            발견 {s.created ? shortStamp(s.created) : '—'} · {s.sent ? `넘김 ${shortStamp(s.sent)}` : '넘기기 전'}
+          <div className="ev-foot">
+            <span className="ev-dates">
+              발견 {s.created ? shortStamp(s.created) : '—'} · {s.sent ? `넘김 ${shortStamp(s.sent)}` : '넘기기 전'}
+            </span>
+            {mode === 'mine' && ev?.selector && (
+              <button className="go-page" onClick={() => bn.goTo(ev)} title="이 항목을 담은 화면으로 가서 그 요소를 찾아 반짝입니다">
+                페이지 이동
+              </button>
+            )}
           </div>
         </div>
       )}
