@@ -2,6 +2,12 @@
 
 사용자가 메모를 고치거나 항목을 옮기면 저장이 끝날 때까지 관련 버튼만 꺼지고 스피너가 돈다. 정상으로 저장되면 다른 화면은 움직이지 않는다. 저장에 실패했거나 저장이 끝나기 전에 패널을 닫은 자료만 패널 위쪽 [저장 대기] 상자에 남고, 거기서 다시 저장한다.
 
+| 구분 | 내용 |
+| --- | --- |
+| 관련 코드 | `apps/extension/entrypoints/sidepanel/useActiveSaves.ts`, `apps/extension/entrypoints/sidepanel/usePinProof.ts`(저장 · 저장 대기), `apps/extension/lib/db.ts` |
+| 값의 정본 | 브라우저 저장소 이름과 버전 `apps/extension/lib/db.ts` 위쪽 상수 |
+| 검증 | 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/saving.mjs`, `apps/extension/tests/activeSaves.test.ts` |
+
 ## Sub-features
 
 - `saving-buttons`: 저장 중인 항목의 [프롬프트 복사] · [이동] · ✕ 와, 그 항목이 들었거나 옮겨 갈 카테고리의 [프롬프트 복사]가 꺼지고 스피너가 돈다

@@ -2,6 +2,12 @@
 
 PinProof는 [GitHub Flow](https://docs.github.com/ko/get-started/using-github/github-flow)를 따릅니다. `main`은 언제나 빌드되고 테스트를 통과하는 상태로 두고, 모든 변경은 짧게 쓰고 지우는 브랜치와 PR을 거쳐 `main`에 들어갑니다. `develop`, `release` 같은 오래 유지하는 브랜치는 두지 않습니다.
 
+| 구분 | 내용 |
+| --- | --- |
+| 관련 코드 | `.github/ISSUE_TEMPLATE/`(이슈 양식), `.github/workflows/pr-check.yml`(PR 검사) |
+| 값의 정본 | 필수 검사 이름 `check` 와 그 단계는 `.github/workflows/pr-check.yml`, 로드맵 단계와 마일스톤은 루트 `AGENTS.md` 의 "로드맵" |
+| 검증 | PR 검사 `check` |
+
 - [한눈에 보기](#한눈에-보기)
 - [1. 이슈 만들기](#1-이슈-만들기)
 - [2. 브랜치 만들기](#2-브랜치-만들기)

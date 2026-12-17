@@ -1,0 +1,110 @@
+/**
+ * 여정: 에이전트 연결과 보내기 (docs/features/agent-link.md)
+ * 러너를 이 프로필의 Chrome 에 등록 → 폴더 연결 때 [에이전트도 연결] → 러너가 디스크 폴더를 찾아 연결하고 켜짐 →
+ * 연결이 풀린 폴더는 오른쪽 아래 [에이전트 연결] → 러너 연결 표시가 있으면 복사 · 보내기 아이콘 → 보내기가 요청 파일을 씀 → 처리가 끝나면 알림.
+ * 대역: 패널의 폴더는 OPFS 라 러너가 디스크에 쓰는 연결 표시와 요청 처리를 볼 수 없다. 그 부분은 OPFS 에 상태 · 요청 파일을 직접 써서 흉내 낸다.
+ * 실제 러너 프로세스와 Chrome 호스트는 진짜로 돈다(임시 홈 · 임시 찾기 폴더).
+ * 사용: node .claude/skills/verify-pinproof/scripts/journeys/agent-link.mjs
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { launch, checker } from '../harness.mjs';
+
+// 러너는 이 환경 변수로 설정 · 찾기 위치를 바꾼다. install-host 가 실행 파일에 적어 Chrome 이 켠 호스트도 같은 곳을 본다
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'pinproof-agent-link-'));
+process.env.PINPROOF_RUNNER_HOME = path.join(work, 'home');
+process.env.PINPROOF_SEARCH_ROOT = path.join(work, 'search');
+const { installHost, runnerPid } = await import('../../../../../apps/runner/src/native.mjs');
+const { loadConfig, saveConfig } = await import('../../../../../apps/runner/src/runner.mjs');
+
+// 패널의 폴더(OPFS)와 디스크의 폴더가 같은 프로젝트라는 표시
+const ID = '0a1b2c3d-4e5f-4a6b-8c7d-112233445566';
+const disk = path.join(work, 'search', 'clients', 'my-app');
+fs.mkdirSync(path.join(disk, '.pinproof', 'runner'), { recursive: true });
+fs.writeFileSync(path.join(disk, '.pinproof', 'runner', 'project-id'), `${ID}\n`);
+
+const h = await launch({ name: 'agent-link' });
+const c = checker(h.log);
+const { app, panel } = h;
+const notices = () => panel.locator('.notice').allInnerTexts();
+const until = async (fn, ms = 8000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await fn()) return true;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return false;
+};
+const noticed = (text) => until(async () => (await notices()).some((t) => t.includes(text)));
+const heartbeat = () =>
+  h.writeOpfs('.pinproof/runner/status.json', JSON.stringify({ protocol: 1, version: '0.1.0', agent: 'claude', pid: 1, updatedAt: new Date().toISOString(), busy: null }));
+
+try {
+  await panel.getByRole('button', { name: '프로젝트 폴더 연결' }).waitFor();
+  c.check((await panel.getByLabel('에이전트도 연결').count()) === 0, 'agent-link-hidden: 러너를 등록하지 않았으면 [에이전트도 연결] 이 없다');
+
+  // 설치: update-pinproof 가 하는 install-host 와 같다(등록 위치만 이 프로필)
+  installHost({ dirs: [path.join(h.profile, 'NativeMessagingHosts')] });
+  await h.writeOpfs('.pinproof/runner/project-id', `${ID}\n`);
+  await panel.reload();
+  const box = panel.getByLabel('에이전트도 연결');
+  c.check(await until(async () => (await box.count()) === 1), 'agent-link-checkbox: 등록하면 Chrome 을 다시 켜지 않아도 체크박스가 보인다');
+  c.check(await box.isChecked(), 'agent-link-checkbox: 처음에 켜져 있다');
+  await h.snap('checkbox');
+
+  await h.connect();
+  c.check(await noticed('에이전트를 연결했습니다'), 'agent-link-connect: 폴더 연결과 함께 에이전트를 연결했다는 알림');
+  c.check(loadConfig().projects.includes(disk), 'agent-link-connect: 러너 설정에 디스크 폴더가 연결됨');
+  c.check(await until(() => Boolean(runnerPid())), 'agent-link-connect: 러너가 Chrome 과 떨어진 프로세스로 켜짐');
+  c.check(await until(() => fs.existsSync(path.join(disk, '.pinproof', 'runner', 'status.json'))), 'agent-link-connect: 러너가 디스크 폴더에 연결 표시를 씀');
+
+  // 연결이 풀린 폴더
+  saveConfig({ ...loadConfig(), projects: [] });
+  await panel.reload();
+  const link = panel.getByRole('button', { name: '에이전트 연결' });
+  c.check(await until(async () => (await link.count()) === 1), 'agent-link-button: 연결되지 않은 폴더는 [에이전트 연결] 이 보인다');
+  const [b, v, p] = await Promise.all([link.boundingBox(), panel.locator('.version').boundingBox(), panel.locator('.panel').boundingBox()]);
+  c.check(Math.abs(b.y + b.height / 2 - (v.y + v.height / 2)) < 4 && p.x + p.width - (b.x + b.width) < 20, 'agent-link-button: 버전 줄의 오른쪽 끝에 있다');
+  await h.snap('link-button');
+  await link.click();
+  c.check(await until(async () => (await link.count()) === 0), 'agent-link-button: 누르면 연결되고 사라진다');
+
+  // 보내기: 러너의 연결 표시를 OPFS 에 흉내 낸다
+  await h.toolbar.element.click();
+  await app.click('h1');
+  await h.confirmPopover('보낼 항목');
+  await app.keyboard.press('Escape');
+  await h.waitOpfs('.pinproof/items/001.md', (t) => t.includes('보낼 항목'));
+  c.check((await panel.getByRole('button', { name: /에게 보내기$/ }).count()) === 0, 'agent-send-hidden: 러너 연결 표시가 없으면 보내기 버튼이 없다');
+  await heartbeat();
+  const send = panel.getByRole('button', { name: 'claude에게 보내기' });
+  c.check(await until(async () => (await send.count()) === 1, 8000), 'agent-send-buttons: 연결 표시가 최근이면 복사 · 보내기 아이콘 버튼');
+  c.check((await panel.locator('.cat-acts').getByRole('button', { name: '프롬프트 복사' }).count()) === 1, 'agent-send-buttons: 복사 아이콘도 함께 있다');
+  await h.snap('send-buttons');
+  await send.click();
+  c.check(await noticed('보냈습니다'), 'agent-send: 보냈다는 알림');
+  const names = String((await h.readOpfs('.pinproof/requests/')) ?? '').split(',').filter((n) => n.endsWith('.json'));
+  c.check(names.length === 1, `agent-send: 요청 파일 하나(${names})`);
+  const file = `.pinproof/requests/${names[0]}`;
+  const request = JSON.parse(await h.readOpfs(file));
+  c.check(request.state === 'queued' && request.items.join() === '001.md', `agent-send: 요청에 항목 001.md, queued (${request.state}, ${request.items})`);
+  c.check(await until(async () => await send.isDisabled()), 'agent-send-pending: 처리 중에는 보내기가 꺼진다');
+
+  // 러너가 처리를 끝낸 것처럼 요청 상태를 바꾼다
+  await heartbeat();
+  await h.writeOpfs(file, JSON.stringify({ ...request, state: 'done', finishedAt: new Date().toISOString() }));
+  c.check(await noticed('처리를 마쳤습니다'), 'agent-send-done: 처리가 끝나면 알림');
+  c.check((await panel.locator('.notice.warn').count()) === 0, '경고 알림 없음');
+  await h.snap('done');
+} catch (e) {
+  c.fail(`예외: ${e.message}`);
+  await h.snap('error').catch(() => {});
+} finally {
+  const pid = runnerPid();
+  if (pid) process.kill(pid, 'SIGTERM');
+  await h.close();
+  fs.rmSync(work, { recursive: true, force: true });
+}
+h.log(c.failures ? `${c.failures}개 실패` : '모두 통과');
+process.exitCode = c.failures ? 1 : 0;

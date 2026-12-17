@@ -1,6 +1,6 @@
 name: 릴리스
 
-# 태그를 올리는 순서와 실패했을 때 다시 시도하는 방법은 docs/release.md 에 있다.
+# 태그를 올리는 순서와 실패했을 때 다시 시도하는 방법은 docs/guides/release.md 에 있다.
 on:
   push:
     tags: ['v*']

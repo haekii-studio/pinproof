@@ -1,0 +1,94 @@
+# 러너: 패널의 [보내기] 가 에이전트 실행이 되기까지
+
+패널의 [보내기] 는 `.pinproof/requests/` 에 요청 파일을 쓰는 것뿐입니다. 사용자 컴퓨터에서 도는 러너가 그 파일을 읽어, 설정에서 고른 에이전트(기본 Claude Code)를 헤드리스로 실행합니다. 확장프로그램은 내 컴퓨터의 프로그램을 직접 실행할 수 없어서, 러너를 켜고 폴더를 연결하는 일만 Chrome Native Messaging 으로 부탁합니다. 화면에서는 "에이전트 연결" 이라고 부릅니다.
+
+| 구분 | 내용 |
+| --- | --- |
+| 관련 코드 | 패널 `apps/extension/entrypoints/sidepanel/usePinProof.ts`(러너 확인 · 연결 · 보내기), `apps/extension/lib/runnerHost.ts`, `apps/extension/lib/fs.ts`(러너 절) · Chrome 호스트 `apps/runner/bin/pinproof-native-host.mjs`, `apps/runner/src/native.mjs` · 러너 `apps/runner/bin/pinproof-runner.mjs`, `apps/runner/src/runner.mjs` · 설치 `.claude/skills/update-pinproof/scripts/update-local.mjs` |
+| 값의 정본 | 파일 이름 · 형식 버전 · 주기 · 이름: `apps/runner/src/protocol.mjs` 와 `packages/shared/src/runner.ts`(둘이 같은지 테스트가 확인). 러너의 확인 주기 `POLL_MS` 는 `apps/runner/bin/pinproof-runner.mjs`, 폴더 찾기의 깊이 · 시간 제한 · 건너뛰는 폴더는 `apps/runner/src/native.mjs` 의 `findProject`, 패널의 다시 읽기 주기는 `usePinProof.ts` 의 주기 갱신 `setInterval` |
+| 검증 | `apps/runner/test/runner.test.mjs`(요청 처리), `apps/runner/test/native.test.mjs`(메시지 틀 · 폴더 찾기 · 연결 · 설치), `apps/extension/tests/runnerProtocol.test.ts`(양쪽 약속 · 확장 ID) · 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/agent-link.mjs` · 기능 [에이전트 연결과 보내기](../features/agent-link.md) |
+
+결정 이유와 고려했다가 뺀 방식은 [러너 방식으로 전달](../decisions/runner.md)에 있습니다.
+
+## 세 주체
+
+| 주체 | 하는 일 | 켜지는 때 | 꺼지는 때 |
+| --- | --- | --- | --- |
+| 패널(사이드 패널) | 요청 파일을 쓰고, 상태 파일과 요청 파일을 주기적으로 읽어 버튼과 알림을 바꿈. 러너에게 hello · link 를 보냄 | 사용자가 패널을 열 때 | 패널을 닫을 때. 러너와 진행 중인 처리에는 영향 없음 |
+| Chrome 호스트 | 패널의 메시지 하나를 받아 답함. 러너를 켜거나 폴더를 찾아 연결함 | 패널이 `chrome.runtime.sendNativeMessage` 를 부를 때마다 Chrome 이 새로 켬 | 답을 보내면 바로 끝남 |
+| 러너 프로세스(`start`) | 연결한 프로젝트들의 요청을 확인해 에이전트를 실행하고, 상태 파일을 고침 | 호스트가 Chrome 과 떨어진 프로세스로 켬(연결한 프로젝트가 있고 꺼져 있을 때). 직접 `npm run runner -- start` 로도 켤 수 있음 | 로그아웃 · 재부팅, `install-host` · `uninstall-host`, `SIGTERM` · `Ctrl+C`. 꺼지면 다음에 패널이 열릴 때 다시 켜짐 |
+
+러너는 한 컴퓨터에 하나만 돕니다(`~/.pinproof/runner.lock` 의 pid). 둘째로 켜진 러너는 이를 보고 바로 끝납니다.
+
+## 파일
+
+| 위치 | 쓰는 쪽 | 내용 |
+| --- | --- | --- |
+| `.pinproof/requests/<id>.json` | 패널이 만들고 러너가 상태를 고침 | 처리할 항목 파일 이름, 카테고리, 상태와 시각, 에이전트, 세션, 로그 위치, 오류 |
+| `.pinproof/runner/status.json` | 러너 | 연결 표시: 형식 버전, 러너 버전, 에이전트, pid, 고친 시각, 처리 중인 요청 |
+| `.pinproof/runner/session.json` | 러너 | 다음 요청이 이어 갈 에이전트 세션 |
+| `.pinproof/runner/logs/<id>.log` | 러너(에이전트 출력) | 요청마다의 실행 로그 |
+| `.pinproof/runner/project-id` | 패널 | 이 프로젝트의 무작위 표시. 러너가 디스크에서 폴더를 찾을 때 씀 |
+| `~/.pinproof/runner.json` | `link` · `agent` 명령, 호스트의 link | 연결한 프로젝트 목록, 고른 에이전트, 에이전트별 실행 명령 |
+| `~/.pinproof/runner.lock` · `runner.log` | 러너 | 실행 중인 러너의 pid, 러너 출력 |
+| `~/.pinproof/native-host.sh` | `install-host` | Chrome 이 켜는 실행 파일. 설치할 때의 `node` 경로와 `PATH` 를 적어 둠 |
+| `<Chrome 사용자 폴더>/NativeMessagingHosts/dev.pinproof.runner.json` | `install-host` | Chrome 등록: 실행 파일 경로와 부를 수 있는 확장 ID |
+
+`.pinproof/` 는 `.git/info/exclude` 로 Git 에서 빠져 있습니다([저장 구조](storage.md)).
+
+## 요청 상태
+
+```
+[패널]  보내기 → requests/<id>.json  state: queued
+[러너]  확인 주기마다 프로젝트별로 가장 오래된 queued 하나를 맡음 → state: running (runnerPid, sessionId, startedAt)
+[러너]  에이전트 종료 코드 0 → state: done, session.json 갱신
+                    그 밖 → state: failed (error, exitCode). 이어 가던 세션이면 session.json 을 지워 다음은 새 세션
+[패널]  주기 갱신에서 상태가 바뀐 요청을 한 번 알림(처리를 마쳤습니다 · 실패했습니다)
+```
+
+- 프로젝트마다 한 번에 하나씩, 만든 순서대로 처리합니다. 서로 다른 프로젝트는 동시에 처리합니다.
+- 처리 중에 더 보낸 요청은 줄을 섰다가, 앞 요청을 처리한 세션을 이어서 실행합니다(`resume` 명령이 있는 에이전트).
+- 러너가 처리 도중 꺼지면 그 요청은 `running` 으로 남습니다. 다음에 켜진 러너가 이를 `failed`("러너가 처리 도중 꺼졌습니다")로 바꾸고 다시 실행하지 않습니다.
+- 패널은 상태 파일의 형식 버전이 같고 고친 시각이 최근일 때만(`RUNNER_STALE_MS`) 러너가 켜져 있다고 봅니다. 그때 카테고리 머리에 복사 · 보내기 아이콘 버튼이 보이고, 아니면 [프롬프트 복사] 하나로 돌아갑니다.
+
+## 패널과 러너가 처음 만날 때
+
+패널이 열리면 폴더 연결 여부와 관계없이 호스트에 `hello` 를 보냅니다.
+
+1. 답이 없으면(호스트를 등록하지 않음) 러너 관련 UI 를 숨깁니다.
+2. 답이 오면 러너가 설치된 것으로 보고, 폴더가 연결돼 있으면 `project-id` 를 만들거나 읽어 `hello { projectId }` 를 다시 보냅니다. 호스트는 연결한 프로젝트가 있는데 러너가 꺼져 있으면 이때 켜고, 이 표시를 가진 프로젝트가 연결돼 있는지(`linked`) 답합니다.
+3. 연결되지 않았으면 폴더 연결 버튼 아래의 **에이전트도 연결** 체크박스(폴더를 처음 연결할 때) 또는 오른쪽 아래 [에이전트 연결](이미 연결한 폴더)이 보입니다. 누르면 `link { projectId, folderName }` 을 보냅니다.
+
+### 폴더 찾기
+
+패널은 브라우저 보안상 연결한 폴더의 이름만 알고 디스크 경로는 모릅니다. 그래서 경로 대신 `project-id` 표시로 찾습니다.
+
+1. 이미 연결한 프로젝트 가운데 같은 표시가 있으면 그 폴더를 씁니다.
+2. 없으면 홈 폴더 아래를 얕은 곳부터 찾습니다. 이미 연결한 프로젝트의 옆 폴더를 먼저 보고, 숨김 폴더 · `node_modules` · `Library` 같은 큰 폴더는 내려가지 않으며, macOS 가 접근 허용을 묻는 `Desktop` · `Documents` · `Downloads` 는 다른 곳을 다 본 뒤에 봅니다. 깊이와 시간에 제한이 있습니다.
+3. 그래도 못 찾으면 macOS 폴더 선택 창으로 묻습니다. 고른 폴더의 표시가 다르면 연결하지 않습니다. 취소하면 조용히 그만둡니다.
+4. 찾은 폴더를 `~/.pinproof/runner.json` 의 프로젝트에 더하고 러너를 켭니다. 몇 초 안에 상태 파일이 생기면 패널에 보내기 버튼이 나타납니다.
+
+## 보안상 지키는 것
+
+- **요청 글을 믿지 않음**: 누구든 `.pinproof/requests/` 에 파일을 넣을 수 있다고 봅니다. 러너는 요청의 글을 에이전트에게 넘기지 않고, 요청에 적힌 항목 파일 이름(`013.md` 꼴, 실제로 있는 파일만)으로 [프롬프트 복사] 와 같은 문구를 직접 만듭니다. 형식 버전이 다르거나 카테고리 이름에 줄바꿈이 있으면 실행하지 않고 실패로 남깁니다. 요청은 에이전트 실행 명령을 고를 수 없고, 명령은 `~/.pinproof/runner.json` 에서만 옵니다.
+- **부를 수 있는 확장프로그램 제한**: Chrome 등록 파일의 `allowed_origins` 에 PinProof 의 고정 확장 ID 하나만 적습니다(`EXTENSION_ID`, manifest 의 `key` 로 정해짐).
+- **호스트가 받는 값 제한**: 메시지는 `hello` · `link` 두 가지뿐이고, `projectId` 는 정해진 모양만 받습니다. 폴더는 표시가 같은 곳만 연결합니다.
+- **네트워크를 쓰지 않음**: 요청 · 상태는 파일로만 주고받습니다. `apps/runner` 도 로컬 퍼스트 검사(`npm run check:local-first`) 대상입니다. 에이전트 자체의 통신은 그 에이전트의 몫입니다.
+- **헤드리스 권한**: 실행 도중에 승인을 물을 수 없어서, Claude Code 는 파일 수정만 미리 허용합니다(`--permission-mode acceptEdits`). 그 밖의 명령은 거절된 채로 진행합니다.
+
+## 성능
+
+- 러너는 확인 주기마다 연결한 프로젝트의 `requests/` 목록만 읽습니다. 요청이 없으면 하는 일이 거의 없습니다. 상태 파일은 주기보다 드물게(`HEARTBEAT_MS`) 고칩니다.
+- 패널은 원래 하던 주기 갱신(항목 · 카테고리 · 기록 읽기)에 상태 파일 하나와 최근 요청 몇 개 읽기를 더합니다.
+- 호스트는 메시지마다 켜졌다 꺼지는 작은 Node 프로세스입니다. 패널을 열 때와 연결할 때만 불립니다.
+- 폴더 찾기는 처음 연결할 때 한 번이고, 깊이 · 시간 제한과 건너뛰는 폴더로 홈 폴더 전체를 훑지 않습니다.
+
+## 업데이트 때 일어나는 일
+
+1. `update-pinproof`(`update-local.mjs`)가 확장프로그램을 빌드한 뒤 `install-host` 를 실행합니다. 실행 파일과 Chrome 등록 파일을 지금 저장소의 코드로 다시 쓰고, 떠 있던 러너를 `SIGTERM` 으로 끕니다.
+2. 사용자가 확장프로그램을 새로고침하고 패널을 열면 `hello` 가 새 코드의 러너를 켭니다. Chrome 을 다시 켤 필요는 없습니다(등록 파일은 부를 때마다 읽음).
+3. 업데이트할 때 처리 중이던 요청은 다음 러너가 `failed` 로 바꿉니다. 다시 보내면 됩니다.
+4. 요청 · 상태 파일의 형식이 바뀌면 `RUNNER_PROTOCOL` 을 올립니다. 확장프로그램과 러너의 버전이 어긋나면 패널은 [프롬프트 복사] 로 돌아가고, 러너는 다른 형식의 요청을 실패로 남깁니다.
+5. 저장소 폴더를 옮기면 실행 파일이 옛 경로를 가리키므로 `update-pinproof` 를 다시 실행합니다.
+
+지금은 macOS · Linux 만 지원합니다. Windows 는 Chrome 등록에 레지스트리가 필요해 아직 하지 않습니다.

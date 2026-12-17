@@ -1,6 +1,6 @@
 # PinProof 기능 지도
 
-PinProof 의 사용자 기능을 검증하는 정본이다. 조작하기 전에 이 색인을 읽고, 맞는 기능 파일을 조작 순서로 쓴다. 헬퍼와 실행 방법은 상위 `SKILL.md` 에 있다.
+PinProof 의 사용자 기능마다 기대 동작과 검증 방법을 적은 정본이다. verify-pinproof 하네스로 조작하기 전에 이 색인을 읽고, 맞는 기능 파일을 조작 순서로 쓴다. 헬퍼와 실행 방법은 `.claude/skills/verify-pinproof/SKILL.md`, 여정 스크립트는 `.claude/skills/verify-pinproof/scripts/journeys/` 에 있다. 문서 전체의 목차는 [문서 목차](../README.md)에 있다.
 
 ## 기본 전제
 
@@ -27,7 +27,7 @@ PinProof 의 사용자 기능을 검증하는 정본이다. 조작하기 전에 
 
 ## 기능 파일 형식
 
-각 파일은 H1 제목과 사용자에게 보이는 동작을 설명하는 문단 하나로 시작하고, 아래 네 H2 를 이 순서로 쓴다.
+각 파일은 H1 제목과 사용자에게 보이는 동작을 설명하는 문단 하나로 시작하고, 이어서 문서 공통의 요약 표(관련 코드 · 값의 정본 · 검증, [문서 틀](../README.md#문서-틀))를 둔 뒤, 아래 네 H2 를 이 순서로 쓴다.
 
 1. `Sub-features`: 짧은 ID 와 한 줄 설명
 2. `How to get to it (user POV)`: 사용자가 들어가는 모든 경로
@@ -44,4 +44,5 @@ PinProof 의 사용자 기능을 검증하는 정본이다. 조작하기 전에 
 | [capture-page.md](./capture-page.md) | 요소 · 텍스트 · 영역 담기, 팝오버 메모, 번호 마커, 항목 삭제 | 아직 없음. run.mjs 의 요소 · 텍스트 · 영역 구역에서 통과 |
 | [saving.md](./saving.md) | 저장하는 동안 꺼지는 버튼과 스피너, 저장에 실패했거나 끝나지 못한 자료의 저장 대기 상자 | `journeys/saving.mjs` 로 끝까지 돌려 통과함 |
 | [categories.md](./categories.md) | 카테고리 만들기 · 고르기 · 이름 바꾸기 · 삭제, 항목 옮기기 | 아직 없음. run.mjs 의 카테고리 구역에서 통과 |
+| [agent-link.md](./agent-link.md) | 에이전트 연결(러너 등록 · 폴더 연결 · [에이전트 연결]), 복사 · 보내기 아이콘, 요청 파일과 처리 알림 | `journeys/agent-link.mjs` 로 끝까지 돌려 통과함(보내기 뒤 처리는 대역) |
 | [handoff-archive.md](./handoff-archive.md) | 프롬프트 복사와 넘김 표시, 완료 항목의 검수와 보관, 되돌리기 | `review.mjs`(검수). 복사와 되돌리기는 run.mjs 의 프롬프트 · 검수 구역 |

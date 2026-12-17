@@ -2,6 +2,12 @@
 
 사용자는 패널 위쪽의 [담을 곳] 드롭다운에서 카테고리를 고르거나 새로 만들고, 이름을 바꾸거나 지운다. 고른 카테고리에 새 항목이 쌓이고, 목록은 `.pinproof/categories.json` 에 저장된다. 항목을 펼쳐 다른 카테고리로 옮길 수도 있다.
 
+| 구분 | 내용 |
+| --- | --- |
+| 관련 코드 | `apps/extension/entrypoints/sidepanel/usePinProof.ts`(카테고리 절), `apps/extension/lib/fs.ts`(`readCategories` · `writeCategories`) |
+| 값의 정본 | 기본 카테고리 `DEFAULT_CATEGORY` 와 옛 이름 `LEGACY_DEFAULT_CATEGORIES`(`packages/shared/src/types.ts`), 목록 파일 `CATEGORIES_FILE`(`apps/extension/lib/fs.ts`) |
+| 검증 | E2E `apps/extension/tests/e2e/run.mjs` 의 카테고리 구역, `apps/extension/tests/storage.test.ts` |
+
 ## Sub-features
 
 - `cat-default`: 처음 담을 곳은 `카테고리 없음` 이고, 카테고리 없음에는 연필 · 휴지통이 없다

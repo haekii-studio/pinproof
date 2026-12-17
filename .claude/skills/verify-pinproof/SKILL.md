@@ -39,7 +39,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 
 ## Drive
 
-`scripts/journeys/_template.mjs` 를 복사해 여정을 만든다. 기능별 조작 순서와 선택자는 `features/` 의 기능 파일을 따르고, 더 많은 예는 기존 E2E 의 같은 구역(`apps/extension/tests/e2e/run.mjs` 의 `// ---------- <구역> ----------`)에 있다. 선택자는 data 속성 · ARIA 역할과 이름을 클래스보다 먼저 쓴다.
+`scripts/journeys/_template.mjs` 를 복사해 여정을 만든다. 기능별 조작 순서와 선택자는 `docs/features/` 의 기능 파일을 따르고, 더 많은 예는 기존 E2E 의 같은 구역(`apps/extension/tests/e2e/run.mjs` 의 `// ---------- <구역> ----------`)에 있다. 선택자는 data 속성 · ARIA 역할과 이름을 클래스보다 먼저 쓴다.
 
 `launch()` 가 돌려주는 손잡이:
 
@@ -125,4 +125,4 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 
 ## 유지
 
-앱의 화면이나 흐름이 바뀌면 `/maintain-verification-skill` 로 기능 지도와 헬퍼를 맞춘다. 기능 지도의 정본은 `features/` 다.
+앱의 화면이나 흐름이 바뀌면 `/maintain-verification-skill` 로 기능 지도와 헬퍼를 맞춘다. 기능 지도의 정본은 `docs/features/` 다(문서 목차는 `docs/README.md`). 새 여정을 만들면 그 기능 파일의 "검증" 줄과 `docs/features/README.md` 의 헬퍼 여정 칸도 고친다.

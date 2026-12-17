@@ -2,6 +2,12 @@
 
 사용자가 페이지 툴바에서 모드를 고르고 요소를 클릭하거나, 글자를 드래그하거나, 사각형을 그리면 그 자리에 팝오버가 뜬다. 한 줄 메모를 쓰고 Enter 를 누르면 지금 카테고리에 번호 붙은 항목으로 담기고, 요소 위에 그 번호 마커가 꽂힌다.
 
+| 구분 | 내용 |
+| --- | --- |
+| 관련 코드 | `apps/extension/entrypoints/picker.content/`(툴바 · 팝오버 · 마커), `apps/extension/lib/dom.ts`, `apps/extension/lib/adapters/react.ts`, `apps/extension/lib/sourcemap.ts` |
+| 값의 정본 | 담기 단축키 `apps/extension/entrypoints/picker.content/index.ts`, 항목 md 형식 `packages/shared/src/markdown.ts` |
+| 검증 | E2E `apps/extension/tests/e2e/run.mjs` 의 요소 · 텍스트 · 영역 구역, `apps/extension/tests/dom.test.ts`, `apps/extension/tests/sourcemap.test.ts` |
+
 ## Sub-features
 
 - `capture-element`: [요소] 모드에서 클릭하면 팝오버가 뜨고, Enter 로 담긴다

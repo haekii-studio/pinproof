@@ -1,7 +1,7 @@
 /**
  * 새 여정의 틀. 이 파일을 복사해 이름을 바꾸고 가운데만 채운다.
  * 조작 한 번마다 새 세션이므로, 상태는 한 파일 안에서 launch 부터 close 까지 이어서 만든다(여러 명령에 걸쳐 이어 갈 수 없다).
- * 선택자와 조작 순서는 features/<기능>.md 의 "Driving it with verify-pinproof harness" 를 따른다.
+ * 선택자와 조작 순서는 docs/features/<기능>.md 의 "Driving it with verify-pinproof harness" 를 따른다.
  * 사용: node .claude/skills/verify-pinproof/scripts/journeys/<여정>.mjs
  */
 import { launch, checker } from '../harness.mjs';

@@ -2,7 +2,13 @@
 
 `v<버전>` 태그를 올리면 GitHub Actions(`.github/workflows/release.yml`)가 확장프로그램을 빌드하고, `pinproof-<버전>.zip`을 첨부한 [릴리스](https://github.com/haekii-studio/pinproof/releases)를 공개합니다. 공개한 릴리스의 태그와 첨부 파일은 바꿀 수 없습니다.
 
-Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` 스킬이 아래 순서를 진행하고, 공개하기 전에 확인을 받습니다. "업데이트해줘"라고 요청하면 최신 `main`을 받아 내 빌드만 갱신합니다.
+Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` 스킬이 아래 순서를 진행하고, 공개하기 전에 확인을 받습니다. "업데이트해줘"라고 요청하면 최신 `main`을 받아 내 빌드만 갱신합니다([설치 · 업데이트](install-update.md)).
+
+| 구분 | 내용 |
+| --- | --- |
+| 관련 코드 | `.github/workflows/release.yml`, `.github/scripts/check-release-tag.sh`, `.claude/skills/update-pinproof/SKILL.md`(B. 새 버전 내기) |
+| 값의 정본 | 버전은 `apps/extension/package.json` 의 `version`(태그 · `package-lock.json` 과 같아야 함), 태그 검사 조건은 `.github/scripts/check-release-tag.sh` |
+| 검증 | 릴리스 워크플로의 태그 검사 · 타입 검사 · 단위 테스트 · 빌드, 공개된 zip 을 설치해 패널 맨 아래 버전 확인 |
 
 ## 버전을 올리는 기준
 
@@ -36,7 +42,7 @@ Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` �
    ```
 
 4. 저장소의 Actions 탭에서 "릴리스" 워크플로가 성공했는지 확인합니다.
-5. 공개된 zip을 [README의 설치 절](../README.md#설치)대로 설치하고, 패널 맨 아래에 새 버전이 보이는지 확인합니다.
+5. 공개된 zip을 [설치 · 업데이트](install-update.md#설치)대로 설치하고, 패널 맨 아래에 새 버전이 보이는지 확인합니다.
 
 워크플로는 다음 중 하나라도 어긋나면 릴리스를 만들지 않고 실패합니다.
 
