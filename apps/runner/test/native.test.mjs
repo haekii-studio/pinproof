@@ -11,7 +11,7 @@ process.env.PINPROOF_RUNNER_HOME = path.join(tmp, 'home');
 const search = path.join(tmp, 'search');
 process.env.PINPROOF_SEARCH_ROOT = search;
 const { decodeMessage, encodeMessage, findProject, handle, installHost, runnerPid } = await import('../src/native.mjs');
-const { loadConfig } = await import('../src/runner.mjs');
+const { linkProject, loadConfig } = await import('../src/runner.mjs');
 const HOST = fileURLToPath(new URL('../bin/pinproof-native-host.mjs', import.meta.url));
 
 const ID = '6f1c2d3e-4b5a-4c6d-8e7f-001122334455';
@@ -135,4 +135,24 @@ test('install-host: Chrome 등록 파일과 실행 파일을 쓰고, 실제 호�
   assert.equal(reply.message.ok, true);
   assert.equal(reply.message.linked, false);
   assert.equal(reply.rest.length, 0, '답 말고 다른 출력이 없어야 한다');
+});
+
+test('open: 연결한 프로젝트의 요청을 터미널 새 창의 watch 로 연다', () => {
+  const dir = project('app');
+  fs.mkdirSync(path.join(dir, '.pinproof', 'requests'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.pinproof', 'requests', 'r1.json'), '{}');
+  const opened = [];
+  const openTerminal = (script) => opened.push(script);
+  assert.match(handle({ type: 'open', projectId: ID, requestId: 'r1' }, { openTerminal }).error, /연결되지 않은 폴더/);
+  linkProject(dir);
+  assert.match(handle({ type: 'open', projectId: ID, requestId: '../r1' }, { openTerminal }).error, /요청 id/);
+  assert.match(handle({ type: 'open', projectId: ID, requestId: 'r2' }, { openTerminal }).error, /요청 파일이 없습니다/);
+  assert.equal(opened.length, 0);
+  const reply = handle({ type: 'open', projectId: ID, requestId: 'r1' }, { openTerminal });
+  assert.equal(reply.ok, true);
+  assert.equal(opened.length, 1);
+  const script = fs.readFileSync(opened[0], 'utf8');
+  assert.match(script, /^#!\/bin\/sh/);
+  assert.ok(script.includes(`watch '${dir}' 'r1'`), script);
+  assert.ok(fs.statSync(opened[0]).mode & 0o100, '실행할 수 있다');
 });

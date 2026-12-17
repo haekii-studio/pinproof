@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+// 진행 로그 해석은 패널과 함께 쓴다(의존성 없는 JS)
+import { agentMessage } from '../../../packages/shared/src/agentLog.mjs';
 import {
   HEARTBEAT_MS,
   LOGS_DIR,
@@ -29,16 +31,25 @@ export const configPath = () => path.join(runnerHome(), 'runner.json');
 /**
  * 에이전트 실행 방법. {prompt} · {sessionId} 는 실행할 때 바꿔 넣는다.
  * resume 이 있으면 같은 프로젝트의 다음 요청은 앞 세션을 이어서 실행한다.
- * open 은 사용자가 터미널에서 그 세션을 대화형으로 이어 여는 명령이다(패널이 복사해 준다).
+ * open 은 사용자가 터미널에서 그 세션을 대화형으로 이어 여는 명령이다(watch · 패널의 이어 열기).
  * 헤드리스 실행은 도중에 승인을 물을 수 없어서, 파일 수정만 미리 허용한다(acceptEdits).
+ * stream-json 은 한 줄에 이벤트 하나를 바로바로 내서, 처리 중에도 로그로 진행을 볼 수 있다(agentLog.mjs 가 읽음).
  */
+const CLAUDE_STREAM = ['--output-format', 'stream-json', '--verbose'];
 export const DEFAULT_AGENTS = {
   claude: {
-    start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits'],
-    resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits'],
+    start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits', ...CLAUDE_STREAM],
+    resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits', ...CLAUDE_STREAM],
     open: ['claude', '--resume', '{sessionId}'],
   },
 };
+
+/** 예전 기본 명령. 설정에 이대로 저장돼 있으면 지금 기본값으로 바꾼다(사용자가 고친 명령은 그대로 둔다) */
+const LEGACY_CLAUDE = {
+  start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits'],
+  resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits'],
+};
+const sameArgs = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** 요청에 남기는 에이전트 마지막 출력의 최대 길이(글자) */
 export const MESSAGE_LIMIT = 4000;
@@ -53,7 +64,11 @@ export function loadConfig() {
     const base = defaultConfig();
     // 기본 에이전트는 저장된 값 위에 새로 생긴 명령(예: open)만 더한다
     const agents = { ...base.agents };
-    for (const [name, agent] of Object.entries(saved.agents ?? {})) agents[name] = { ...(base.agents[name] ?? {}), ...agent };
+    for (const [name, agent] of Object.entries(saved.agents ?? {})) {
+      const merged = { ...(base.agents[name] ?? {}), ...agent };
+      if (name === 'claude') for (const key of ['start', 'resume']) if (sameArgs(merged[key], LEGACY_CLAUDE[key])) merged[key] = base.agents.claude[key];
+      agents[name] = merged;
+    }
     return {
       agent: typeof saved.agent === 'string' ? saved.agent : base.agent,
       agents,
@@ -183,15 +198,13 @@ export function itemOutcome(root, items) {
   return { completed, incomplete };
 }
 
-/** 로그 끝부분. 헤드리스 에이전트는 마지막 응답을 출력하므로, 멈춘 이유가 대개 여기에 있다 */
-export function logTail(file, limit = MESSAGE_LIMIT) {
-  let text;
+/** 에이전트의 마지막 말(stream-json 의 result, 아니면 로그 끝부분). 멈춘 이유가 대개 여기에 있다 */
+export function logMessage(file, limit = MESSAGE_LIMIT) {
   try {
-    text = fs.readFileSync(file, 'utf8').trim();
+    return agentMessage(fs.readFileSync(file, 'utf8'), limit);
   } catch {
     return '';
   }
-  return text.length > limit ? `…${text.slice(-limit)}` : text;
 }
 
 const shellQuote = (s) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`);
@@ -302,10 +315,14 @@ export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
         fs.closeSync(out);
         // 프로세스가 정상으로 끝나도 항목이 완료됐다는 뜻은 아니다(권한 거부 · 질문으로 멈출 수 있다). 항목 파일로 확인한다
         const outcome = itemOutcome(root, request.items);
-        if (patch.state === 'done' && outcome.incomplete.length) patch = { ...patch, state: 'incomplete' };
-        const message = logTail(logFile);
+        // 사용자가 watch 에서 멈추고 터미널로 넘겼으면(handoffAt), 끊긴 것은 실패가 아니라 미완료다. 같은 세션을 사용자가 이어 간다
+        const handoffAt = readJson(file)?.handoffAt;
+        const handedOff = Boolean(handoffAt);
+        if (handedOff) patch = { state: outcome.incomplete.length ? 'incomplete' : 'done', exitCode: patch.exitCode ?? null, handedOff: true };
+        else if (patch.state === 'done' && outcome.incomplete.length) patch = { ...patch, state: 'incomplete' };
+        const message = logMessage(logFile);
         const resumeCommand = openCommand(agent, root, sessionId);
-        writeJson(file, { ...running, ...patch, ...outcome, ...(message ? { message } : {}), ...(resumeCommand ? { resumeCommand } : {}), finishedAt: now().toISOString() });
+        writeJson(file, { ...running, ...(handedOff ? { handoffAt } : {}), ...patch, ...outcome, ...(message ? { message } : {}), ...(resumeCommand ? { resumeCommand } : {}), finishedAt: now().toISOString() });
         // 미완료는 에이전트가 정상으로 끝난 것이라, 다음 요청도 같은 세션을 이어 간다(앞 대화의 조사 결과를 쓴다)
         if (patch.state !== 'failed') {
           writeJson(sessionFile, { agent: agentName, sessionId, updatedAt: now().toISOString() });
@@ -315,7 +332,7 @@ export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
         }
         busy.delete(root);
         beat(root, true);
-        const summary = { done: '완료', incomplete: `미완료 ${outcome.incomplete.join(', ')}` }[patch.state] ?? `실패 (${patch.error})`;
+        const summary = (handedOff ? '터미널로 넘김 · ' : '') + ({ done: '완료', incomplete: `미완료 ${outcome.incomplete.join(', ')}` }[patch.state] ?? `실패 (${patch.error})`);
         log(`${path.basename(root)} · ${request.id}: ${summary}`);
         resolve();
       };
@@ -326,6 +343,8 @@ export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
         finish({ state: 'failed', error: `에이전트를 실행하지 못했습니다: ${e.message}` });
         return;
       }
+      // watch 가 멈출 수 있게 에이전트 pid 를 남긴다
+      writeJson(file, { ...running, agentPid: child.pid });
       child.on('error', (e) => finish({ state: 'failed', error: `에이전트를 실행하지 못했습니다: ${e.message}` }));
       child.on('close', (code, signal) =>
         finish(code === 0 ? { state: 'done', exitCode: 0 } : { state: 'failed', exitCode: code, error: signal ? `에이전트가 ${signal} 로 멈췄습니다.` : `에이전트가 코드 ${code} 로 끝났습니다. 로그를 확인하세요.` }),

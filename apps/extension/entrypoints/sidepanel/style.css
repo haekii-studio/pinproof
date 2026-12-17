@@ -295,6 +295,12 @@
 .day-head { display: flex; align-items: baseline; gap: 6px; margin: 10px 0 2px; font-size: 11px; font-weight: 600; color: var(--color-ink-soft); }
 .day-head .count { font-weight: 500; }
 /* 펼친 줄의 발견일 · 넘김일 */
+.agent-live { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.agent-lines { align-self: stretch; margin: 0; padding: 6px 8px; max-height: 14em; overflow: auto; list-style: none; border-radius: var(--radius-paper); background: var(--color-wash); font-size: 11px; line-height: 1.5; color: var(--color-ink-soft); }
+.agent-lines .line { overflow-wrap: anywhere; }
+.agent-lines .line.say { color: var(--color-ink); }
+.agent-lines .line.error, .agent-lines .line.end { color: var(--color-ink); font-weight: 700; }
+.agent-lines .tool { margin-right: 6px; font-weight: 700; color: var(--color-ink); }
 .agent-stop { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px; border: 1px solid var(--color-ink); border-radius: var(--radius-paper); }
 .agent-error { margin: 0; font-size: 12px; font-weight: 700; color: var(--color-ink); }
 .agent-msg { align-self: stretch; margin: 0; max-height: 12em; overflow: auto; font: 12px/1.5 var(--font-sans); color: var(--color-ink-soft); white-space: pre-wrap; word-break: break-word; }
@@ -379,6 +385,9 @@
 }
 @keyframes pp-busy-in { from { opacity: 0; } }
 @keyframes pp-busy-spin { to { transform: rotate(1turn); } }
+/* 처리 중인 보내기: 누르면 진행을 펴는 버튼이라 꺼 두지 않는다. 아이콘은 숨기고 스피너만, 진한 바탕은 빼서 스피너가 보이게 한다 */
+.panel button[aria-busy="true"][aria-expanded] { color: transparent; background: var(--color-surface); border-color: var(--color-line-strong); cursor: pointer; }
+.panel button[aria-busy="true"][aria-expanded="true"] { border-color: var(--color-ink); }
 .ev-del:disabled, .ev-del:disabled:hover { background: none; }
 .move-to:disabled, .move-to:disabled:hover { border-color: var(--color-line); color: var(--color-ink-faint); cursor: progress; }
 

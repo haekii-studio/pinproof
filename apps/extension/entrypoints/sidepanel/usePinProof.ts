@@ -15,6 +15,7 @@ import {
   moveItem,
   nextItemId,
   readCategories,
+  readRunnerLog,
   readRunnerStatus,
   ensureProjectId,
   renameItemCategory,
@@ -766,7 +767,8 @@ export function usePinProof() {
       const before = seen.get(r.id);
       if (before && before !== r.state) {
         if (r.state === 'done') say(`"${r.category ?? '항목'}" 처리를 마쳤습니다.`);
-        if (r.state === 'incomplete') {
+        if (r.state === 'incomplete' && r.handedOff) say(`"${r.category ?? '항목'}" 처리를 터미널로 넘겼습니다.`);
+        else if (r.state === 'incomplete') {
           const done = r.completed?.length ?? 0;
           say(`"${r.category ?? '항목'}" 처리가 미완료로 끝났습니다${done ? ` (완료 ${done}건 · 미완료 ${r.incomplete?.length ?? 0}건)` : ''}.`, 'warn');
         }
@@ -1069,12 +1071,32 @@ export function usePinProof() {
     [tabUrl, toContent],
   );
 
-  /** 멈춘 요청의 세션을 터미널에서 이어 여는 명령을 복사한다 */
-  const copyResume = useCallback(
+  /** 요청의 실행 로그(진행 보기) */
+  const readRequestLog = useCallback(async (request: RunnerRequest) => {
+    const h = handleRef.current;
+    return h ? readRunnerLog(h, request.log) : '';
+  }, []);
+
+  /**
+   * 요청 하나를 터미널 새 창(러너의 watch)으로 연다. 처리 중이면 진행이 이어 보이고 Ctrl+C 로 멈춰 직접 지시할 수 있다.
+   * 터미널을 열 수 없으면 이어 열기 명령을 복사한다.
+   */
+  const openRunnerTerminal = useCallback(
     async (request: RunnerRequest) => {
-      if (!request.resumeCommand) return;
-      await navigator.clipboard.writeText(request.resumeCommand);
-      say('이어 열기 명령을 복사했습니다.');
+      const h = handleRef.current;
+      if (!h) return;
+      const reply = await callRunnerHost({ type: 'open', projectId: await ensureProjectId(h), requestId: request.id });
+      if (reply?.ok) {
+        say('터미널을 열었습니다.');
+        return;
+      }
+      const why = reply ? reply.error : 'PinProof 업데이트를 다시 실행해 주세요';
+      if (request.resumeCommand) {
+        await navigator.clipboard.writeText(request.resumeCommand);
+        say(`터미널을 열지 못해 이어 열기 명령을 복사했습니다(${why}).`, 'warn');
+      } else {
+        say(`터미널을 열지 못했습니다: ${why}`, 'warn');
+      }
     },
     [say],
   );
@@ -1209,7 +1231,8 @@ export function usePinProof() {
     runnerPending: (name: string) => runnerRequests.find((r) => r.category === name && (r.state === 'queued' || r.state === 'running')),
     /** 이 항목이 든 마지막 요청이 끝났는데 항목이 완료되지 않았으면 그 요청(멈춘 이유 · 이어 열기) */
     runnerStoppedItem: (id: number) => stoppedRequestFor(runnerRequests, itemFileName(id)),
-    copyResume,
+    readRequestLog,
+    openRunnerTerminal,
     runnerPendingItem: (id: number) => runnerRequests.find((r) => r.items.includes(itemFileName(id)) && (r.state === 'queued' || r.state === 'running')),
     addPasted,
     goTo,

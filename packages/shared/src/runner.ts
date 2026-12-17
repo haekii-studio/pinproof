@@ -50,6 +50,11 @@ export interface RunnerRequest {
   message?: string;
   /** 터미널에서 이 세션을 대화형으로 이어 여는 명령 */
   resumeCommand?: string;
+  /** 처리 중인 에이전트 프로세스(watch 가 멈출 때 씀) */
+  agentPid?: number;
+  /** 사용자가 watch 에서 멈추고 터미널로 넘긴 시각 · 그렇게 끝났는지 */
+  handoffAt?: string;
+  handedOff?: boolean;
 }
 
 /** 끝난 요청의 상태 */
@@ -92,7 +97,11 @@ export function newRunnerRequest(items: string[], category: string | undefined, 
 }
 
 /** 러너(Native Messaging)에 보내는 메시지 */
-export type RunnerHostMessage = { type: 'hello'; projectId?: string } | { type: 'link'; projectId: string; folderName: string };
+export type RunnerHostMessage =
+  | { type: 'hello'; projectId?: string }
+  | { type: 'link'; projectId: string; folderName: string }
+  /** 요청 하나를 터미널 새 창의 watch 로 연다(진행 보기 · Ctrl+C 로 멈추고 직접 지시) */
+  | { type: 'open'; projectId: string; requestId: string };
 
 /** 러너의 답. linked: 이 프로젝트가 러너에 연결되어 있는지, path: 연결한 폴더 */
 export type RunnerHostReply =

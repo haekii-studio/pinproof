@@ -27,10 +27,11 @@
 | `.pinproof/requests/<id>.json` | 패널이 만들고 러너가 상태를 고침 | 처리할 항목 파일 이름, 카테고리, 상태와 시각, 에이전트, 세션, 로그 위치, 오류, 끝난 뒤의 완료 · 미완료 항목, 에이전트의 마지막 출력, 이어 열기 명령 |
 | `.pinproof/runner/status.json` | 러너 | 연결 표시: 형식 버전, 러너 버전, 에이전트, pid, 고친 시각, 처리 중인 요청 |
 | `.pinproof/runner/session.json` | 러너 | 다음 요청이 이어 갈 에이전트 세션 |
-| `.pinproof/runner/logs/<id>.log` | 러너(에이전트 출력) | 요청마다의 실행 로그 |
+| `.pinproof/runner/logs/<id>.log` | 러너(에이전트 출력) | 요청마다의 실행 로그. Claude Code 는 stream-json(한 줄에 이벤트 하나)이라 처리 중에도 진행을 읽을 수 있음 |
 | `.pinproof/runner/project-id` | 패널 | 이 프로젝트의 무작위 표시. 러너가 디스크에서 폴더를 찾을 때 씀 |
 | `~/.pinproof/runner.json` | `link` · `agent` 명령, 호스트의 link | 연결한 프로젝트 목록, 고른 에이전트, 에이전트별 실행 명령(`start` · `resume` · `open`). 기본 에이전트는 읽을 때 저장된 명령 위에 새로 생긴 기본 명령을 더함 |
 | `~/.pinproof/runner.lock` · `runner.log` | 러너 | 실행 중인 러너의 pid, 러너 출력 |
+| `~/.pinproof/terminal/<요청 id>.command` | 호스트의 open | 터미널 새 창이 실행하는 스크립트: 지금 `node` 와 `PATH` 로 `watch <폴더> <요청 id>` 를 켬 |
 | `~/.pinproof/native-host.sh` | `install-host` | Chrome 이 켜는 실행 파일. 설치할 때의 `node` 경로와 `PATH` 를 적어 둠 |
 | `<Chrome 사용자 폴더>/NativeMessagingHosts/dev.pinproof.runner.json` | `install-host` | Chrome 등록: 실행 파일 경로와 부를 수 있는 확장 ID |
 
@@ -40,7 +41,8 @@
 
 ```
 [패널]  보내기 → requests/<id>.json  state: queued
-[러너]  확인 주기마다 프로젝트별로 가장 오래된 queued 하나를 맡음 → state: running (runnerPid, sessionId, startedAt)
+[러너]  확인 주기마다 프로젝트별로 가장 오래된 queued 하나를 맡음 → state: running (runnerPid, sessionId, startedAt, 에이전트를 켠 뒤 agentPid)
+[watch]  처리 중 Ctrl+C → 요청에 handoffAt 을 쓰고 agentPid 에 SIGTERM → 러너가 끝을 받아 실패 대신 incomplete(handedOff)로 씀
 [러너]  에이전트가 끝나면 항목 md 의 status 를 읽어 completed · incomplete 를 나눔
         종료 코드 0, 모두 완료        → state: done, session.json 갱신
         종료 코드 0, 완료 안 된 항목 있음 → state: incomplete, session.json 갱신(다음 요청이 같은 세션을 이어 감)
@@ -57,6 +59,20 @@
 - 처리 중에 더 보낸 요청은 줄을 섰다가, 앞 요청을 처리한 세션을 이어서 실행합니다(`resume` 명령이 있는 에이전트).
 - 러너가 처리 도중 꺼지면 그 요청은 `running` 으로 남습니다. 다음에 켜진 러너가 이를 `failed`("러너가 처리 도중 꺼졌습니다")로 바꾸고 다시 실행하지 않습니다.
 - 패널은 상태 파일의 형식 버전이 같고 고친 시각이 최근일 때만(`RUNNER_STALE_MS`) 러너가 켜져 있다고 봅니다. 그때 카테고리 머리에 복사 · 보내기 아이콘 버튼이 보이고, 아니면 [프롬프트 복사] 하나로 돌아갑니다.
+
+## 진행 보기와 터미널
+
+처리 중인 보내기 버튼은 스피너가 돌고, 누르면 그 자리에 진행이 펼쳐집니다. 패널은 요청의 `log` 를 2초마다 다시 읽어 `progressLines`(`packages/shared/src/agentLog.mjs`)로 최근 줄을 보여 줍니다(시작, 에이전트의 말, 도구 호출, 도구 오류 · 거부, 끝). 이 해석은 러너의 `watch` 와 같은 코드입니다.
+
+[터미널에서 열기] 는 호스트에 `open { projectId, requestId }` 를 보냅니다.
+
+1. 호스트는 연결한 프로젝트에서 요청 파일을 찾고, `~/.pinproof/terminal/<요청 id>.command` 를 써서 터미널 새 창으로 엽니다(macOS 는 Terminal, Linux 는 `x-terminal-emulator` 등 찾은 터미널).
+2. 창에서는 `watch` 가 로그를 따라가며 같은 진행 줄을 씁니다.
+3. 처리 중에 Ctrl+C 를 누르면 `watch` 가 요청에 `handoffAt` 을 쓰고 에이전트(`agentPid`)를 멈춥니다. 러너는 이를 실패가 아니라 미완료(`handedOff`)로 끝내고, `watch` 는 같은 세션을 대화형 명령(`open`, 기본 `claude --resume <세션>`)으로 엽니다. 사용자는 그 창에서 Claude 에게 바로 지시하고 승인합니다.
+4. 이미 끝난 요청이면 진행을 끝까지 보여 준 뒤 Enter 로 같은 세션을 이어 엽니다. 미완료 · 실패 항목의 [터미널에서 이어 열기] 가 이 경로입니다.
+5. 터미널을 열지 못하면(호스트 없음 · 터미널 프로그램 없음 · 요청 파일 없음) 패널은 이어 열기 명령(`resumeCommand`)을 복사하고 이유를 알립니다.
+
+헤드리스 실행을 멈추는 일은 에이전트가 도구를 쓰는 도중일 수 있습니다. 세션 기록은 남아 있어 대화형으로 이어 갈 수 있지만, 쓰다 만 파일이 있는지는 이어 연 세션에서 확인합니다.
 
 ## 패널과 러너가 처음 만날 때
 
@@ -79,7 +95,7 @@
 
 - **요청 글을 믿지 않음**: 누구든 `.pinproof/requests/` 에 파일을 넣을 수 있다고 봅니다. 러너는 요청의 글을 에이전트에게 넘기지 않고, 요청에 적힌 항목 파일 이름(`013.md` 꼴, 실제로 있는 파일만)으로 [프롬프트 복사] 와 같은 문구를 직접 만듭니다. 형식 버전이 다르거나 카테고리 이름에 줄바꿈이 있으면 실행하지 않고 실패로 남깁니다. 요청은 에이전트 실행 명령을 고를 수 없고, 명령은 `~/.pinproof/runner.json` 에서만 옵니다.
 - **부를 수 있는 확장프로그램 제한**: Chrome 등록 파일의 `allowed_origins` 에 PinProof 의 고정 확장 ID 하나만 적습니다(`EXTENSION_ID`, manifest 의 `key` 로 정해짐).
-- **호스트가 받는 값 제한**: 메시지는 `hello` · `link` 두 가지뿐이고, `projectId` 는 정해진 모양만 받습니다. 폴더는 표시가 같은 곳만 연결합니다.
+- **호스트가 받는 값 제한**: 메시지는 `hello` · `link` · `open` 세 가지뿐이고, `projectId` · `requestId` 는 정해진 모양만 받습니다. 폴더는 표시가 같은 곳만 연결합니다. `open` 은 연결한 프로젝트에 있는 요청만 열고, 터미널이 실행하는 것은 러너의 `watch` 하나뿐입니다(에이전트 명령은 `~/.pinproof/runner.json` 에서만 옴).
 - **네트워크를 쓰지 않음**: 요청 · 상태는 파일로만 주고받습니다. `apps/runner` 도 로컬 퍼스트 검사(`npm run check:local-first`) 대상입니다. 에이전트 자체의 통신은 그 에이전트의 몫입니다.
 - **헤드리스 권한**: 실행 도중에 승인을 물을 수 없어서, Claude Code 는 파일 수정만 미리 허용합니다(`--permission-mode acceptEdits`). 그 밖의 명령은 거절된 채로 진행합니다.
 
@@ -87,7 +103,8 @@
 
 - 러너는 확인 주기마다 연결한 프로젝트의 `requests/` 목록만 읽습니다. 요청이 없으면 하는 일이 거의 없습니다. 상태 파일은 주기보다 드물게(`HEARTBEAT_MS`) 고칩니다.
 - 패널은 원래 하던 주기 갱신(항목 · 카테고리 · 기록 읽기)에 상태 파일 하나와 최근 요청 몇 개 읽기를 더합니다.
-- 호스트는 메시지마다 켜졌다 꺼지는 작은 Node 프로세스입니다. 패널을 열 때와 연결할 때만 불립니다.
+- 호스트는 메시지마다 켜졌다 꺼지는 작은 Node 프로세스입니다. 패널을 열 때, 연결할 때, 터미널을 열 때만 불립니다.
+- 진행 보기는 펼친 동안만 로그를 2초마다 읽고, 길면 끝부분만 읽습니다(`readRunnerLog`).
 - 폴더 찾기는 처음 연결할 때 한 번이고, 깊이 · 시간 제한과 건너뛰는 폴더로 홈 폴더 전체를 훑지 않습니다.
 
 ## 업데이트 때 일어나는 일

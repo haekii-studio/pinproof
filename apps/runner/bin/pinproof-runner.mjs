@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 사용법: node apps/runner/bin/pinproof-runner.mjs <명령>
 import { installHost, uninstallHost } from '../src/native.mjs';
+import { watchCommand } from '../src/watch.mjs';
 import { acquireLock, configPath, createRunner, linkProject, loadConfig, saveConfig, unlinkProject, VERSION } from '../src/runner.mjs';
 
 const POLL_MS = 1500;
@@ -12,10 +13,11 @@ const HELP = `PinProof 러너 ${VERSION}
   list                 설정 파일 위치, 고른 에이전트, 연결한 프로젝트
   agent [이름]         요청을 처리할 에이전트를 고른다(설정의 agents 에 있는 이름)
   start                요청을 기다리며 처리한다(Ctrl+C 로 끈다)
+  watch <폴더> <요청>   요청 하나의 진행을 보여 준다. 처리 중에 Ctrl+C 를 누르면 멈추고 같은 세션을 대화형으로 연다
   install-host         Chrome 에 러너를 등록한다. 패널이 필요할 때 러너를 켜고, 폴더 연결도 패널에서 한다
   uninstall-host       Chrome 등록을 지운다`;
 
-const [command = 'help', arg] = process.argv.slice(2);
+const [command = 'help', arg, arg2] = process.argv.slice(2);
 const say = (text) => console.log(`[${new Date().toLocaleTimeString()}] ${text}`);
 
 function showList() {
@@ -79,6 +81,9 @@ try {
     }
     case 'start':
       await start();
+      break;
+    case 'watch':
+      process.exitCode = await watchCommand(arg, arg2);
       break;
     case 'install-host':
       installHostCommand();

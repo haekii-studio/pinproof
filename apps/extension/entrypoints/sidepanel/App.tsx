@@ -2,7 +2,7 @@ import { Fragment, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, us
 import { Icon } from '@/components/Icon';
 import { formatSize, padId, pagePath } from '@/lib/markdown';
 import { applyTheme, loadTheme, nextTheme, onThemeChange, THEME_KEY, THEME_LABEL, ThemePref } from '@/lib/theme';
-import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, RecordSummary } from '@/lib/types';
+import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, progressLines, ProgressLine, RecordSummary, RunnerRequest } from '@/lib/types';
 import { BuildCommit, versionLabel } from '@/lib/version';
 import { ItemView, PinProof, usePinProof } from './usePinProof';
 
@@ -650,11 +650,12 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
   // 러너가 켜져 있으면 [복사] 옆에 [보내기] 를 더하고, 둘 다 아이콘으로 줄인다
   const runner = bn.runnerReady;
   const pending = runner ? bn.runnerPending(name) : undefined;
+  const [watching, setWatching] = useState(false);
   const agent = bn.runnerAgent ?? '에이전트';
   const empty = views.length === 0;
   const scope = fresh > 0 ? `아직 넘기지 않은 ${fresh}건을` : '대기 항목 전부를';
   const copyHint = saving ? SAVING_HINT : empty ? '담은 항목이 없어 복사할 것이 없습니다' : `${scope} 프롬프트로 복사합니다`;
-  const sendHint = saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다` : empty ? '담은 항목이 없어 보낼 것이 없습니다' : `${scope} ${agent}에게 보냅니다`;
+  const sendHint = saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다 · 눌러서 진행 보기` : empty ? '담은 항목이 없어 보낼 것이 없습니다' : `${scope} ${agent}에게 보냅니다`;
   // 검수할 항목이 있으면 진한 버튼은 검수 쪽 하나만 둔다
   const strong = current && bn.review.waiting.length === 0 ? 'primary' : '';
   return (
@@ -674,11 +675,12 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
             </button>
             <button
               className={`btn icon cat-send ${strong}`}
-              disabled={empty || saving || !!pending}
+              disabled={empty || saving}
               aria-busy={saving || !!pending || undefined}
-              onClick={() => bn.sendCategory(name)}
+              aria-expanded={pending ? watching : undefined}
+              onClick={() => (pending ? setWatching(!watching) : bn.sendCategory(name))}
               title={sendHint}
-              aria-label={`${agent}에게 보내기`}
+              aria-label={pending ? `${agent} 진행 보기` : `${agent}에게 보내기`}
             >
               <Icon name="send" size={15} />
             </button>
@@ -698,6 +700,7 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
           </button>
         )}
       </div>
+      {pending && watching && <AgentProgress bn={bn} request={pending} />}
       {current && <PasteZone bn={bn} />}
       {views.length > 0 && (
         <div className="ev-list">
@@ -716,6 +719,59 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
     </section>
   );
 }
+
+/**
+ * 처리 중인 요청의 진행. 실행 로그를 2초마다 다시 읽어 최근 줄을 보여 준다.
+ * [터미널에서 열기] 는 같은 진행을 터미널 새 창으로 열고, 거기서 Ctrl+C 로 멈춰 에이전트에게 직접 지시할 수 있다.
+ */
+function AgentProgress(props: { bn: PinProof; request: RunnerRequest }) {
+  const { bn, request } = props;
+  const read = bn.readRequestLog;
+  const [lines, setLines] = useState<ProgressLine[]>([]);
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    let stop = false;
+    const tick = async () => {
+      const text = await read(request).catch(() => '');
+      if (!stop) setLines(progressLines(text, 160).slice(-PROGRESS_LINES));
+    };
+    void tick();
+    const timer = window.setInterval(tick, 2000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+    // 요청 파일은 주기마다 새 객체로 읽히므로 id · 로그 · 상태가 바뀔 때만 다시 건다
+  }, [read, request.id, request.log, request.state]);
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [lines]);
+  return (
+    <div className="agent-live">
+      <ol ref={listRef} className="agent-lines" aria-label={`${request.agent ?? '에이전트'} 진행`} aria-live="polite">
+        {lines.length === 0 ? (
+          <li className="muted">{request.state === 'queued' ? '차례를 기다리는 중입니다.' : '시작하는 중입니다.'}</li>
+        ) : (
+          lines.map((l, i) => (
+            <li key={i} className={`line ${l.kind}`}>
+              {l.tool && <span className="tool mono">{l.tool}</span>}
+              {l.text}
+            </li>
+          ))
+        )}
+      </ol>
+      {bn.runnerInstalled && (
+        <button className="chip" onClick={() => bn.openRunnerTerminal(request)} title="같은 진행을 터미널 새 창으로 엽니다. Ctrl+C 로 멈추고 직접 지시할 수 있습니다">
+          <Icon name="terminal" size={13} />
+          터미널에서 열기
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** 진행 보기에 남기는 최근 줄 수 */
+const PROGRESS_LINES = 30;
 
 /** 클립보드 이미지·텍스트를 ⌘V로 붙여넣거나 파일을 끌어다 놓아 증거로 담는 곳 */
 function PasteZone({ bn }: { bn: PinProof }) {
@@ -897,6 +953,7 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
   const pending = runner ? bn.runnerPendingItem(s.id) : undefined;
   // 보낸 처리가 미완료(권한 거부 · 질문) · 실패로 끝났고 이 항목은 완료되지 않았다. 러너가 꺼져 있어도 보여 준다
   const stopped = mode === 'mine' && !pending ? bn.runnerStoppedItem(s.id) : undefined;
+  const [watching, setWatching] = useState(false);
   const agent = bn.runnerAgent ?? '에이전트';
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -935,7 +992,10 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
           {mode !== 'mine' ? (
             <span className="tag">{s.category}</span>
           ) : stopped ? (
-            <span className={`tag stopped ${stopped.state}`} title={stopped.state === 'failed' ? `처리 실패: ${stopped.error ?? ''}` : '에이전트가 끝났지만 이 항목을 완료하지 않았습니다'}>
+            <span
+              className={`tag stopped ${stopped.state}`}
+              title={stopped.state === 'failed' ? `처리 실패: ${stopped.error ?? ''}` : stopped.handedOff ? '터미널로 넘겼습니다' : '에이전트가 끝났지만 이 항목을 완료하지 않았습니다'}
+            >
               {stopped.state === 'failed' ? '실패' : '미완료'}
             </span>
           ) : (
@@ -1025,8 +1085,8 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
                 </pre>
               )}
               {stopped.resumeCommand && (
-                <button className="chip resume" onClick={() => bn.copyResume(stopped)} title={stopped.resumeCommand}>
-                  <Icon name="copy" size={13} />
+                <button className="chip resume" onClick={() => bn.openRunnerTerminal(stopped)} title={stopped.resumeCommand}>
+                  <Icon name="terminal" size={13} />
                   터미널에서 이어 열기
                 </button>
               )}
@@ -1076,11 +1136,12 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
                 {runner && (
                   <button
                     className="btn icon primary item-send"
-                    disabled={saving || !!pending}
+                    disabled={saving}
                     aria-busy={saving || !!pending || undefined}
-                    onClick={() => bn.sendItem(s.id)}
-                    title={saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다` : `이 항목만 ${agent}에게 보냅니다`}
-                    aria-label={`${agent}에게 보내기`}
+                    aria-expanded={pending ? watching : undefined}
+                    onClick={() => (pending ? setWatching(!watching) : bn.sendItem(s.id))}
+                    title={saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다 · 눌러서 진행 보기` : `이 항목만 ${agent}에게 보냅니다`}
+                    aria-label={pending ? `${agent} 진행 보기` : `${agent}에게 보내기`}
                   >
                     <Icon name="send" size={13} />
                   </button>
@@ -1088,6 +1149,7 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
               </span>
             )}
           </div>
+          {pending && watching && <AgentProgress bn={bn} request={pending} />}
           <div className="ev-dates">
             발견 {s.created ? shortStamp(s.created) : '—'} · {s.sent ? `넘김 ${shortStamp(s.sent)}` : '넘기기 전'}
           </div>
