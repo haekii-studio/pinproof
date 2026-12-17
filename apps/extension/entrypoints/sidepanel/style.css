@@ -237,14 +237,13 @@
 }
 .ev-actions .chip.move svg { position: absolute; right: 7px; pointer-events: none; }
 .ev-actions .chip.move:focus-within { border-color: var(--color-ink); }
-/* 맨 아래 줄: 왼쪽 시각, 오른쪽 페이지 이동(작고 연한 글자 링크) */
-.ev-foot { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.ev-foot .go-page {
-  flex: none; margin-left: auto; padding: 0; border: 0; background: none;
+/* 페이지 이동: 복사 버튼 왼쪽의 작고 연한 글자 링크 */
+.ev-pass .go-page {
+  flex: none; margin-right: 6px; padding: 0; border: 0; background: none;
   color: var(--color-ink-faint); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer;
   text-decoration: underline; text-underline-offset: 2px; transition: color var(--t);
 }
-.ev-foot .go-page:hover { color: var(--color-ink-soft); }
+.ev-pass .go-page:hover { color: var(--color-ink-soft); }
 .ev-pass { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 /* 항목 안의 복사 · 보내기: 카테고리 머리(26px)와 같은 색, 크기만 한 단계 작게 */
 .ev-pass .btn.icon { width: 24px; height: 24px; padding: 0; margin: 0; display: inline-grid; place-items: center; }

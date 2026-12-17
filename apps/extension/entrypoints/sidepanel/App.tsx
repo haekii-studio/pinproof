@@ -920,6 +920,11 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
               </>
             ) : (
               <span className="ev-pass">
+                {mode === 'mine' && ev?.selector && (
+                  <button className="go-page" onClick={() => bn.goTo(ev)} title="이 항목을 담은 화면으로 가서 그 요소를 찾아 반짝입니다">
+                    페이지 이동
+                  </button>
+                )}
                 <button className="btn icon item-copy" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 프롬프트로 복사합니다'} aria-label="프롬프트 복사">
                   <Icon name="copy" size={13} />
                 </button>
@@ -938,15 +943,8 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
               </span>
             )}
           </div>
-          <div className="ev-foot">
-            <span className="ev-dates">
-              발견 {s.created ? shortStamp(s.created) : '—'} · {s.sent ? `넘김 ${shortStamp(s.sent)}` : '넘기기 전'}
-            </span>
-            {mode === 'mine' && ev?.selector && (
-              <button className="go-page" onClick={() => bn.goTo(ev)} title="이 항목을 담은 화면으로 가서 그 요소를 찾아 반짝입니다">
-                페이지 이동
-              </button>
-            )}
+          <div className="ev-dates">
+            발견 {s.created ? shortStamp(s.created) : '—'} · {s.sent ? `넘김 ${shortStamp(s.sent)}` : '넘기기 전'}
           </div>
         </div>
       )}
