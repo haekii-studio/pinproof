@@ -327,7 +327,7 @@ function Finished({ review: { items, verdicts, select } }: { review: Review }) {
       <h1>{verdicts.size}건을 모두 판정했습니다</h1>
       <p>
         {approved > 0 && `승인한 ${approved}건은 보관함으로 옮겼습니다. `}
-        {rejected.length > 0 && `반려한 ${rejected.length}건은 이유와 함께 대기로 돌렸습니다. 사이드 패널에서 프롬프트를 다시 복사해 넘기세요.`}
+        {rejected.length > 0 && `반려한 ${rejected.length}건은 이유와 함께 대기로 돌렸습니다. 사이드 패널에서 다시 넘기세요.`}
       </p>
       {rejected.length > 0 && (
         <ul>
