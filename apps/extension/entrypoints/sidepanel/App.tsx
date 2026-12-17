@@ -28,6 +28,16 @@ function useThemePref(): [ThemePref, () => void] {
 export function App() {
   const bn = usePinProof();
   const theme = useThemePref();
+  // 연결 직후 잠깐 찢긴 티켓이 붙는 모습을 보여 주고 나서 담기 화면으로 넘어간다
+  const [sealing, setSealing] = useState(false);
+  // 티켓이 사라진 직후 담기 화면이 서서히 나타나는 동안
+  const [arriving, setArriving] = useState(false);
+  const endSealing = (on: boolean) => {
+    setSealing(on);
+    if (on || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    setArriving(true);
+    setTimeout(() => setArriving(false), ARRIVE_MS);
+  };
 
   if (!bn.origin) {
     return (
@@ -57,8 +67,9 @@ export function App() {
 
   const cleanable = bn.connection === 'granted' && (bn.archivedItems.length > 0 || bn.records.length > 0);
   return (
-    <div className="panel">
+    <div className={`panel ${arriving ? 'arriving' : ''}`}>
       <ConnectionBar bn={bn} theme={theme} />
+      {(bn.connection === 'none' || sealing) && <ConnectTicket bn={bn} sealed={sealing && bn.connection === 'granted'} onSealing={endSealing} />}
       {bn.pendingSaves.length > 0 && (
         <section className="pending-saves" aria-label="저장 대기 항목">
           <h2>저장 대기 {bn.pendingSaves.length}개</h2>
@@ -75,8 +86,8 @@ export function App() {
           ))}
         </section>
       )}
-      {(bn.review.progress || (bn.connection === 'granted' && bn.review.waiting.length > 0)) && <ReviewTicket review={bn.review} />}
-      {bn.connection === 'granted' && (
+      {!sealing && (bn.review.progress || (bn.connection === 'granted' && bn.review.waiting.length > 0)) && <ReviewTicket review={bn.review} />}
+      {bn.connection === 'granted' && !sealing && (
         <>
           <CategoryBar bn={bn} />
           <CategoryList bn={bn} />
@@ -259,7 +270,6 @@ function ThemeButton({ theme: [pref, cycle] }: { theme: [ThemePref, () => void] 
 
 function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => void] }) {
   const host = bn.origin!.replace(/^https?:\/\//, '');
-  const [withRunner, setWithRunner] = useState(true);
   return (
     <section className="conn">
       <div className="conn-row">
@@ -283,17 +293,6 @@ function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => v
             끄기
           </button>
         </p>
-      )}
-      {bn.connection === 'none' && (
-        <button className="btn primary block" onClick={() => bn.connect(bn.runnerInstalled && withRunner)}>
-          프로젝트 폴더 연결
-        </button>
-      )}
-      {bn.connection === 'none' && bn.runnerInstalled && (
-        <label className="check">
-          <input type="checkbox" checked={withRunner} onChange={(e) => setWithRunner(e.target.checked)} />
-          에이전트도 연결
-        </label>
       )}
       {bn.connection === 'prompt' && (
         <div className="conn-actions">
@@ -325,12 +324,136 @@ function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => v
           </button>
         </div>
       )}
-      {bn.connection === 'none' && (
-        <p className="muted small">
-          고른 폴더에 <code>.pinproof/</code>를 만들고, git 저장소면 <code>.git/info/exclude</code>에 추가합니다(팀{' '}
-          <code>.gitignore</code>는 건드리지 않음).
-        </p>
-      )}
+    </section>
+  );
+}
+
+/** 러너 설정의 에이전트 이름을 화면 이름으로 */
+function agentLabel(name?: string): string {
+  return !name || name === 'claude' ? 'Claude Code' : name;
+}
+
+/** 찢긴 결: 3px 마다 두 사인파를 겹친 잔잔한 높낮이(±1.6px 안). 매번 같은 모양 */
+function tearLine(w: number, y0: number): [number, number][] {
+  const pts: [number, number][] = [];
+  for (let x = 0, k = 0; x < w; x += 3, k++) pts.push([x, y0 + Math.sin(k * 1.7) * 0.7 + Math.sin(k * 0.45) * 0.9]);
+  pts.push([w, y0 + Math.sin(pts.length * 1.7) * 0.7 + Math.sin(pts.length * 0.45) * 0.9]);
+  return pts;
+}
+/** 연결 뒤 티켓이 붙고 결이 오른쪽부터 점선으로 바뀌고 잠깐 머문 뒤 흐려지며 사라지는 데 걸리는 시간. style.css 의 붙기 단계와 맞춘다 */
+const SEAL_MS = 2100;
+/** 티켓이 사라진 뒤 담기 화면이 서서히 나타나는 시간. style.css 의 .panel.arriving 과 맞춘다 */
+const ARRIVE_MS = 600;
+
+function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: number; h: number }] {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.offsetWidth, h: el.offsetHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size];
+}
+
+/**
+ * 폴더를 연결하기 전 화면: 절취선 없는 작은 티켓이 가로로 찢겨 아랫부분이 조금 떨어져 있다.
+ * 연결하면 아랫부분이 제자리로 돌아와 붙고(sealed) 붙은 자리만 연한 선으로 남은 뒤 담기 화면으로 넘어간다.
+ * 담기 화면 티켓들의 점선은 이렇게 찢겼다 붙은 자국이라는 이야기다
+ */
+function ConnectTicket({ bn, sealed, onSealing }: { bn: PinProof; sealed: boolean; onSealing: (on: boolean) => void }) {
+  const [withRunner, setWithRunner] = useState(true);
+  const [headRef, head] = useSize<HTMLDivElement>();
+  const [bodyRef, body] = useSize<HTMLDivElement>();
+  const W = head.w;
+  const H = head.h;
+  const B = body.h;
+  const path = (list: [number, number][]) => list.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ');
+  const top = tearLine(W, H);
+  const bot = tearLine(W, 0);
+  const first = (l: [number, number][]) => l[0][1];
+  const last = (l: [number, number][]) => l[l.length - 1][1];
+  const connect = async () => {
+    onSealing(true);
+    const ok = await bn.connect(bn.runnerInstalled && withRunner);
+    if (!ok) return onSealing(false);
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => onSealing(false), still ? 0 : SEAL_MS);
+  };
+  return (
+    <section className={`connect-ticket ${sealed ? 'sealed' : ''}`} aria-label="프로젝트 폴더 연결">
+      <div className="ct">
+        <div className="ct-head" ref={headRef}>
+          {W > 0 && (
+            <svg className="ct-shape" width={W} height={H + 4} aria-hidden="true">
+              <path className="ct-fill" d={`M0,0 L${W},0 ${path([...top].reverse()).replace('M', 'L')} Z`} />
+              <path className="ct-edge" d={`M0,${first(top)} L0,0 L${W},0 L${W},${last(top)}`} />
+              <path className="ct-tear" d={path(top)} />
+            </svg>
+          )}
+          <span className="ct-icon">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+            </svg>
+          </span>
+          <div>
+            <h2 className="ct-title">프로젝트 폴더를 연결하세요</h2>
+            <p className="ct-sub">담은 항목은 이 폴더에 md 파일로 쌓입니다.</p>
+          </div>
+        </div>
+        <div className="ct-body" ref={bodyRef}>
+          {W > 0 && (
+            <svg className="ct-shape" width={W} height={B} aria-hidden="true">
+              <path className="ct-fill" d={`${path(bot)} L${W},${B} L0,${B} Z`} />
+              <path className="ct-edge" d={`M0,${first(bot)} L0,${B} L${W},${B} L${W},${last(bot)}`} />
+              <path className="ct-tear" d={path(bot)} />
+            </svg>
+          )}
+          {/* 붙은 뒤 찢긴 결을 오른쪽부터 지우며 그려지는 절취선(담기 화면 티켓과 같은 점선 · 반원 홈) */}
+          <span className="ct-perf" aria-hidden="true" />
+          <ul className="ct-tree mono">
+            <li className="ct-root">내-프로젝트/</li>
+            <li>
+              <span className="ct-branch">├</span>
+              <b>.pinproof/</b>
+              <span className="ct-pill make">새로 만듦</span>
+            </li>
+            <li>
+              <span className="ct-branch">└</span>
+              .git/info/exclude
+              <span className="ct-pill">한 줄 추가</span>
+            </li>
+          </ul>
+          <p className="ct-keep">
+            <code>.gitignore</code> 는 그대로
+          </p>
+          {bn.runnerInstalled && (
+            <label className={`ct-agent ${withRunner ? '' : 'off'}`}>
+              <input type="checkbox" checked={withRunner} onChange={(e) => setWithRunner(e.target.checked)} aria-label="에이전트도 연결" />
+              <span className="ct-box" aria-hidden="true">
+                <Icon name="check" size={11} />
+              </span>
+              <span>
+                <span className="ct-agent-name">에이전트도 연결</span>
+                <span className="ct-agent-sub">{agentLabel(bn.runnerAgent)} 에게 바로 보냅니다</span>
+              </span>
+              <span className="ct-agent-icons" aria-hidden="true">
+                <span>
+                  <Icon name="copy" size={12} />
+                </span>
+                <span className="primary">
+                  <Icon name="send" size={12} />
+                </span>
+              </span>
+            </label>
+          )}
+          <button className="btn primary block ct-go" onClick={connect} tabIndex={sealed ? -1 : undefined}>
+            프로젝트 폴더 연결
+          </button>
+        </div>
+      </div>
     </section>
   );
 }

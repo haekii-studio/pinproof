@@ -939,8 +939,9 @@ export function usePinProof() {
   }, [refreshRecords, say]);
 
   /** 폴더를 골라 연결한다. withRunner 면 러너에도 연결한다 */
-  const connect = useCallback(async (withRunner = false) => {
-    if (!origin) return;
+  /** 폴더를 고르고 연결한다. 연결했으면 true(패널이 티켓을 붙이는 전환을 보여 준다) */
+  const connect = useCallback(async (withRunner = false): Promise<boolean> => {
+    if (!origin) return false;
     let root: FileSystemDirectoryHandle;
     try {
       root = USE_OPFS
@@ -951,10 +952,10 @@ export function usePinProof() {
           });
     } catch (e) {
       const name = (e as DOMException).name;
-      if (name === 'AbortError') return;
+      if (name === 'AbortError') return false;
       // 사이드 패널에서 폴더 선택이 막히는 환경이면 익스텐션 탭에서 대신 고른다
       await chrome.tabs.create({ url: chrome.runtime.getURL(`/connect.html?origin=${encodeURIComponent(origin)}`) });
-      return;
+      return false;
     }
     const ok = await connectFolder(origin, root, { confirmLegacy: () => USE_OPFS || window.confirm(LEGACY_CONFIRM) });
     if (ok) {
@@ -962,6 +963,7 @@ export function usePinProof() {
       say(`"${root.name}" 폴더에 연결했습니다.`);
       if (withRunner) await linkRunner();
     }
+    return ok;
   }, [origin, loadOrigin, linkRunner, say]);
 
   const reconnect = useCallback(async () => {

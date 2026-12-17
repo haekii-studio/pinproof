@@ -35,8 +35,6 @@
 /* 확인 필요: 색 대신 모양(테두리만 있는 원)으로 구분 */
 .dot.prompt { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-ink); }
 .conn-actions { display: flex; gap: 6px; }
-.check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-ink-soft); cursor: pointer; }
-.check input { margin: 0; accent-color: var(--color-ink); }
 .conn p { margin: 0; }
 .wf-update { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: var(--radius-s); background: var(--color-surface); color: var(--color-ink); font-size: 12px; }
 .wf-update span { flex: 1; min-width: 0; }
@@ -386,3 +384,77 @@
 .pending-saves h2 { margin: 0; font-size: 14px; }
 .pending-save { padding: 12px 0; border-top: 1px solid var(--color-line); overflow-wrap: anywhere; }
 .pending-save p { margin: 6px 0; }
+
+/*
+ * 폴더 연결 전: 절취선 없는 작은 티켓 한 장. 가로 전체가 잔결로 찢겨 아랫부분이 조금 떨어져 있다(아직 연결 전).
+ * 테두리와 면은 svg 가 그린다(찢긴 결 때문에). 연결하면 .sealed 가 붙어 아랫부분이 제자리로 돌아와 붙고,
+ * 붙은 자리만 연한 선으로 남은 뒤 티켓이 사라진다. 담기 화면 티켓의 점선은 이 자국이다.
+ */
+.connect-ticket { flex: 1; display: grid; place-items: center; padding: 12px 0 48px; }
+.ct { position: relative; width: min(316px, 100%); }
+.ct-head, .ct-body { position: relative; }
+.ct-head > *:not(.ct-shape), .ct-body > *:not(.ct-shape) { position: relative; }
+.ct-shape { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.ct-fill { fill: var(--color-surface); }
+.ct-edge, .ct-tear { fill: none; stroke: var(--color-ink); stroke-width: 1.5; stroke-linejoin: round; }
+/* 찢긴 자리: 연한 색 · 가는 선. 위아래 조각이 같은 결이라 붙으면 한 줄로 겹친다 */
+.ct-tear { stroke: var(--color-line-strong); stroke-width: 1; }
+.ct-head { display: flex; align-items: center; gap: 12px; padding: 20px 18px 18px; }
+.ct-icon { flex: none; display: grid; color: var(--color-ink); }
+.ct-title { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; }
+.ct-sub { margin: 3px 0 0; font-size: 11.5px; color: var(--color-ink-soft); }
+.ct-body {
+  display: flex; flex-direction: column; gap: 14px; padding: 18px;
+  transform: translate(0, 9px) rotate(-0.8deg); transform-origin: 0 0; transition: transform 760ms var(--ease-spring);
+}
+.ct-tree { margin: 0; padding: 0; list-style: none; font-size: 11.5px; line-height: 1.95; }
+.ct-tree li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ct-root { font-weight: 700; }
+.ct-branch { color: var(--color-ink-faint); }
+.ct-pill { margin-left: auto; padding: 0 5px; border-radius: var(--radius-pill); background: var(--color-wash-strong); color: var(--color-ink); font: 600 10px/16px var(--font-sans); }
+.ct-pill.make { background: var(--color-ink); color: var(--color-inverse); }
+.ct-keep { margin: -10px 0 0; text-align: right; font-size: 10.5px; color: var(--color-ink-faint); }
+.ct-keep code { font-size: 10.5px; color: var(--color-ink-soft); }
+/* 에이전트도 연결: 카드 전체가 체크 칸 */
+.ct-agent {
+  position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 11px 12px;
+  border: 1px solid var(--color-line); border-radius: var(--radius-s); background: var(--color-bg); cursor: pointer;
+}
+.ct-agent input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ct-agent:has(input:focus-visible) { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.ct-box { width: 15px; height: 15px; display: grid; place-items: center; border: 1.5px solid var(--color-ink); border-radius: var(--radius-s); background: var(--color-ink); color: var(--color-inverse); }
+.ct-agent.off .ct-box { background: transparent; border-color: var(--color-line-strong); color: transparent; }
+.ct-agent-name { display: block; font-size: 12.5px; font-weight: 700; }
+.ct-agent.off .ct-agent-name { color: var(--color-ink-soft); }
+.ct-agent-sub { display: block; margin-top: 1px; font-size: 11px; color: var(--color-ink-soft); }
+.ct-agent-icons { display: flex; gap: 3px; transition: opacity var(--t); }
+.ct-agent-icons > span { width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid var(--color-line); border-radius: var(--radius-s); background: var(--color-surface); color: var(--color-ink); }
+.ct-agent-icons > .primary { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-inverse); }
+.ct-agent.off .ct-agent-icons { opacity: 0.35; }
+.ct-go { height: 36px; }
+/* 붙기: 아랫부분이 돌아와 붙고, 붙은 자리는 연한 선으로 남은 채 잠깐 머문 뒤 사라진다 */
+.connect-ticket.sealed .ct-body { transform: none; }
+.connect-ticket.sealed { pointer-events: none; }
+/* 절취선: 오른쪽이 먼저 닿으므로(아랫부분이 왼쪽 위를 축으로 기울어 있음) 오른쪽 홈부터 왼쪽으로 그려진다 */
+.ct-body > .ct-perf {
+  position: absolute; left: 0; right: 0; top: -1px; height: 0; border-top: 2px dotted var(--color-line-strong);
+  clip-path: inset(-12px -12px -12px calc(100% + 12px));
+}
+.ct-perf::before, .ct-perf::after {
+  content: ""; position: absolute; top: -1px; width: 16px; height: 16px; border: 1.5px solid var(--color-ink); border-radius: 50%;
+  background: var(--color-bg); translate: 0 -50%;
+}
+.ct-perf::before { left: -8px; clip-path: inset(0 0 0 calc(50% - 1px)); }
+.ct-perf::after { right: -8px; clip-path: inset(0 calc(50% - 1px) 0 0); }
+.connect-ticket.sealed .ct-perf { animation: ct-perf 640ms var(--ease-in-out) 600ms forwards; }
+.connect-ticket.sealed .ct-tear { animation: ct-unwave 640ms var(--ease-in-out) 600ms forwards; }
+@keyframes ct-perf { to { clip-path: inset(-12px -12px -12px -12px); } }
+@keyframes ct-unwave { from { clip-path: inset(-4px -1px -4px -1px); } to { clip-path: inset(-4px calc(100% + 1px) -4px -1px); } }
+.connect-ticket.sealed .ct { animation: ct-away 450ms var(--ease-in-out) 1650ms forwards; }
+@keyframes ct-away { to { opacity: 0; transform: scale(0.985); } }
+/* 티켓이 사라진 뒤 담기 화면(연결 표시줄과 바닥을 뺀 나머지)이 서서히 나타난다 */
+.panel.arriving > :not(.conn, .panel-end, .panel-foot) { animation: pp-arrive 600ms var(--ease-out) both; }
+@keyframes pp-arrive { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .ct-body { transform: none; }
+}
