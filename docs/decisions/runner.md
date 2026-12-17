@@ -4,7 +4,7 @@
 
 | 구분 | 내용 |
 | --- | --- |
-| 이슈 | #13(전달 방식), 결정 댓글 2026-12-17 · 구현 #46 |
+| 이슈 | #13(전달 방식), 결정 댓글 2026-12-17 · 구현 #46 · 남은 과제 #51 |
 | 관련 코드 | `apps/runner/`, `apps/extension/lib/runnerHost.ts`, `apps/extension/entrypoints/sidepanel/usePinProof.ts` |
 | 값의 정본 | `apps/runner/src/protocol.mjs`, `packages/shared/src/runner.ts` |
 | 검증 | [러너의 검증](../architecture/runner.md) 과 같음 |
@@ -40,9 +40,16 @@
 
 ## 남은 것
 
-- Mac 의 실제 Chrome 에서 `claude -p` 로 보내기부터 패널 반영까지 확인
+Mac 의 실제 Chrome 에서 보내기 → 처리 → 검수 대기 → 반려까지 확인하고 #13 을 닫았습니다(2026-12-17). 처리 절차는 스킬로 옮기지 않고 `.pinproof/WORKFLOW.md` 를 원본으로 유지합니다.
+
+아래는 #51 에서 다룹니다.
+
 - 헤드리스 실행의 권한 범위(어떤 도구를 미리 허용할지)
-- Windows 지원(Chrome 등록에 레지스트리 필요)
 - 처리 중 진행 상황 보기: `claude -p` 는 끝날 때 결과를 한 번에 내서, 처리 중에는 로그가 거의 비어 있음
 - 처리 중인 요청 멈추기: 패널에 취소가 없어 끝날 때까지 기다리거나 프로세스를 직접 끝내야 함
 - 처리 중 개입: 헤드리스 실행이라 도중에 방향을 바꿀 수 없고, 지금은 검수에서 반려로 바로잡음. 끝난 뒤 `claude --resume <sessionId>` 로 같은 세션을 열 수는 있음
+- 질문 상태: 에이전트가 사용자 답이 필요할 때 패널로 돌려주기
+
+이슈로 올리지 않은 것:
+
+- Windows 지원(Chrome 등록에 레지스트리 필요)
