@@ -99,7 +99,14 @@ export function App() {
           )}
         </div>
       )}
-      <PanelVersion />
+      <footer className="panel-end">
+        <PanelVersion />
+        {bn.connection === 'granted' && bn.runnerInstalled && !bn.runnerLinked && (
+          <button className="btn ghost runner-link" onClick={bn.linkRunner} disabled={bn.runnerLinking} aria-busy={bn.runnerLinking}>
+            에이전트 연결
+          </button>
+        )}
+      </footer>
       <PanelPaste bn={bn} />
     </div>
   );
@@ -285,13 +292,8 @@ function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => v
       {bn.connection === 'none' && bn.runnerInstalled && (
         <label className="check">
           <input type="checkbox" checked={withRunner} onChange={(e) => setWithRunner(e.target.checked)} />
-          러너도 연결
+          에이전트도 연결
         </label>
-      )}
-      {bn.connection === 'granted' && bn.runnerInstalled && !bn.runnerLinked && (
-        <button className="btn ghost runner-link" onClick={bn.linkRunner} disabled={bn.runnerLinking} aria-busy={bn.runnerLinking}>
-          러너 연결
-        </button>
       )}
       {bn.connection === 'prompt' && (
         <div className="conn-actions">

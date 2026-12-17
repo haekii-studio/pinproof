@@ -97,7 +97,7 @@ export function findProject(projectId, { searchRoot = process.env.PINPROOF_SEARC
 /** macOS 폴더 선택 창. 취소하면 null */
 function chooseFolder(folderName) {
   if (process.platform !== 'darwin') return undefined;
-  const prompt = `PinProof 러너에 연결할 "${folderName}" 폴더를 골라 주세요.`.replaceAll('"', '\\"');
+  const prompt = `PinProof 에이전트 연결: "${folderName}" 폴더를 골라 주세요.`.replaceAll('"', '\\"');
   try {
     const out = execFileSync('osascript', ['-e', 'activate', '-e', `POSIX path of (choose folder with prompt "${prompt}")`], { encoding: 'utf8' });
     return out.trim().replace(/\/$/, '');

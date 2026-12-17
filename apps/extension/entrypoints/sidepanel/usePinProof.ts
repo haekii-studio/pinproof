@@ -905,17 +905,17 @@ export function usePinProof() {
     try {
       const reply = await callRunnerHost({ type: 'link', projectId: await ensureProjectId(h), folderName: h.name });
       if (!reply) {
-        say('러너를 부르지 못했습니다. 러너를 설치했는지 확인하세요.', 'warn');
+        say('에이전트를 연결하지 못했습니다. PinProof 업데이트를 다시 실행해 주세요.', 'warn');
       } else if (!reply.ok) {
-        if (!reply.cancelled) say(`러너를 연결하지 못했습니다: ${reply.error}`, 'warn');
+        if (!reply.cancelled) say(`에이전트를 연결하지 못했습니다: ${reply.error}`, 'warn');
       } else {
         setRunnerHost({ installed: true, linked: true });
-        say('러너를 연결했습니다.');
+        say('에이전트를 연결했습니다.');
         // 러너가 켜져 연결 표시를 쓰면 [보내기] 가 나타난다
         window.setTimeout(() => void refreshRecords(), 2000);
       }
     } catch (e) {
-      say(`러너를 연결하지 못했습니다: ${String(e)}`, 'warn');
+      say(`에이전트를 연결하지 못했습니다: ${String(e)}`, 'warn');
     } finally {
       setRunnerLinking(false);
     }
