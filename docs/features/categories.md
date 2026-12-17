@@ -15,14 +15,14 @@
 - `cat-pick`: 드롭다운에서 고르거나, 상자 머리의 [여기에 담기]로 담을 곳을 바꾼다
 - `cat-rename`: 연필로 이름을 바꾸면 목록과 그 카테고리의 항목 md 가 함께 바뀐다
 - `cat-delete`: 빈 카테고리는 바로 지우고, 대기 항목이 있으면 한 번 묻는다
-- `cat-move`: 항목을 펼쳐 카테고리를 골라 [이동]으로 옮긴다
+- `cat-move`: 항목을 펼친 버튼 줄의 카테고리 칩(지금 카테고리를 보여 줌)에서 다른 카테고리를 고르면 바로 옮긴다
 
 ## How to get to it (user POV)
 
 - 패널 위쪽 바구니 아이콘 옆 [담을 곳] 드롭다운(`.cat-trigger`)
 - 드롭다운의 줄마다 있는 연필(이름 바꾸기) · 휴지통(삭제), 맨 아래 [새 카테고리]
 - 카테고리 상자 머리의 [여기에 담기]
-- 펼친 항목의 카테고리 선택과 [이동]
+- 펼친 항목 버튼 줄의 카테고리 칩
 
 ## Driving it with verify-pinproof harness
 
@@ -36,7 +36,7 @@ Preconditions:
 - **고르기.** 드롭다운에서 `.cat-opt-pick` 중 `.cat-opt-name` 이 그 이름인 것을 누른다. 또는 `h.panel.locator('.cat', { has: h.panel.locator('.cat-name', { hasText: '이름' }) }).getByRole('button', { name: '여기에 담기' })`.
 - **이름 바꾸기.** 드롭다운을 열고 `getByRole('button', { name: '"버그" 이름 바꾸기' })` → `h.panel.getByLabel('바꿀 이름').fill('UI 버그')` → `getByRole('button', { name: '바꾸기', exact: true })`. 그 카테고리 항목 md 에 `category: "UI 버그"` 가 있다.
 - **삭제.** 드롭다운에서 `getByRole('button', { name: '"UI 버그" 삭제' })`. 대기 항목이 있으면 `h.dialogs.messages` 에 `"UI 버그" 카테고리와 대기 항목 1개를 삭제할까요?` 가 남는다. 취소를 볼 때는 `h.dialogs.answer = false` 로 누른 뒤 `true` 로 되돌린다.
-- **옮기기.** 항목 줄의 `.ev-head` 를 눌러 펼치고 `.move-to` 에서 `selectOption('버그')` 뒤 `.move-go` 를 누른다.
+- **옮기기.** 항목 줄의 `.ev-head` 를 눌러 펼치고 `.move-to` 의 값이 지금 카테고리인지 보고 `selectOption('버그')` 하면 바로 옮겨진다.
 
 이 기능은 아직 헬퍼 여정이 없다. 위 조작은 run.mjs 의 `// ---------- 카테고리 ----------` 와 `// ---------- 카테고리 옮기기 · 여기에 담기 · 이름 바꾸기 · 삭제 ----------` 구역에서 통과한 것이다.
 

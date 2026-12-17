@@ -742,6 +742,23 @@ export function usePinProof() {
     [categoryTargets, markSent, say],
   );
 
+  /** 항목 하나만 러너에 보낸다. 요청의 카테고리는 그 항목의 카테고리 */
+  const sendItem = useCallback(
+    async (id: number) => {
+      const h = handleRef.current;
+      const item = modelsRef.current.get(id);
+      if (!h || !item) return;
+      try {
+        await writeRunnerRequest(h, newRunnerRequest([itemFileName(id)], item.category));
+      } catch (e) {
+        say(`보내지 못했습니다: ${String(e)}`, 'warn');
+        return;
+      }
+      if (await markSent([id])) say(`#${padId(id)} 를 보냈습니다.`);
+    },
+    [markSent, say],
+  );
+
   // 러너가 요청을 끝내면 한 번 알린다. 패널을 처음 열었을 때 이미 끝나 있던 요청은 알리지 않는다
   useEffect(() => {
     const seen = requestStates.current;
@@ -1163,6 +1180,7 @@ export function usePinProof() {
     copyItem,
     copyCategory,
     sendCategory,
+    sendItem,
     /** 러너가 켜져 있어 [보내기] 를 쓸 수 있는지 */
     runnerReady: isRunnerReady(runnerStatus),
     runnerAgent: runnerStatus?.agent,
@@ -1173,6 +1191,7 @@ export function usePinProof() {
     linkRunner,
     /** 이 카테고리에서 러너가 아직 끝내지 않은 요청 */
     runnerPending: (name: string) => runnerRequests.find((r) => r.category === name && (r.state === 'queued' || r.state === 'running')),
+    runnerPendingItem: (id: number) => runnerRequests.find((r) => r.items.includes(itemFileName(id)) && (r.state === 'queued' || r.state === 'running')),
     addPasted,
     goTo,
     locate,

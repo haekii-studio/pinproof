@@ -187,42 +187,58 @@
 .ev-del:hover { background: var(--color-wash-strong); color: var(--color-ink); }
 .ev.fresh .ev-head { animation: pp-fresh 1.6s ease-out; }
 @keyframes pp-fresh { 0% { background: rgb(var(--ink-rgb) / 0.24); } 100% { background: var(--color-wash-strong); } }
-.ev-body { display: flex; flex-direction: column; gap: 6px; margin: 6px 6px 10px 34px; }
+/* 펼친 항목: 메모 → 증거(스크린샷 + 대상) → 위치 정보 → 행동 한 줄 → 기록 순으로 진하기를 낮춘다 */
+.ev-body { display: flex; flex-direction: column; gap: 10px; margin: 8px 6px 12px 34px; }
+.ev-memo { font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--color-ink); }
 
-.target { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ev-evidence { display: flex; flex-direction: column; min-width: 0; }
+.ev-evidence.with-thumb { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; align-items: start; }
+.target { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.target-name { color: var(--color-ink); font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.target-texts { color: var(--color-ink-soft); font-size: 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.sum { color: var(--color-ink-soft); font-size: 12px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .target-page { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 11px; color: var(--color-ink-soft); }
 .target-page .mono { font-size: 11px; color: var(--color-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
-.target-page-label { flex: none; font-size: 11px; color: var(--color-ink-faint); }
 .target-page-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--color-ink-faint); }
-.target-name { color: var(--color-ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.target-comp { color: var(--color-ink); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.target-texts { color: var(--color-ink-soft); font-size: 11px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.target-sel { color: var(--color-ink-faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.paste-img { width: 100%; max-height: 220px; object-fit: contain; object-position: left top; border-radius: var(--radius-s); border: 1px solid var(--color-line); margin-top: 2px; background: var(--color-surface); }
-.paste-text { margin: 2px 0 0; max-height: 120px; overflow: auto; white-space: pre-wrap; word-break: break-all; font: 11px/1.4 var(--font-mono); color: var(--color-ink-soft); }
-.sum { color: var(--color-ink-soft); font-size: 12px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.thumb { width: 112px; height: 56px; object-fit: cover; object-position: top left; border-radius: var(--radius-s); border: 1px solid var(--color-line); cursor: zoom-in; }
+.thumb { width: 88px; height: 54px; object-fit: cover; object-position: top left; border-radius: var(--radius-s); border: 1px solid var(--color-line); background: var(--color-surface); cursor: zoom-in; }
 .shot { width: 100%; border-radius: var(--radius-s); border: 1px solid var(--color-line); cursor: zoom-out; }
-.ev-note { font-size: 12px; padding: 4px 8px; }
-.ev-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
-.ev-actions button { white-space: nowrap; }
-.ev-actions .go-page { display: inline-flex; align-items: center; gap: 3px; }
-/* 옮기기: 옮길 곳 선택 칸(기본값 카테고리 없음/작성 중 기록) + [이동] */
-.move { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; min-width: 0; }
-.ev-actions .move-go {
-  height: 24px; padding: 0 10px; border: 1px solid var(--color-line); border-radius: var(--radius-s);
-  background: transparent; color: var(--color-ink); font-weight: 500; transition: border-color var(--t), background var(--t);
+.paste-img { width: 100%; max-height: 220px; object-fit: contain; object-position: left top; border-radius: var(--radius-s); border: 1px solid var(--color-line); background: var(--color-surface); }
+.paste-text { margin: 0; max-height: 120px; overflow: auto; white-space: pre-wrap; word-break: break-all; font: 11px/1.4 var(--font-mono); color: var(--color-ink-soft); }
+
+/* 위치 정보: 에이전트가 쓰는 값이라 가장 옅게 */
+.ev-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.target-sel, .target-comp { color: var(--color-ink-faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ev-note { font-size: 13px; font-weight: 600; padding: 6px 8px; min-height: calc(1lh + 14px); color: var(--color-ink); background: var(--color-surface); }
+
+/* 행동 한 줄: 왼쪽은 항목 다루기(페이지 · 카테고리), 오른쪽은 넘기기(복사 · 보내기) */
+.ev-actions { display: flex; align-items: center; gap: 4px; padding-top: 10px; border-top: 1px solid var(--color-line); min-width: 0; }
+.ev-actions .chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; min-width: 0;
+  border: 1px solid var(--color-line); border-radius: var(--radius-s); background: var(--color-surface);
+  color: var(--color-ink); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: border-color var(--t), background var(--t);
 }
-.ev-actions .move-go:hover { border-color: var(--color-ink); background: var(--color-wash); }
-/* 지우기: 빨강 대신 잉크 + 밑줄 */
-.ev-actions .danger:hover, .link.danger:hover, .rec-actions .danger:hover { color: var(--color-ink); text-decoration: underline; text-underline-offset: 2px; }
+.ev-actions .chip:hover { border-color: var(--color-ink-faint); background: var(--color-wash); }
+.ev-actions .chip svg { flex: none; color: var(--color-ink-soft); }
+.ev-actions .chip:disabled { cursor: default; opacity: 0.5; }
+.ev-actions .chip.danger:hover { border-color: var(--color-ink); }
+/* 카테고리 옮기기: 칩 모양의 선택 칸. 고르면 바로 옮긴다 */
+.ev-actions .chip.move { position: relative; padding: 0; cursor: default; }
 .move-to {
-  max-width: 130px; height: 24px; padding: 0 4px; border: 1px solid var(--color-line); border-radius: var(--radius-s);
-  background: var(--color-wash); color: var(--color-ink-soft); font-size: 12px; cursor: pointer; transition: border-color var(--t), color var(--t);
+  appearance: none; height: 100%; max-width: 132px; padding: 0 24px 0 8px; border: 0; background: transparent;
+  color: var(--color-ink); font: inherit; font-size: 12px; font-weight: 600; text-overflow: ellipsis; cursor: pointer; outline: none;
 }
-.move-to:hover, .move-to:focus { border-color: var(--color-ink-faint); color: var(--color-ink); outline: none; }
-.ev-actions button, .rec-actions button, .link { padding: 0; border: 0; background: none; color: var(--color-ink-soft); font-size: 12px; cursor: pointer; }
-.ev-actions button:hover, .rec-actions button:hover, .link:hover { color: var(--color-ink); }
+.ev-actions .chip.move svg { position: absolute; right: 7px; pointer-events: none; }
+.ev-actions .chip.move:focus-within { border-color: var(--color-ink); }
+.ev-pass { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.ev-pass .btn.icon { width: 28px; height: 26px; padding: 0; margin: 0; display: inline-grid; place-items: center; }
+
+
+/* 지우기: 빨강 대신 잉크 + 밑줄 */
+.link.danger:hover, .rec-actions .danger:hover { color: var(--color-ink); text-decoration: underline; text-underline-offset: 2px; }
+.rec-actions button, .link { padding: 0; border: 0; background: none; color: var(--color-ink-soft); font-size: 12px; cursor: pointer; }
+.rec-actions button:hover, .link:hover { color: var(--color-ink); }
 .net summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 12px; color: var(--color-ink-soft); list-style: none; }
 .net summary::-webkit-details-marker { display: none; }
 .net-row { font-size: 11px; color: var(--color-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

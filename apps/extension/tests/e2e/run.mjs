@@ -693,10 +693,9 @@ try {
   const dataCat = panel.locator('.cat', { has: panel.locator('.cat-name', { hasText: '데이터 정합성' }) });
   const first = dataCat.locator('.ev').first();
   if ((await first.locator('.ev-head').getAttribute('aria-expanded')) !== 'true') await first.locator('.ev-head').click();
-  check((await first.locator('.move-to').inputValue()) === '카테고리 없음', '옮길 카테고리 기본값은 첫 다른 카테고리');
-  await first.locator('.move-to').selectOption('버그');
+  check((await first.locator('.move-to').inputValue()) === '데이터 정합성', '카테고리 칩은 지금 카테고리를 보여 줌');
   await first.screenshot({ path: path.join(outDir, 'panel-move-to.png') });
-  await first.locator('.move-go').click();
+  await first.locator('.move-to').selectOption('버그'); // 고르면 바로 옮긴다
   await panel.waitForTimeout(600);
   check((await item(1)).includes('category: "버그"') && (await current.locator('.ev .num').allTextContents()).join(',') === '1', '카테고리 옮기기: frontmatter 한 줄 + 목록 이동');
   await dataCat.getByRole('button', { name: '여기에 담기' }).click();

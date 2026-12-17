@@ -645,27 +645,19 @@ function componentLine(ev: Evidence): string | null {
 function PageLine({ ev }: { ev: Evidence }) {
   return (
     <div className="target-page" title={ev.url}>
-      <span className="target-page-label">페이지</span>
       <span className="mono">{pagePath(ev.url)}</span>
       {ev.pageTitle && <span className="target-page-title">· {ev.pageTitle}</span>}
     </div>
   );
 }
 
-/** 담은 대상이 무엇인지: 페이지 경로·제목, 요소 이름(태그 + 글자/aria-label), 컴포넌트·소스 위치, selector */
+/** 담은 대상이 무엇인지: 요소 이름(태그 + 글자/aria-label) 또는 영역 · 붙여넣기, 그 글자, 페이지 */
 function Target({ ev }: { ev: Evidence }) {
   if (ev.kind === 'paste') {
     return (
       <div className="target">
-        <PageLine ev={ev} />
         {ev.screenshot && <img className="paste-img" src={ev.screenshot} alt="붙여넣은 이미지" />}
         {ev.pastedText && <pre className="paste-text">{ev.pastedText.slice(0, 600)}</pre>}
-      </div>
-    );
-  }
-  if (ev.kind === 'network') {
-    return (
-      <div className="target">
         <PageLine ev={ev} />
       </div>
     );
@@ -673,7 +665,6 @@ function Target({ ev }: { ev: Evidence }) {
   if (ev.kind === 'region') {
     return (
       <div className="target">
-        <PageLine ev={ev} />
         <div className="target-name">
           {ev.rect?.width}×{ev.rect?.height} 영역 · 안쪽 요소 {ev.children?.length ?? 0}개
         </div>
@@ -682,7 +673,27 @@ function Target({ ev }: { ev: Evidence }) {
             {ev.regionTexts.join(' · ')}
           </div>
         )}
-        {ev.children?.slice(0, 3).map((c, i) => (
+        <PageLine ev={ev} />
+      </div>
+    );
+  }
+  const sum = evidenceSummary(ev);
+  return (
+    <div className="target">
+      {ev.kind !== 'network' && <div className="target-name mono">&lt;{ev.label ?? ev.tag}&gt;</div>}
+      {sum && <div className="sum">{sum}</div>}
+      <PageLine ev={ev} />
+    </div>
+  );
+}
+
+/** 에이전트가 쓰는 위치 정보: 컴포넌트 · 소스 위치, selector, 영역 안쪽 요소 */
+function TargetMeta({ ev }: { ev: Evidence }) {
+  if (ev.kind === 'region') {
+    if (!ev.children?.length) return null;
+    return (
+      <div className="ev-meta">
+        {ev.children.slice(0, 3).map((c, i) => (
           <div key={i} className="target-sel mono">
             &lt;{c.tag}&gt; {c.text}
           </div>
@@ -691,16 +702,15 @@ function Target({ ev }: { ev: Evidence }) {
     );
   }
   const comp = componentLine(ev);
+  if (!comp && !ev.selector) return null;
   return (
-    <div className="target">
-      <PageLine ev={ev} />
-      <div className="target-name mono">&lt;{ev.label ?? ev.tag}&gt;</div>
-      {comp && <div className="target-comp mono">{comp}</div>}
+    <div className="ev-meta">
       {ev.selector && (
         <div className="target-sel mono" title={ev.selector}>
           {ev.selector}
         </div>
       )}
+      {comp && <div className="target-comp mono">{comp}</div>}
     </div>
   );
 }
@@ -751,10 +761,10 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
   const ev = item?.evidence ?? null;
   const fresh = !!ev && ev.uid === bn.freshUid;
   const [shot, setShot] = useState(false);
-  /** 옮길 카테고리. 목록이 바뀌어 없어졌으면 첫 항목으로 */
-  const moves = bn.categories.filter((c) => c !== s.category);
-  const [picked, setMoveTo] = useState<string | null>(null);
-  const moveTo = picked && moves.includes(picked) ? picked : (moves[0] ?? '');
+  // 에이전트가 연결돼 있으면 [복사] 옆에 [보내기] 를 더하고 둘 다 아이콘으로 줄인다(카테고리 머리와 같은 규칙)
+  const runner = mode === 'mine' && bn.runnerReady;
+  const pending = runner ? bn.runnerPendingItem(s.id) : undefined;
+  const agent = bn.runnerAgent ?? '에이전트';
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (fresh) rowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -799,13 +809,33 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
       </div>
       {open && (
         <div className="ev-body">
-          <div className="ev-dates">
-            발견 {s.created ? shortStamp(s.created) : '—'} · {s.sent ? `넘김 ${shortStamp(s.sent)}` : '넘기기 전'}
-          </div>
+          {editable ? (
+            <textarea
+              className="ev-note"
+              rows={1}
+              value={ev!.note}
+              placeholder="메모 (선택)"
+              onKeyDown={(e) => {
+                // 항목 md 에 한 줄로 들어가는 메모라 Enter 로 줄을 나누지 않는다(긴 글은 칸 안에서 자동 줄바꿈)
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault();
+              }}
+              onChange={(e) => bn.updateNote(s.id, e.target.value.replace(/\s*\n\s*/g, ' '))}
+            />
+          ) : (
+            note && <div className="ev-memo">{note}</div>
+          )}
           {ev ? (
             <>
-              <Target ev={ev} />
-              {ev.kind !== 'paste' && evidenceSummary(ev) && <div className="sum">{evidenceSummary(ev)}</div>}
+              {shot && ev.screenshot ? (
+                <img className="shot" src={ev.screenshot} alt="스크린샷" onClick={() => setShot(false)} title="작게 보기" />
+              ) : (
+                <div className={`ev-evidence ${ev.screenshot && ev.kind !== 'paste' ? 'with-thumb' : ''}`}>
+                  {ev.screenshot && ev.kind !== 'paste' && (
+                    <img className="thumb" src={ev.screenshot} alt="스크린샷" onClick={() => setShot(true)} title="스크린샷 크게 보기" />
+                  )}
+                  <Target ev={ev} />
+                </div>
+              )}
               {ev.kind === 'network' && (
                 <details className="net">
                   <summary>
@@ -820,15 +850,12 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
                   ))}
                 </details>
               )}
-              {ev.screenshot && ev.kind !== 'paste' && (
-                <img className={shot ? 'shot' : 'thumb'} src={ev.screenshot} alt="스크린샷" onClick={() => setShot(!shot)} title={shot ? '작게 보기' : '스크린샷 크게 보기'} />
-              )}
+              <TargetMeta ev={ev} />
             </>
           ) : (
             <div className="target">
               {s.page && (
                 <div className="target-page">
-                  <span className="target-page-label">페이지</span>
                   <span className="mono">{s.page}</span>
                 </div>
               )}
@@ -839,59 +866,71 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
               </p>
             </div>
           )}
-          {editable ? (
-            <textarea
-              className="ev-note"
-              rows={2}
-              value={ev!.note}
-              placeholder="메모 (선택)"
-              onKeyDown={(e) => {
-                // 항목 md 에 한 줄로 들어가는 메모라 Enter 로 줄을 나누지 않는다(긴 글은 칸 안에서 자동 줄바꿈)
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault();
-              }}
-              onChange={(e) => bn.updateNote(s.id, e.target.value.replace(/\s*\n\s*/g, ' '))}
-            />
-          ) : (
-            note && ev && <div className="sum">메모 · {note}</div>
-          )}
           <div className="ev-actions">
             {mode === 'mine' && ev?.selector && (
-              <button className="go-page" onClick={() => bn.goTo(ev)} title="이 항목을 담은 화면으로 가서 그 요소를 찾아 반짝입니다">
-                해당 페이지로 이동
-                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M4.5 2.5h5v5M9.5 2.5L3 9" />
-                </svg>
+              <button className="chip go-page" onClick={() => bn.goTo(ev)} title="이 항목을 담은 화면으로 가서 그 요소를 찾아 반짝입니다">
+                <Icon name="go" size={13} />
+                페이지
               </button>
             )}
-            {mode !== 'archived' && (
-              <button disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 넘기는 프롬프트 복사'}>
-                프롬프트 복사
-              </button>
-            )}
-            {mode === 'archived' && (
-              <>
-                <button onClick={() => bn.restoreItem(s.id)} title="다시 대기 항목으로">
-                  되돌리기
-                </button>
-                <button className="danger" onClick={() => bn.removeItem(s.id, true)}>
-                  삭제
-                </button>
-              </>
-            )}
-            {editable && moves.length > 0 && (
-              <span className="move">
-                <select className="move-to" disabled={saving} value={moveTo} aria-label="옮길 카테고리" onChange={(e) => setMoveTo(e.target.value)}>
-                  {moves.map((c) => (
+            {editable && bn.categories.length > 1 && (
+              <span className="chip move" aria-busy={saving || undefined}>
+                <select
+                  className="move-to"
+                  disabled={saving}
+                  value={s.category}
+                  aria-label="카테고리 옮기기"
+                  title={saving ? SAVING_HINT : '다른 카테고리를 고르면 바로 옮깁니다'}
+                  onChange={(e) => bn.moveItemTo(s.id, e.target.value)}
+                >
+                  {bn.categories.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
                   ))}
                 </select>
-                <button className="move-go" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.moveItemTo(s.id, moveTo)} title={saving ? SAVING_HINT : undefined}>
-                  이동
-                </button>
+                <Icon name="chevron" size={12} />
               </span>
             )}
+            {mode === 'archived' ? (
+              <>
+                <button className="chip" onClick={() => bn.restoreItem(s.id)} title="다시 대기 항목으로">
+                  <Icon name="back" size={13} />
+                  되돌리기
+                </button>
+                <button className="chip danger" onClick={() => bn.removeItem(s.id, true)}>
+                  <Icon name="trash" size={13} />
+                  삭제
+                </button>
+              </>
+            ) : (
+              <span className="ev-pass">
+                {runner ? (
+                  <>
+                    <button className="btn icon item-copy" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 프롬프트로 복사합니다'} aria-label="프롬프트 복사">
+                      <Icon name="copy" size={15} />
+                    </button>
+                    <button
+                      className="btn icon primary item-send"
+                      disabled={saving || !!pending}
+                      aria-busy={saving || !!pending || undefined}
+                      onClick={() => bn.sendItem(s.id)}
+                      title={saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다` : `이 항목만 ${agent}에게 보냅니다`}
+                      aria-label={`${agent}에게 보내기`}
+                    >
+                      <Icon name="send" size={15} />
+                    </button>
+                  </>
+                ) : (
+                  <button className="chip item-copy" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 프롬프트로 복사합니다'}>
+                    프롬프트 복사
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
+          <div className="ev-dates">
+            발견 {s.created ? shortStamp(s.created) : '—'} · {s.sent ? `넘김 ${shortStamp(s.sent)}` : '넘기기 전'}
           </div>
         </div>
       )}
