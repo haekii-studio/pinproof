@@ -32,6 +32,11 @@ const run = (command) => {
 };
 const versionOf = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).version : '없음');
 
+// 클라우드 세션의 컨테이너에서 빌드해도 사용자 컴퓨터의 Chrome 에는 반영되지 않는다
+if (process.env.CLAUDE_CODE_REMOTE === 'true') {
+  stop('클라우드 세션에서는 빌드하지 않습니다. Chrome 이 돌아가는 컴퓨터의 저장소 폴더에서 실행하세요.');
+}
+
 const branch = read('git branch --show-current');
 if (branch !== 'main') stop(`지금 브랜치가 main 이 아닙니다(${branch || '브랜치 없음'}).`);
 const changes = read('git status --porcelain');
@@ -51,3 +56,6 @@ const hasCommit = fs.readdirSync(chunks).some((file) => fs.readFileSync(path.joi
 if (built !== version || !hasCommit) stop(`빌드 결과가 소스와 다릅니다. 소스 ${version} · ${commit}, 빌드 ${built}`);
 
 console.log(`\n이전 빌드: ${before}\n새 빌드: ${version} · ${commit}\n폴더: ${out}`);
+if (before === '없음') {
+  console.log('\n처음 빌드했습니다. chrome://extensions 에서 개발자 모드를 켜고 "압축해제된 확장 프로그램 로드" 로 위 폴더를 고르세요.');
+}
