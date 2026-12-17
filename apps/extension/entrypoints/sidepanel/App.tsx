@@ -920,26 +920,19 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
               </>
             ) : (
               <span className="ev-pass">
-                {runner ? (
-                  <>
-                    <button className="btn icon item-copy" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 프롬프트로 복사합니다'} aria-label="프롬프트 복사">
-                      <Icon name="copy" size={14} />
-                    </button>
-                    <button
-                      className="btn icon primary item-send"
-                      disabled={saving || !!pending}
-                      aria-busy={saving || !!pending || undefined}
-                      onClick={() => bn.sendItem(s.id)}
-                      title={saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다` : `이 항목만 ${agent}에게 보냅니다`}
-                      aria-label={`${agent}에게 보내기`}
-                    >
-                      <Icon name="send" size={14} />
-                    </button>
-                  </>
-                ) : (
-                  <button className="chip item-copy" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 프롬프트로 복사합니다'} aria-label="프롬프트 복사">
-                    프롬프트
-                    <Icon name="copy" size={12} />
+                <button className="btn icon item-copy" disabled={saving} aria-busy={saving || undefined} onClick={() => bn.copyItem(s.id)} title={saving ? SAVING_HINT : '이 항목만 프롬프트로 복사합니다'} aria-label="프롬프트 복사">
+                  <Icon name="copy" size={13} />
+                </button>
+                {runner && (
+                  <button
+                    className="btn icon primary item-send"
+                    disabled={saving || !!pending}
+                    aria-busy={saving || !!pending || undefined}
+                    onClick={() => bn.sendItem(s.id)}
+                    title={saving ? SAVING_HINT : pending ? `${agent}가 처리하고 있습니다` : `이 항목만 ${agent}에게 보냅니다`}
+                    aria-label={`${agent}에게 보내기`}
+                  >
+                    <Icon name="send" size={13} />
                   </button>
                 )}
               </span>
