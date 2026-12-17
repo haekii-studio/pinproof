@@ -119,7 +119,7 @@
 .cat-head::before { left: -9px; clip-path: inset(0 0 0 calc(50% - 1px)); }
 .cat-head::after { right: -9px; clip-path: inset(0 calc(50% - 1px) 0 0); }
 .cat-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.cat-head .cat-copy { height: 26px; padding: 0 10px; margin-left: auto; font-size: 12px; flex: none; }
+.cat-head .cat-copy { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; margin-left: auto; font-size: 12px; flex: none; }
 /* 러너가 연결되면 [복사] · [보내기] 를 아이콘 버튼 둘로 */
 .cat-head .cat-acts { display: inline-flex; gap: 4px; margin-left: auto; flex: none; }
 .cat-head .cat-acts .btn.icon { width: 26px; height: 26px; padding: 0; margin: 0; display: inline-grid; place-items: center; }
@@ -235,9 +235,9 @@
 .ev-actions .go-page {
   flex: none; height: 26px; margin-right: 6px; padding: 0 2px; border: 0; background: none;
   color: var(--color-ink-faint); font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer;
-  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 2px; transition: color var(--t), text-decoration-color var(--t);
+  text-decoration: underline; text-underline-offset: 2px; transition: color var(--t);
 }
-.ev-actions .go-page:hover { color: var(--color-ink-soft); text-decoration-color: currentColor; }
+.ev-actions .go-page:hover { color: var(--color-ink-soft); }
 .ev-pass { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 .ev-pass .btn.icon { width: 28px; height: 26px; padding: 0; margin: 0; display: inline-grid; place-items: center; }
 

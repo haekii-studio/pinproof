@@ -561,8 +561,16 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
             </button>
           </span>
         ) : (
-          <button className={`btn cat-copy ${strong}`} disabled={empty || saving} aria-busy={saving || undefined} onClick={() => bn.copyCategory(name)} title={copyHint}>
-            {fresh > 0 || empty ? `프롬프트 복사${fresh > 0 ? ` (새 ${fresh})` : ''}` : '프롬프트 다시 복사'}
+          <button
+            className={`btn cat-copy ${strong}`}
+            disabled={empty || saving}
+            aria-busy={saving || undefined}
+            onClick={() => bn.copyCategory(name)}
+            title={copyHint}
+            aria-label={fresh > 0 || empty ? `프롬프트 복사${fresh > 0 ? ` (새 ${fresh})` : ''}` : '프롬프트 다시 복사'}
+          >
+            {fresh > 0 ? `프롬프트 (새 ${fresh})` : '프롬프트'}
+            <Icon name="copy" size={13} />
           </button>
         )}
       </div>
