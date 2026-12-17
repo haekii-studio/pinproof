@@ -57,7 +57,7 @@ git clone https://github.com/haekii-studio/pinproof.git ~/pinproof
 node .claude/skills/update-pinproof/scripts/update-local.mjs
 ```
 
-pull, 필요할 때의 `npm ci`, 빌드, 버전과 커밋 확인, 러너의 Chrome 등록(`install-host`)까지 한 번에 한다. 러너 등록이 실패해도 확장프로그램 빌드는 쓸 수 있다(출력의 `러너` 줄). 클라우드 세션에서 실행하면 빌드하지 않고 멈춘다. `중단:` 으로 끝나면 이유를 알리고 어떻게 할지 묻는다. 사용자의 변경을 치우거나 브랜치를 바꿔서 통과시키지 않는다.
+최신 main 받기(fetch 뒤 빨리 감기), 필요할 때의 `npm ci`, 빌드, 버전과 커밋 확인, 러너의 Chrome 등록(`install-host`)까지 한 번에 한다. 러너 등록이 실패해도 확장프로그램 빌드는 쓸 수 있다(출력의 `러너` 줄). 클라우드 세션에서 실행하면 빌드하지 않고 멈춘다. `중단:` 으로 끝나면 이유를 알리고 어떻게 할지 묻는다. 사용자의 변경을 치우거나 브랜치를 바꿔서 통과시키지 않는다.
 
 ### 3. Chrome 에서 할 일을 알린다
 

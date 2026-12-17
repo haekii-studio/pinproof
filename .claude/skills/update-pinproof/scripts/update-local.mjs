@@ -43,7 +43,10 @@ const changes = read('git status --porcelain');
 if (changes) stop(`커밋하지 않은 변경이 있습니다.\n${changes}`);
 
 const before = versionOf(path.join(out, 'manifest.json'));
-run('git pull --ff-only origin main');
+// pull 대신 fetch + merge: pull 은 사용자의 git 설정(branch.main.merge 가 여럿인 경우 등)에 따라
+// "Cannot fast-forward to multiple branches" 로 멈출 수 있다. 원격 main 하나만 받아 그것으로만 빨리 감기한다
+run('git fetch origin +refs/heads/main:refs/remotes/origin/main');
+run('git merge --ff-only refs/remotes/origin/main');
 // 직접 pull 해 둔 경우도 있으므로 이번 pull 의 변경 대신 설치된 패키지가 잠금 파일과 맞는지 본다
 if (!succeeds('npm ls --all')) run('npm ci');
 run('npm run build:ext');
