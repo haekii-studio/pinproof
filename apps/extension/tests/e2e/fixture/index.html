@@ -10,6 +10,7 @@
       table { border-collapse: collapse; margin-top: 16px; }
       td, th { border: 1px solid #ddd; padding: 4px 10px; }
       .help { margin-top: 16px; color: #555; }
+      .locked { user-select: none; -webkit-user-select: none; }
     </style>
   </head>
   <body>
@@ -21,8 +22,19 @@
     </div>
     <p class="help" id="help">미설치 VM 목록 조회에 실패했습니다. 권한을 확인하세요.</p>
     <div id="list"></div>
+    <p class="locked" id="locked-css">선택을 막아 둔 관리 화면 라벨입니다</p>
+    <p id="locked-js">스크립트로 선택을 막아 둔 표 머리글입니다</p>
     <script>
       const route = location.pathname;
+      // 스크립트로 글자 선택을 막는 페이지 흉내. 막은 횟수를 세어 텍스트 모드가 끝나면 다시 막는지 본다
+      window.__lockHits = 0;
+      const lockedJs = document.getElementById('locked-js');
+      for (const t of ['selectstart', 'mousedown']) {
+        lockedJs.addEventListener(t, (e) => {
+          window.__lockHits++;
+          e.preventDefault();
+        });
+      }
       fetch('/api/nodes')
         .then((r) => r.json())
         .then((data) => {

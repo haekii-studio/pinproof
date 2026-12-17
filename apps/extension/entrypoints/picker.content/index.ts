@@ -36,6 +36,9 @@ import { recapture } from './recapture';
 import { Toolbar } from './toolbar';
 import { OverlayLayer } from './layer';
 
+/** 텍스트 모드 동안 페이지 핸들러에 닿지 않게 하는 이벤트. 글자 선택을 막는 데 흔히 쓰인다 */
+const SELECT_GUARDS = ['selectstart', 'mousedown', 'dragstart'] as const;
+
 export default defineContentScript({
   matches: ['http://localhost/*', 'http://127.0.0.1/*'],
   runAt: 'document_idle',
@@ -125,6 +128,8 @@ class Picker {
   private dropUid: string | null = null;
 
   private mode: PickMode | null = null;
+  /** 텍스트 모드 동안만 붙이는, 페이지의 선택 막기를 푸는 시트. CSSOM 이라 페이지 CSP 에 막히지 않는다 */
+  private unlockSheet: CSSStyleSheet | null = null;
   private interaction: 'select' | 'page' = 'select';
   private pointer: { x: number; y: number } | null = null;
   private current: Element | null = null;
@@ -394,6 +399,7 @@ class Picker {
       window.addEventListener('blur', this.onWindowBlur);
     } else if (mode === 'text') {
       window.addEventListener('mouseup', this.onTextUp, true);
+      this.unlockSelection();
     } else {
       this.catcher.hidden = false;
     }
@@ -409,6 +415,7 @@ class Picker {
       window.removeEventListener(t, this.onBlock, true);
     }
     window.removeEventListener('mouseup', this.onTextUp, true);
+    this.relockSelection();
     window.removeEventListener('keydown', this.onKey, true);
     window.removeEventListener('keyup', this.onKeyUp, true);
     window.removeEventListener('blur', this.onWindowBlur);
@@ -425,6 +432,36 @@ class Picker {
     this.toolbar.setMode(null);
     if (notify) this.send({ type: 'bn:mode', mode: null }).catch(() => {});
   }
+
+  /**
+   * 텍스트 모드 동안 `user-select: none` 과 JS 의 선택 막기(selectstart · mousedown 의 preventDefault)를 푼다.
+   * 스타일은 레이아웃에 닿지 않는 속성만 바꾸고, 모드를 끄면 시트와 리스너를 떼어 페이지가 원래대로 돌아온다.
+   */
+  private unlockSelection() {
+    if (!this.unlockSheet) {
+      this.unlockSheet = new CSSStyleSheet();
+      this.unlockSheet.replaceSync('* { user-select: text !important; -webkit-user-select: text !important; -webkit-user-drag: none !important; }');
+    }
+    if (!document.adoptedStyleSheets.includes(this.unlockSheet)) {
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, this.unlockSheet];
+    }
+    for (const t of SELECT_GUARDS) window.addEventListener(t, this.onSelectGuard, true);
+  }
+
+  private relockSelection() {
+    const sheet = this.unlockSheet;
+    if (sheet && document.adoptedStyleSheets.includes(sheet)) {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+    }
+    for (const t of SELECT_GUARDS) window.removeEventListener(t, this.onSelectGuard, true);
+  }
+
+  /** 페이지 핸들러가 선택을 막지 못하게 캡처 단계에서 전파를 끊는다. 툴바 · 팝오버 안의 이벤트는 그대로 둔다 */
+  private onSelectGuard = (e: Event) => {
+    if (e.composedPath().includes(this.host)) return;
+    if (e.type === 'mousedown' && (e as MouseEvent).button !== 0) return;
+    e.stopImmediatePropagation();
+  };
 
   private targetFrom(e: Event): Element | null {
     const path = e.composedPath();
