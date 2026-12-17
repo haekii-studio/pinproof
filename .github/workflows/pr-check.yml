@@ -31,6 +31,10 @@ jobs:
       - name: 로컬 퍼스트 검사
         run: node .github/scripts/check-local-first.mjs
 
+      # 문서의 링크 · 저장소 경로 · 틀이 맞는지 본다(docs/README.md "문서 틀")
+      - name: 문서 검사
+        run: node .github/scripts/check-docs.mjs
+
       - name: 설치
         run: npm ci
 

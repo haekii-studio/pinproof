@@ -2,6 +2,12 @@
 
 사용자가 패널의 [프로젝트 폴더 연결]로 저장소 루트를 고르면 확인 창 없이 바로 연결되고, 익스텐션이 `.pinproof/WORKFLOW.md` 를 만들며, git 저장소면 `.git/info/exclude` 에 `.pinproof/` 를 넣는다. 팀이 함께 쓰는 `.gitignore` 와 프로젝트의 `.claude/commands/` 는 건드리지 않는다. 처리 절차의 새 버전이 있으면 패널에 [업데이트]가 뜬다. 데이터 정합성 점검 스킬 설치는 0.3.0 이후 빠졌다.
 
+| 구분 | 내용 |
+| --- | --- |
+| 관련 코드 | `apps/extension/lib/connect.ts`, `apps/extension/lib/fs.ts`(`planSetup` · `applySetup` · `workflowStatus`), `apps/extension/lib/templates.ts`(처리 절차), `apps/extension/entrypoints/connect/main.ts`(별도 탭에서 고르기) |
+| 값의 정본 | 처리 절차 버전 `WORKFLOW_VERSION`(`apps/extension/lib/templates.ts`), 폴더 이름 `apps/extension/lib/fs.ts` 위쪽 상수 |
+| 검증 | E2E `apps/extension/tests/e2e/run.mjs` 의 연결 구역, 하네스 `connect()`(`.claude/skills/verify-pinproof/scripts/journeys/saving.mjs`) |
+
 ## Sub-features
 
 - `connect-workflow`: 연결하면 버전 표시가 붙은 `.pinproof/WORKFLOW.md` 가 생긴다

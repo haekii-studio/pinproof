@@ -2,6 +2,12 @@
 
 사용자는 카테고리 상자의 [프롬프트 복사 (새 n)]로 아직 넘기지 않은 대기 항목만 에이전트에게 넘기고, 넘긴 항목에는 넘김 표시가 남는다. 에이전트가 항목 md 의 `status` 를 `완료` 로 바꾸면 패널이 5초 주기로 이를 알아채 검수 대기에 보여 준다. 사용자가 [검수 시작]을 누르면 담은 자리를 다시 찍고 검수 탭(`review.html`)을 연다. 승인하면 보관함(`items/archive/`)으로 옮기고, 반려하면 이유와 함께 대기로 돌린다.
 
+| 구분 | 내용 |
+| --- | --- |
+| 관련 코드 | 프롬프트 `itemsPrompt`(`packages/shared/src/markdown.ts`), 검수 촬영 `apps/extension/entrypoints/sidepanel/useReviewRun.ts`, 검수 탭 `apps/extension/entrypoints/review/`, 비교 `apps/extension/lib/review.ts` · `apps/extension/lib/compare.ts` |
+| 값의 정본 | 처리 기록 제목 `RESULT_HEADING`(`packages/shared/src/markdown.ts`), 비교 허용 오차 `apps/extension/lib/compare.ts` 위쪽 상수 |
+| 검증 | 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/review.mjs`, `apps/extension/tests/review.test.ts`, E2E `apps/extension/tests/e2e/run.mjs` 의 프롬프트 · 검수 구역 |
+
 ## Sub-features
 
 - `handoff-category`: 카테고리째 복사는 넘기지 않은 대기 항목의 파일만 하나하나 적는다

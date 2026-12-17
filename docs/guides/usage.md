@@ -1,14 +1,19 @@
 # PinProof 사용 안내
 
-README의 빠른 시작에서 다루지 않는 세부 동작을 모았습니다.
+README의 빠른 시작에서 다루지 않는 세부 동작을 모았습니다. 설치와 업데이트는 [설치 · 업데이트](install-update.md), 파일이 어떻게 저장되는지는 [저장 구조](../architecture/storage.md)에 있습니다.
+
+| 구분 | 내용 |
+| --- | --- |
+| 관련 코드 | 패널 `apps/extension/entrypoints/sidepanel/`, 페이지 툴바 · 팝오버 · 마커 `apps/extension/entrypoints/picker.content/`, 검수 탭 `apps/extension/entrypoints/review/`, 처리 절차 `apps/extension/lib/templates.ts` |
+| 값의 정본 | 패널 열기 단축키 `apps/extension/wxt.config.ts`(`commands`), 담기 단축키 `apps/extension/entrypoints/picker.content/index.ts`, 검수 단축키 `apps/extension/entrypoints/review/App.tsx`, 처리 절차 버전 `WORKFLOW_VERSION`(`apps/extension/lib/templates.ts`), 기본 카테고리 `DEFAULT_CATEGORY`(`packages/shared/src/types.ts`) |
+| 검증 | 기능별 [기능 문서](../features/README.md)와 E2E(`apps/extension/tests/e2e/run.mjs`) |
 
 - [사용법](#사용법)
 - [배포 주소에서 쓰기](#배포-주소에서-쓰기-사이트별로-켜기)
 - [/pinproof 커맨드 설치](#pinproof-커맨드-설치-한-번만)
 - [Claude Code에 넘기기](#claude-code에-넘기기)
+- [에이전트에 바로 보내기](#에이전트에-바로-보내기)
 - [빠진 기능 (0.3.0 이후)](#빠진-기능-030-이후)
-- [저장 구조](#저장-구조)
-- [개발](#개발)
 
 ## 사용법
 
@@ -115,6 +120,16 @@ claude.ai나 다른 에이전트에는 패널의 **프롬프트 복사**로 붙�
 
 **카테고리 이전의 기록**(`012-제목.md`, 기록 1건에 증거 A·B·C)은 패널 아래 **이전 기록**에 읽기 전용으로 남습니다(복사·보관·삭제만, 만든 날짜 기준 기간 필터와 날짜 묶음). 처리 절차도 옛 형식을 계속 읽습니다.
 
+### 에이전트에 바로 보내기
+
+에이전트를 연결해 두면 카테고리 머리에 복사 · 보내기(종이비행기) 아이콘 버튼이 보입니다. 보내기를 누르면 내 컴퓨터의 러너가 설정에서 고른 에이전트(기본 Claude Code)를 실행해 그 카테고리의 대기 항목을 처리하고, 끝나면 패널에 알림이 뜹니다. 처리 결과는 [프롬프트 복사] 로 넘겼을 때와 같이 항목 파일에 남고 검수 대기로 옵니다.
+
+- 연결: 폴더를 연결할 때 **에이전트도 연결** 을 켜 둡니다. 이미 연결한 폴더는 패널 오른쪽 아래 [에이전트 연결] 을 누릅니다. 러너는 [설치 · 업데이트](install-update.md)의 소스 빌드에서 함께 등록됩니다
+- 처리 중에 더 보내면 줄을 섰다가 같은 세션을 이어서 처리합니다
+- 에이전트를 연결하지 않았거나 러너가 꺼져 있으면 [프롬프트 복사] 만 보입니다
+
+동작 원리는 [러너](../architecture/runner.md)에 있습니다.
+
 ### 빠진 기능 (0.3.0 이후)
 
 UI·UX 개선에 집중하려고 아래 기능을 뺐습니다.
@@ -129,46 +144,3 @@ UI·UX 개선에 집중하려고 아래 기능을 뺐습니다.
 ### 이전 이름(BugNotes)에서 옮겨오기
 
 예전 버전으로 만든 `.bugnotes/` 폴더가 있는 프로젝트는 폴더를 연결할 때 확인 목록에 "옮기기"가 함께 표시되고, 이미 연결된 경우 패널에 **[옮기기]** 버튼이 뜹니다. 기록·스크린샷·보관함을 `.pinproof/`로 복사하고(덮어쓰지 않음), 모두 옮기면 `.bugnotes/`와 `/bugnotes` 커맨드를 지우고 `.git/info/exclude`에 `.pinproof/`를 넣습니다(`.gitignore`의 옛 `# BugNotes` 줄은 건드리지 않음).
-
-## 저장 구조
-
-```
-프로젝트/
-├ .pinproof/
-│  ├ WORKFLOW.md
-│  ├ categories.json                # ["카테고리 없음", "UI·UX 개선", …] 비어 있는 카테고리도 유지
-│  ├ items/
-│  │  ├ 013.md                      # 항목 1개 = md 1개 (category·status·sent 는 frontmatter)
-│  │  ├ assets/013.png
-│  │  └ archive/                    # 승인해 보관한 항목 (013.md, assets/013.png, assets/013-after.png)
-│  ├ 012-대시보드-총합-불일치.md     # 카테고리 이전의 옛 기록 (읽기 전용)
-│  ├ assets/012/A.png …
-│  └ archive/
-└ .git/info/exclude                 # ".pinproof/" 한 줄 (내 컴퓨터에만)
-
-~/.claude/commands/pinproof.md      # /pinproof 커맨드 (개인 설정)
-```
-
-- md의 `## 처리 기록` 아래는 익스텐션이 덮어쓰지 않습니다. 검수에서 반려할 때만 이유를 맨 끝에 덧붙입니다. 메모를 고치거나 카테고리를 옮겨 항목을 다시 써도 처리 기록과 파일에 적힌 `status`는 그대로 둡니다. `status`는 에이전트가 완료로 바꾸거나 사용자가 반려 · 되돌리기 할 때 바뀝니다.
-- 항목 번호는 폴더 전체에서 이어집니다(옛 기록 번호 다음부터).
-- 항목의 메모 수정·옮기기는 그 항목을 만든 브라우저·주소에서만 됩니다(편집용 원본을 브라우저 IndexedDB에 둡니다).
-
-## 개발
-
-```bash
-npm test                                         # 전체 단위 테스트 (Vitest)
-npm run compile                                  # 전체 타입 검사
-npm --workspace=@pinproof/extension run test:e2e # Playwright Chromium에 익스텐션을 올려 끝까지 검증
-```
-
-E2E는 폴더 선택 창을 자동화할 수 없어 익스텐션 OPFS를 프로젝트 폴더 대신 쓰고(`?opfs=1`), 테스트 빌드에만 `<all_urls>`를 넣어 스크린샷을 허용합니다. 아이콘을 눌러 스크린샷이 허용되는 흐름은 `.claude/skills/verify-pinproof/scripts/journeys/permission.mjs`로 확인합니다.
-
-PR을 올리면 GitHub Actions(`.github/workflows/pr-check.yml`)가 설치, 타입 검사, 단위 테스트, 빌드를 실행합니다. E2E는 실행하지 않으므로, 화면이나 담기 흐름을 바꿨다면 PR을 올리기 전에 직접 실행합니다.
-
-확장프로그램의 버전을 올리고 릴리스를 공개하는 방법은 [새 버전 내기](release.md)에 있습니다.
-
-### 알려진 제약
-
-- 소스 위치: React 19는 소스맵으로 원본 줄을 복원합니다. 빌드 플러그인이 소스맵을 잇지 않는 경우(예: StyleX)는 Vite의 `?raw`로 실제 파일과 대조해 요소의 속성으로 줄을 다시 찾고, 찾지 못하면 "근처"로 표시합니다.
-- 가상 스크롤 목록은 화면에 보이는 행만 DOM에 있으므로 "보이는 행 수"는 전체가 아닐 수 있습니다(WORKFLOW.md가 Claude에게 데이터 출처로 확인하라고 안내).
-- Chrome 사이드 패널에서 폴더 선택 창이 막히는 환경이면 자동으로 별도 탭(`connect.html`)에서 고르게 합니다.
