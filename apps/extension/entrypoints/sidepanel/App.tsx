@@ -332,8 +332,8 @@ function tearLine(w: number, y0: number): [number, number][] {
   pts.push([w, y0 + Math.sin(pts.length * 1.7) * 0.7 + Math.sin(pts.length * 0.45) * 0.9]);
   return pts;
 }
-/** 연결 뒤 티켓이 붙고(0.5초) 잠깐 머문 뒤 사라지는(0.3초) 데 걸리는 시간 */
-const SEAL_MS = 1300;
+/** 연결 뒤 티켓이 붙고(0.5초) 결이 오른쪽부터 점선으로 바뀌고(0.4초) 잠깐 머문 뒤 사라지는(0.3초) 데 걸리는 시간. style.css 의 붙기 단계와 맞춘다 */
+const SEAL_MS = 1600;
 
 function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: number; h: number }] {
   const ref = useRef<T>(null);
@@ -401,6 +401,8 @@ function ConnectTicket({ bn, sealed, onSealing }: { bn: PinProof; sealed: boolea
               <path className="ct-tear" d={path(bot)} />
             </svg>
           )}
+          {/* 붙은 뒤 찢긴 결을 오른쪽부터 지우며 그려지는 절취선(담기 화면 티켓과 같은 점선 · 반원 홈) */}
+          <span className="ct-perf" aria-hidden="true" />
           <ul className="ct-tree mono">
             <li className="ct-root">내-프로젝트/</li>
             <li>
