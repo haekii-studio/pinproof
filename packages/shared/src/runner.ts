@@ -38,6 +38,27 @@ export interface RunnerRequest {
   error?: string;
   /** .pinproof/ 기준 로그 경로 */
   log?: string;
+  /** 처리한 에이전트 세션 */
+  sessionId?: string;
+  /** 에이전트가 끝난 뒤 status 가 완료인 항목 / 아닌 항목. 프로세스가 정상으로 끝나도 권한 거부 · 질문으로 멈췄으면 incomplete 에 남는다 */
+  completed?: string[];
+  incomplete?: string[];
+  /** 에이전트 출력의 끝부분(헤드리스 에이전트의 마지막 응답) */
+  message?: string;
+  /** 터미널에서 이 세션을 대화형으로 이어 여는 명령 */
+  resumeCommand?: string;
+}
+
+/**
+ * 이 항목이 든 가장 최근 요청이 끝났는데 항목이 완료되지 않았으면 그 요청. 아니면 undefined.
+ * requests 는 최근 것부터(listRunnerRequests 의 순서).
+ */
+export function stoppedRequestFor(requests: RunnerRequest[], fileName: string): RunnerRequest | undefined {
+  const latest = requests.find((r) => r.items.includes(fileName));
+  if (!latest) return undefined;
+  if (latest.state === 'failed') return latest;
+  if (latest.state === 'done' && latest.incomplete?.includes(fileName)) return latest;
+  return undefined;
 }
 
 /** .pinproof/runner/status.json */

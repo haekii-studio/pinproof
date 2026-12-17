@@ -172,6 +172,7 @@
 /* 줄 끝 꼬리표: 넘김(프롬프트로 넘긴 항목) · 카테고리 이름(보관함·다른 주소) */
 .tag { max-width: 90px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--color-wash); color: var(--color-ink-soft); font-size: 11px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tag.sent { background: var(--color-wash-strong); color: var(--color-ink); font-weight: 600; }
+.tag.stopped { background: var(--color-ink); color: var(--color-inverse); font-weight: 700; }
 /* 한 줄: 번호 · 종류(요소 · 영역 ...) · 메모. 메모가 없으면 담은 대상을 연하게 */
 .kind { font-size: 11px; color: var(--color-ink-faint); white-space: nowrap; }
 .num, .kind, .ev-head .tag { flex: none; }
@@ -291,6 +292,9 @@
 .day-head { display: flex; align-items: baseline; gap: 6px; margin: 10px 0 2px; font-size: 11px; font-weight: 600; color: var(--color-ink-soft); }
 .day-head .count { font-weight: 500; }
 /* 펼친 줄의 발견일 · 넘김일 */
+.agent-stop { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px; border: 1px solid var(--color-ink); border-radius: var(--radius-paper); }
+.agent-error { margin: 0; font-size: 12px; font-weight: 700; color: var(--color-ink); }
+.agent-msg { align-self: stretch; margin: 0; max-height: 12em; overflow: auto; font: 12px/1.5 var(--font-sans); color: var(--color-ink-soft); white-space: pre-wrap; word-break: break-word; }
 .ev-dates { font-size: 11px; color: var(--color-ink-faint); font-variant-numeric: tabular-nums; }
 
 .rec { display: flex; align-items: center; gap: 8px; margin: 0 -6px; padding: 7px 6px; border-radius: var(--radius-s); transition: background var(--t); }

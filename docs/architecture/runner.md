@@ -24,12 +24,12 @@
 
 | 위치 | 쓰는 쪽 | 내용 |
 | --- | --- | --- |
-| `.pinproof/requests/<id>.json` | 패널이 만들고 러너가 상태를 고침 | 처리할 항목 파일 이름, 카테고리, 상태와 시각, 에이전트, 세션, 로그 위치, 오류 |
+| `.pinproof/requests/<id>.json` | 패널이 만들고 러너가 상태를 고침 | 처리할 항목 파일 이름, 카테고리, 상태와 시각, 에이전트, 세션, 로그 위치, 오류, 끝난 뒤의 완료 · 미완료 항목, 에이전트의 마지막 출력, 이어 열기 명령 |
 | `.pinproof/runner/status.json` | 러너 | 연결 표시: 형식 버전, 러너 버전, 에이전트, pid, 고친 시각, 처리 중인 요청 |
 | `.pinproof/runner/session.json` | 러너 | 다음 요청이 이어 갈 에이전트 세션 |
 | `.pinproof/runner/logs/<id>.log` | 러너(에이전트 출력) | 요청마다의 실행 로그 |
 | `.pinproof/runner/project-id` | 패널 | 이 프로젝트의 무작위 표시. 러너가 디스크에서 폴더를 찾을 때 씀 |
-| `~/.pinproof/runner.json` | `link` · `agent` 명령, 호스트의 link | 연결한 프로젝트 목록, 고른 에이전트, 에이전트별 실행 명령 |
+| `~/.pinproof/runner.json` | `link` · `agent` 명령, 호스트의 link | 연결한 프로젝트 목록, 고른 에이전트, 에이전트별 실행 명령(`start` · `resume` · `open`). 기본 에이전트는 읽을 때 저장된 명령 위에 새로 생긴 기본 명령을 더함 |
 | `~/.pinproof/runner.lock` · `runner.log` | 러너 | 실행 중인 러너의 pid, 러너 출력 |
 | `~/.pinproof/native-host.sh` | `install-host` | Chrome 이 켜는 실행 파일. 설치할 때의 `node` 경로와 `PATH` 를 적어 둠 |
 | `<Chrome 사용자 폴더>/NativeMessagingHosts/dev.pinproof.runner.json` | `install-host` | Chrome 등록: 실행 파일 경로와 부를 수 있는 확장 ID |
@@ -43,8 +43,13 @@
 [러너]  확인 주기마다 프로젝트별로 가장 오래된 queued 하나를 맡음 → state: running (runnerPid, sessionId, startedAt)
 [러너]  에이전트 종료 코드 0 → state: done, session.json 갱신
                     그 밖 → state: failed (error, exitCode). 이어 가던 세션이면 session.json 을 지워 다음은 새 세션
-[패널]  주기 갱신에서 상태가 바뀐 요청을 한 번 알림(처리를 마쳤습니다 · 실패했습니다)
+        어느 쪽이든 항목 md 의 status 를 읽어 completed · incomplete 를 남기고,
+        로그 끝부분(message)과 이어 열기 명령(resumeCommand, 에이전트에 open 이 있을 때)을 함께 씀
+[패널]  주기 갱신에서 상태가 바뀐 요청을 한 번 알림(처리를 마쳤습니다 · 완료된 항목이 없습니다 · 실패했습니다)
 ```
+
+- 종료 코드 0 은 "에이전트가 끝났다" 는 뜻일 뿐, 항목이 완료됐다는 뜻이 아닙니다. 헤드리스 실행에서 승인이 필요한 명령이 거부되거나 에이전트가 질문을 남기면, 정상으로 끝나도 항목은 `대기` 로 남습니다. 그래서 완료 여부는 항목 파일로 따로 확인합니다(#58).
+- 패널은 항목이 든 가장 최근 요청이 `failed` 이거나, `done` 인데 그 항목이 `incomplete` 에 있으면 항목에 멈춤 · 실패 표시를 붙이고 펼친 내용에 `message` 와 [터미널에서 이어 열기](`resumeCommand` 복사)를 보여 줍니다(`stoppedRequestFor`). 이 필드가 없는 예전 러너의 `done` 은 지금처럼 다룹니다. 필드를 더하기만 해서 형식 버전(`RUNNER_PROTOCOL`)은 그대로입니다.
 
 - 프로젝트마다 한 번에 하나씩, 만든 순서대로 처리합니다. 서로 다른 프로젝트는 동시에 처리합니다.
 - 처리 중에 더 보낸 요청은 줄을 섰다가, 앞 요청을 처리한 세션을 이어서 실행합니다(`resume` 명령이 있는 에이전트).

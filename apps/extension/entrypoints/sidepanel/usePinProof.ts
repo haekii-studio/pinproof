@@ -28,7 +28,7 @@ import type { WorkflowStatus } from '@/lib/fs';
 import { copyPrompt, itemFileName, itemsPrompt, padId, pagePath, sameTarget } from '@/lib/markdown';
 import { EvidenceEdit, MarkerInfo, OverlayState, PANEL_PORT, PortToContent, REVIEW_CHANNEL, ToContent, ToPanel } from '@/lib/messages';
 import { evidenceFromTransfer } from '@/lib/paste';
-import { DEFAULT_CATEGORY, Evidence, isRunnerReady, Item, ItemEditField, ItemSummary, newRunnerRequest, PendingItemSave, RecordSummary, RunnerRequest, RunnerStatus } from '@/lib/types';
+import { DEFAULT_CATEGORY, Evidence, isRunnerReady, stoppedRequestFor, Item, ItemEditField, ItemSummary, newRunnerRequest, PendingItemSave, RecordSummary, RunnerRequest, RunnerStatus } from '@/lib/types';
 import { nowStamp } from '@/lib/stamp';
 import { useReviewRun } from './useReviewRun';
 import { isCategorySaving, isItemSaving, leftoverSaves, useActiveSaves } from './useActiveSaves';
@@ -765,7 +765,10 @@ export function usePinProof() {
     for (const r of runnerRequests) {
       const before = seen.get(r.id);
       if (before && before !== r.state) {
-        if (r.state === 'done') say(`"${r.category ?? '항목'}" 처리를 마쳤습니다.`);
+        const left = r.incomplete?.length ?? 0;
+        if (r.state === 'done' && left === 0) say(`"${r.category ?? '항목'}" 처리를 마쳤습니다.`);
+        if (r.state === 'done' && left > 0)
+          say(left === r.items.length ? `"${r.category ?? '항목'}" 처리가 끝났지만 완료된 항목이 없습니다.` : `"${r.category ?? '항목'}" 처리가 끝났지만 ${left}건이 완료되지 않았습니다.`, 'warn');
         if (r.state === 'failed') say(`"${r.category ?? '항목'}" 처리가 실패했습니다: ${r.error ?? '로그를 확인하세요'}`, 'warn');
       }
       seen.set(r.id, r.state);
@@ -1065,6 +1068,16 @@ export function usePinProof() {
     [tabUrl, toContent],
   );
 
+  /** 멈춘 요청의 세션을 터미널에서 이어 여는 명령을 복사한다 */
+  const copyResume = useCallback(
+    async (request: RunnerRequest) => {
+      if (!request.resumeCommand) return;
+      await navigator.clipboard.writeText(request.resumeCommand);
+      say('이어 열기 명령을 복사했습니다.');
+    },
+    [say],
+  );
+
   // ---------- 옛 기록(읽기 전용: 복사·보관·삭제) ----------
   const copyRecord = useCallback(
     async (fileName: string, archived = false) => {
@@ -1193,6 +1206,9 @@ export function usePinProof() {
     linkRunner,
     /** 이 카테고리에서 러너가 아직 끝내지 않은 요청 */
     runnerPending: (name: string) => runnerRequests.find((r) => r.category === name && (r.state === 'queued' || r.state === 'running')),
+    /** 이 항목이 든 마지막 요청이 끝났는데 항목이 완료되지 않았으면 그 요청(멈춘 이유 · 이어 열기) */
+    runnerStoppedItem: (id: number) => stoppedRequestFor(runnerRequests, itemFileName(id)),
+    copyResume,
     runnerPendingItem: (id: number) => runnerRequests.find((r) => r.items.includes(itemFileName(id)) && (r.state === 'queued' || r.state === 'running')),
     addPasted,
     goTo,

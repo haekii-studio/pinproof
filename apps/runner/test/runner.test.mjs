@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pinproof-runner-test-'));
 process.env.PINPROOF_RUNNER_HOME = path.join(tmp, 'home');
-const { createRunner, linkProject, loadConfig, saveConfig, promptFor, checkRequest, commandFor } = await import('../src/runner.mjs');
+const { createRunner, linkProject, loadConfig, saveConfig, promptFor, checkRequest, commandFor, openCommand, DEFAULT_AGENTS, configPath } = await import('../src/runner.mjs');
 const FAKE = fileURLToPath(new URL('./fake-agent.mjs', import.meta.url));
 
 let project;
@@ -17,7 +17,7 @@ beforeEach(() => {
   project = path.join(tmp, `app-${++n}`);
   fs.mkdirSync(path.join(project, '.pinproof', 'items'), { recursive: true });
   fs.mkdirSync(path.join(project, '.pinproof', 'requests'), { recursive: true });
-  for (const id of ['013', '014']) fs.writeFileSync(path.join(project, '.pinproof', 'items', `${id}.md`), `---\nid: ${Number(id)}\n---\n`);
+  for (const id of ['013', '014']) fs.writeFileSync(path.join(project, '.pinproof', 'items', `${id}.md`), `---\nid: ${Number(id)}\nstatus: 대기\n---\n`);
   linkProject(project);
   const config = loadConfig();
   config.agents.fake = {
@@ -27,6 +27,8 @@ beforeEach(() => {
   config.agent = 'fake';
   saveConfig(config);
   delete process.env.FAKE_AGENT_EXIT;
+  delete process.env.FAKE_AGENT_COMPLETE;
+  delete process.env.FAKE_AGENT_SAY;
 });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -38,6 +40,7 @@ const read = (id) => JSON.parse(fs.readFileSync(path.join(project, '.pinproof', 
 const calls = () => fs.readFileSync(path.join(project, '.pinproof', 'fake-agent-calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
 test('연결 표시를 쓰고, 요청을 에이전트로 처리해 완료로 바꾼다', async () => {
+  process.env.FAKE_AGENT_COMPLETE = '013.md';
   req('r1');
   const runner = createRunner();
   await runner.tick();
@@ -48,6 +51,8 @@ test('연결 표시를 쓰고, 요청을 에이전트로 처리해 완료로 바
   assert.equal(done.state, 'done');
   assert.equal(done.exitCode, 0);
   assert.ok(done.startedAt && done.finishedAt);
+  assert.deepEqual(done.completed, ['013.md']);
+  assert.deepEqual(done.incomplete, []);
   const [call] = calls();
   assert.equal(call.cwd, fs.realpathSync(project));
   assert.equal(call.args[0], 'start');
@@ -101,6 +106,47 @@ test('에이전트가 실패하면 실패로 남기고, 다음 요청은 새 세
   req('r3');
   await runner.tick();
   assert.deepEqual(calls().map((c) => c.args[0]), ['start', 'resume', 'start']);
+});
+
+test('에이전트가 정상으로 끝나도 완료로 바뀌지 않은 항목과 마지막 출력을 요청에 남긴다', async () => {
+  process.env.FAKE_AGENT_COMPLETE = '013.md';
+  process.env.FAKE_AGENT_SAY = '두 명령을 허용해 주시면 이어서 하겠습니다.';
+  req('r1', { items: ['013.md', '014.md'] });
+  await createRunner().tick();
+  const done = read('r1');
+  assert.equal(done.state, 'done');
+  assert.deepEqual(done.completed, ['013.md']);
+  assert.deepEqual(done.incomplete, ['014.md']);
+  assert.equal(done.message, '두 명령을 허용해 주시면 이어서 하겠습니다.');
+  assert.equal(done.resumeCommand, undefined, 'open 명령이 없는 에이전트는 이어 열기 명령을 남기지 않는다');
+});
+
+test('실패한 요청에도 마지막 출력을 남긴다', async () => {
+  process.env.FAKE_AGENT_EXIT = '1';
+  process.env.FAKE_AGENT_SAY = 'Error: 인증이 필요합니다';
+  req('r1');
+  await createRunner().tick();
+  const failed = read('r1');
+  assert.equal(failed.state, 'failed');
+  assert.equal(failed.message, 'Error: 인증이 필요합니다');
+  assert.deepEqual(failed.incomplete, ['013.md']);
+});
+
+test('open 명령이 있는 에이전트는 세션을 이어 여는 명령을 남긴다', async () => {
+  const config = loadConfig();
+  config.agents.fake.open = ['fake', '--resume', '{sessionId}'];
+  saveConfig(config);
+  req('r1');
+  await createRunner().tick();
+  const done = read('r1');
+  assert.equal(done.resumeCommand, `cd ${project} && fake --resume ${done.sessionId}`);
+  assert.equal(openCommand({ open: ['claude', '--resume', '{sessionId}'] }, "/Users/me/내 앱's", 'S'), `cd '/Users/me/내 앱'\\''s' && claude --resume S`);
+});
+
+test('예전에 저장한 claude 설정에도 새로 생긴 기본 명령(open)이 더해진다', () => {
+  const { open, ...old } = DEFAULT_AGENTS.claude;
+  fs.writeFileSync(configPath(), JSON.stringify({ agent: 'claude', agents: { claude: old }, projects: [] }));
+  assert.deepEqual(loadConfig().agents.claude.open, open);
 });
 
 test('형식이 맞지 않는 요청은 실행하지 않고 실패로 남긴다', async () => {

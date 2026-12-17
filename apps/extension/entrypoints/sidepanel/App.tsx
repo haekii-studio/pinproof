@@ -895,6 +895,8 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
   // 에이전트가 연결돼 있으면 [복사] 옆에 [보내기] 를 더하고 둘 다 아이콘으로 줄인다(카테고리 머리와 같은 규칙)
   const runner = mode === 'mine' && bn.runnerReady;
   const pending = runner ? bn.runnerPendingItem(s.id) : undefined;
+  // 보낸 처리가 끝났는데 이 항목은 완료되지 않았다(권한 거부 · 질문 · 실패). 러너가 꺼져 있어도 보여 준다
+  const stopped = mode === 'mine' && !pending ? bn.runnerStoppedItem(s.id) : undefined;
   const agent = bn.runnerAgent ?? '에이전트';
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -932,6 +934,10 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
           </span>
           {mode !== 'mine' ? (
             <span className="tag">{s.category}</span>
+          ) : stopped ? (
+            <span className="tag stopped" title={stopped.state === 'failed' ? `처리 실패: ${stopped.error ?? ''}` : '처리가 끝났지만 완료되지 않았습니다'}>
+              {stopped.state === 'failed' ? '실패' : '멈춤'}
+            </span>
           ) : (
             s.sent && (
               <span className="tag sent" title={`${s.sent.replace('T', ' ')}에 프롬프트로 넘김`}>
@@ -1008,6 +1014,22 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
                   ? `${hostOf(s.app)} 에서 만든 항목입니다. 그 주소 탭에서 열면 고칠 수 있습니다.`
                   : `자세한 내용은 .pinproof/items/${mode === 'archived' ? 'archive/' : ''}${s.fileName} 에 있습니다.`}
               </p>
+            </div>
+          )}
+          {stopped && (stopped.message || stopped.error || stopped.resumeCommand) && (
+            <div className="agent-stop">
+              {stopped.state === 'failed' && stopped.error && <p className="agent-error">{stopped.error}</p>}
+              {stopped.message && (
+                <pre className="agent-msg" aria-label={`${stopped.agent ?? agent}의 마지막 말`}>
+                  {stopped.message}
+                </pre>
+              )}
+              {stopped.resumeCommand && (
+                <button className="chip resume" onClick={() => bn.copyResume(stopped)} title={stopped.resumeCommand}>
+                  <Icon name="copy" size={13} />
+                  터미널에서 이어 열기
+                </button>
+              )}
             </div>
           )}
           <div className="ev-actions">

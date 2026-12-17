@@ -29,14 +29,19 @@ export const configPath = () => path.join(runnerHome(), 'runner.json');
 /**
  * 에이전트 실행 방법. {prompt} · {sessionId} 는 실행할 때 바꿔 넣는다.
  * resume 이 있으면 같은 프로젝트의 다음 요청은 앞 세션을 이어서 실행한다.
+ * open 은 사용자가 터미널에서 그 세션을 대화형으로 이어 여는 명령이다(패널이 복사해 준다).
  * 헤드리스 실행은 도중에 승인을 물을 수 없어서, 파일 수정만 미리 허용한다(acceptEdits).
  */
 export const DEFAULT_AGENTS = {
   claude: {
     start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits'],
     resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits'],
+    open: ['claude', '--resume', '{sessionId}'],
   },
 };
+
+/** 요청에 남기는 에이전트 마지막 출력의 최대 길이(글자) */
+export const MESSAGE_LIMIT = 4000;
 
 export function defaultConfig() {
   return { agent: 'claude', agents: structuredClone(DEFAULT_AGENTS), projects: [] };
@@ -46,9 +51,12 @@ export function loadConfig() {
   try {
     const saved = JSON.parse(fs.readFileSync(configPath(), 'utf8'));
     const base = defaultConfig();
+    // 기본 에이전트는 저장된 값 위에 새로 생긴 명령(예: open)만 더한다
+    const agents = { ...base.agents };
+    for (const [name, agent] of Object.entries(saved.agents ?? {})) agents[name] = { ...(base.agents[name] ?? {}), ...agent };
     return {
       agent: typeof saved.agent === 'string' ? saved.agent : base.agent,
-      agents: { ...base.agents, ...(saved.agents ?? {}) },
+      agents,
       projects: Array.isArray(saved.projects) ? saved.projects.filter((p) => typeof p === 'string') : [],
     };
   } catch {
@@ -144,6 +152,55 @@ export function checkRequest(root, request) {
   if (missing) return `항목 파일이 없습니다: .pinproof/items/${missing}`;
   if (request.category !== undefined && (typeof request.category !== 'string' || /[\r\n]/.test(request.category))) return '카테고리 이름이 올바르지 않습니다.';
   return null;
+}
+
+// ---------- 결과 확인 ----------
+
+/** 항목 md 의 frontmatter status(없으면 빈 글자). 파일이 없으면 null. 완료 판단은 패널(itemStatus)과 같다 */
+export function itemStatus(root, name) {
+  let text;
+  try {
+    text = fs.readFileSync(notes(root, 'items', name), 'utf8');
+  } catch {
+    return null;
+  }
+  const head = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+  return /^status:\s*(.*?)\s*$/m.exec(head)?.[1] ?? '';
+}
+
+/**
+ * 에이전트가 끝난 뒤 보낸 항목 가운데 완료로 바뀐 것과 아닌 것.
+ * 파일이 사라진 항목(사용자가 지움)은 어느 쪽에도 넣지 않는다.
+ */
+export function itemOutcome(root, items) {
+  const completed = [];
+  const incomplete = [];
+  for (const name of items) {
+    const status = itemStatus(root, name);
+    if (status === '완료') completed.push(name);
+    else if (status !== null) incomplete.push(name);
+  }
+  return { completed, incomplete };
+}
+
+/** 로그 끝부분. 헤드리스 에이전트는 마지막 응답을 출력하므로, 멈춘 이유가 대개 여기에 있다 */
+export function logTail(file, limit = MESSAGE_LIMIT) {
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8').trim();
+  } catch {
+    return '';
+  }
+  return text.length > limit ? `…${text.slice(-limit)}` : text;
+}
+
+const shellQuote = (s) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`);
+
+/** 사용자가 터미널에서 이 세션을 이어 여는 명령. 에이전트에 open 이 없으면 undefined */
+export function openCommand(agent, root, sessionId) {
+  if (!Array.isArray(agent.open) || agent.open.length === 0) return undefined;
+  const args = agent.open.map((a) => a.replaceAll('{sessionId}', sessionId));
+  return `cd ${shellQuote(root)} && ${args.map(shellQuote).join(' ')}`;
 }
 
 // ---------- 실행 ----------
@@ -243,7 +300,11 @@ export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
         if (settled) return;
         settled = true;
         fs.closeSync(out);
-        writeJson(file, { ...running, ...patch, finishedAt: now().toISOString() });
+        // 프로세스가 정상으로 끝나도 항목이 완료됐다는 뜻은 아니다(권한 거부 · 질문으로 멈출 수 있다). 항목 파일로 확인한다
+        const outcome = itemOutcome(root, request.items);
+        const message = logTail(logFile);
+        const resumeCommand = openCommand(agent, root, sessionId);
+        writeJson(file, { ...running, ...patch, ...outcome, ...(message ? { message } : {}), ...(resumeCommand ? { resumeCommand } : {}), finishedAt: now().toISOString() });
         if (patch.state === 'done') {
           writeJson(sessionFile, { agent: agentName, sessionId, updatedAt: now().toISOString() });
         } else if (resume) {
@@ -252,7 +313,8 @@ export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
         }
         busy.delete(root);
         beat(root, true);
-        log(`${path.basename(root)} · ${request.id}: ${patch.state === 'done' ? '완료' : `실패 (${patch.error})`}`);
+        const summary = patch.state === 'done' ? (outcome.incomplete.length ? `끝남 · 완료 안 됨 ${outcome.incomplete.join(', ')}` : '완료') : `실패 (${patch.error})`;
+        log(`${path.basename(root)} · ${request.id}: ${summary}`);
         resolve();
       };
       let child;

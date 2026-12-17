@@ -22,6 +22,7 @@
 - `agent-send-pending`: 그 카테고리의 요청이 끝나기 전에는 보내기가 꺼져 있다
 - `agent-send-item`: 연결 표시가 최근이면 펼친 항목의 버튼 줄 오른쪽에도 복사 · 보내기 아이콘이 있고, 보내기는 그 항목 파일 하나만 담은 요청을 만든다. 그 항목이 든 요청이 끝나기 전에는 꺼져 있다
 - `agent-send-done`: 요청이 `done` 이 되면 "처리를 마쳤습니다", `failed` 면 경고 알림
+- `agent-send-incomplete`: `done` 인데 보낸 항목이 `incomplete` 에 남으면 "완료된 항목이 없습니다"(일부면 "N건이 완료되지 않았습니다") 경고, 항목 머리 표시가 넘김 대신 멈춤(`failed` 면 실패)이 되고, 펼친 항목에 에이전트의 마지막 말과 [터미널에서 이어 열기] 가 보인다. 누르면 `resumeCommand` 를 복사한다. 다시 보낼 수 있다
 
 ## How to get to it (user POV)
 
@@ -43,11 +44,13 @@ Preconditions:
 - **[에이전트 연결].** `saveConfig({ ...loadConfig(), projects: [] })` 뒤 새로고침하면 `getByRole('button', { name: '에이전트 연결' })` 이 `.version` 과 같은 높이, 패널 오른쪽 끝에 있다. 누르면 사라진다.
 - **보내기.** 항목 하나를 담고(`toolbar.element` → `app.click('h1')` → `confirmPopover`), OPFS 에 최근 시각의 `.pinproof/runner/status.json` 을 쓴다. `getByRole('button', { name: 'claude에게 보내기' })` 가 나타나면 누른다. `await h.readOpfs('.pinproof/requests/')` 의 파일 하나가 `state: queued`, `items: ['001.md']` 다.
 - **끝남.** 그 요청 파일을 `state: done` 으로 고쳐 쓰면 알림 "처리를 마쳤습니다".
-- **증거.** `checkbox` · `link-button` · `send-buttons` · `done` 스냅샷, `close()` 가 내보낸 `opfs/.pinproof/requests/`.
+- **멈춤.** 항목 하나만 보낸 요청을 `state: done`, `incomplete: ['001.md']`, `message`, `resumeCommand` 로 고쳐 쓰면 경고 "완료된 항목이 없습니다", 그 줄의 `.tag.stopped` 가 "멈춤", `.agent-msg` 에 message. `getByRole('button', { name: '터미널에서 이어 열기' })` 의 `title` 이 resumeCommand 이고, 누르면 알림 "이어 열기 명령을 복사했습니다".
+- **증거.** `checkbox` · `link-button` · `send-buttons` · `done` · `incomplete` 스냅샷, `close()` 가 내보낸 `opfs/.pinproof/requests/`.
 
 ## Gotchas
 
 - 패널의 폴더가 OPFS 라서 러너가 디스크 폴더에 쓰는 연결 표시와 요청 처리를 패널이 볼 수 없다. 보내기 단계는 OPFS 에 상태 · 요청 파일을 직접 써서 흉내 낸다. 실제 에이전트 실행은 이 여정으로 증명하지 않는다(`apps/runner/test/runner.test.mjs` 가 가짜 에이전트로 확인).
+- 여정 중간에 패널을 새로고침해서 `clipboard()` 가로채기가 풀린다. 복사는 알림으로 확인한다.
 - 연결 표시는 `RUNNER_STALE_MS` 가 지나면 낡은 것으로 본다. 오래 걸리는 단계 뒤에는 상태 파일을 다시 쓴다.
 - 폴더 목록은 `readOpfs('.pinproof/requests/')` 처럼 끝에 `/` 를 붙여야 이름 목록(쉼표로 이음)을 돌려준다.
 - 여정이 끝나면 러너 프로세스를 직접 끈다(`runnerPid()` 에 `SIGTERM`). 안 끄면 임시 폴더를 지운 뒤에도 남는다.

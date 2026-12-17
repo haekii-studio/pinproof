@@ -112,6 +112,22 @@ try {
   c.check(one.state === 'queued' && one.items.join() === '001.md' && one.category === '카테고리 없음', `agent-send-item: 그 항목 하나만 담은 요청 (${one.items}, ${one.category})`);
   c.check(await until(async () => await itemSend.isDisabled()), 'agent-send-item: 그 항목이 든 요청이 끝나기 전에는 꺼진다');
   c.check((await panel.locator('.notice.warn').count()) === 0, '경고 알림 없음');
+
+  // 처리는 끝났지만 항목이 완료되지 않은 경우(권한 거부 등): 러너가 남기는 incomplete · message · resumeCommand 를 흉내 낸다
+  await heartbeat();
+  const resumeCommand = `cd /tmp/app && claude --resume ${'0'.repeat(8)}-0000-0000-0000-000000000000`;
+  const message = '워크트리를 만드는 git 명령이 승인에 걸려 코드는 고치지 못했습니다.';
+  await h.writeOpfs(`.pinproof/requests/${after[0]}`, JSON.stringify({ ...one, state: 'done', exitCode: 0, completed: [], incomplete: ['001.md'], message, resumeCommand, finishedAt: new Date().toISOString() }));
+  c.check(await noticed('완료된 항목이 없습니다'), 'agent-send-incomplete: "처리를 마쳤습니다" 대신 완료된 항목이 없다는 경고');
+  c.check(await until(async () => (await row.locator('.tag.stopped').textContent()) === '멈춤'), 'agent-send-incomplete: 항목 머리 표시가 넘김 대신 멈춤');
+  c.check((await row.locator('.agent-msg').textContent()) === message, 'agent-send-incomplete: 펼친 항목에 에이전트의 마지막 말');
+  c.check(!(await itemSend.isDisabled()), 'agent-send-incomplete: 다시 보낼 수 있다');
+  await h.snap('incomplete');
+  const resume = row.getByRole('button', { name: '터미널에서 이어 열기' });
+  c.check((await resume.getAttribute('title')) === resumeCommand, 'agent-send-incomplete: 이어 열기 버튼이 러너가 남긴 명령을 가진다');
+  // 앞에서 패널을 새로고침해 clipboard() 가로채기가 풀려 있으므로, 복사는 알림으로 확인한다
+  await resume.click();
+  c.check(await noticed('이어 열기 명령을 복사했습니다'), 'agent-send-incomplete: 이어 열기 명령을 복사한다');
 } catch (e) {
   c.fail(`예외: ${e.message}`);
   await h.snap('error').catch(() => {});
