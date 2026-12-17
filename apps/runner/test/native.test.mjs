@@ -73,7 +73,7 @@ test('hello: 연결하지 않은 프로젝트는 linked=false 이고, 연결한 
   const reply = handle({ type: 'hello', projectId: ID });
   assert.equal(reply.ok, true);
   assert.equal(reply.linked, false);
-  assert.equal(reply.protocol, 1);
+  assert.equal(reply.protocol, 2);
   assert.equal(runnerPid(), null);
 });
 

@@ -765,10 +765,11 @@ export function usePinProof() {
     for (const r of runnerRequests) {
       const before = seen.get(r.id);
       if (before && before !== r.state) {
-        const left = r.incomplete?.length ?? 0;
-        if (r.state === 'done' && left === 0) say(`"${r.category ?? '항목'}" 처리를 마쳤습니다.`);
-        if (r.state === 'done' && left > 0)
-          say(left === r.items.length ? `"${r.category ?? '항목'}" 처리가 끝났지만 완료된 항목이 없습니다.` : `"${r.category ?? '항목'}" 처리가 끝났지만 ${left}건이 완료되지 않았습니다.`, 'warn');
+        if (r.state === 'done') say(`"${r.category ?? '항목'}" 처리를 마쳤습니다.`);
+        if (r.state === 'incomplete') {
+          const done = r.completed?.length ?? 0;
+          say(`"${r.category ?? '항목'}" 처리가 미완료로 끝났습니다${done ? ` (완료 ${done}건 · 미완료 ${r.incomplete?.length ?? 0}건)` : ''}.`, 'warn');
+        }
         if (r.state === 'failed') say(`"${r.category ?? '항목'}" 처리가 실패했습니다: ${r.error ?? '로그를 확인하세요'}`, 'warn');
       }
       seen.set(r.id, r.state);

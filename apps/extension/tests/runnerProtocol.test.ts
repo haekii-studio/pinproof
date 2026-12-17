@@ -37,31 +37,30 @@ describe('러너와의 약속', () => {
   it('요청 id 는 만든 순서대로 정렬된다', () => {
     const a = shared.newRunnerRequest(['013.md'], '버그', new Date('2026-12-17T01:02:03.000Z'));
     const b = shared.newRunnerRequest(['014.md'], '버그', new Date('2026-12-17T01:02:04.000Z'));
-    expect(a).toMatchObject({ protocol: 1, state: 'queued', items: ['013.md'], category: '버그' });
+    expect(a).toMatchObject({ protocol: 2, state: 'queued', items: ['013.md'], category: '버그' });
     expect([b.id, a.id].sort()).toEqual([a.id, b.id]);
   });
 
   it('러너 연결은 버전이 같고 상태가 최근일 때만 본다', () => {
     const now = Date.parse('2026-12-17T01:00:30.000Z');
-    const status = { protocol: 1, version: '0.1.0', agent: 'claude', pid: 1, updatedAt: '2026-12-17T01:00:20.000Z', busy: null };
+    const status = { protocol: 2, version: '0.1.0', agent: 'claude', pid: 1, updatedAt: '2026-12-17T01:00:20.000Z', busy: null };
     expect(shared.isRunnerReady(status, now)).toBe(true);
     expect(shared.isRunnerReady({ ...status, updatedAt: '2026-12-17T00:59:00.000Z' }, now)).toBe(false);
-    expect(shared.isRunnerReady({ ...status, protocol: 2 }, now)).toBe(false);
+    expect(shared.isRunnerReady({ ...status, protocol: 1 }, now)).toBe(false);
     expect(shared.isRunnerReady(null, now)).toBe(false);
   });
 
-  it('가장 최근 요청이 끝났는데 항목이 완료되지 않았을 때만 멈춘 요청으로 본다', () => {
-    const base = { protocol: 1, createdAt: '', items: ['013.md', '014.md'] };
-    const done = { ...base, id: 'r1', state: 'done' as const, completed: ['013.md'], incomplete: ['014.md'] };
-    expect(shared.stoppedRequestFor([done], '014.md')).toBe(done);
-    expect(shared.stoppedRequestFor([done], '013.md')).toBeUndefined();
-    expect(shared.stoppedRequestFor([done], '015.md')).toBeUndefined();
-    // 예전 러너가 남긴 done(incomplete 없음)은 멈춘 것으로 보지 않는다
+  it('가장 최근 요청이 미완료 · 실패로 끝났고 항목이 완료되지 않았을 때만 멈춘 요청으로 본다', () => {
+    const base = { protocol: 2, createdAt: '', items: ['013.md', '014.md'] };
+    const incomplete = { ...base, id: 'r1', state: 'incomplete' as const, completed: ['013.md'], incomplete: ['014.md'] };
+    expect(shared.stoppedRequestFor([incomplete], '014.md')).toBe(incomplete);
+    expect(shared.stoppedRequestFor([incomplete], '013.md')).toBeUndefined();
+    expect(shared.stoppedRequestFor([incomplete], '015.md')).toBeUndefined();
     expect(shared.stoppedRequestFor([{ ...base, id: 'r0', state: 'done' }], '014.md')).toBeUndefined();
-    // 다시 보내 처리 중이면 앞 요청의 멈춤은 보이지 않는다
+    // 다시 보내 처리 중이면 앞 요청의 미완료는 보이지 않는다
     const again = { ...base, id: 'r2', items: ['014.md'], state: 'running' as const };
-    expect(shared.stoppedRequestFor([again, done], '014.md')).toBeUndefined();
+    expect(shared.stoppedRequestFor([again, incomplete], '014.md')).toBeUndefined();
     const failed = { ...again, state: 'failed' as const, error: '에이전트가 코드 1 로 끝났습니다.' };
-    expect(shared.stoppedRequestFor([failed, done], '014.md')).toBe(failed);
+    expect(shared.stoppedRequestFor([failed, incomplete], '014.md')).toBe(failed);
   });
 });

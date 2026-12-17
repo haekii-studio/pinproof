@@ -38,7 +38,7 @@ const until = async (fn, ms = 8000) => {
 };
 const noticed = (text) => until(async () => (await notices()).some((t) => t.includes(text)));
 const heartbeat = () =>
-  h.writeOpfs('.pinproof/runner/status.json', JSON.stringify({ protocol: 1, version: '0.1.0', agent: 'claude', pid: 1, updatedAt: new Date().toISOString(), busy: null }));
+  h.writeOpfs('.pinproof/runner/status.json', JSON.stringify({ protocol: 2, version: '0.1.0', agent: 'claude', pid: 1, updatedAt: new Date().toISOString(), busy: null }));
 
 try {
   await panel.getByRole('button', { name: '프로젝트 폴더 연결' }).waitFor();
@@ -93,7 +93,7 @@ try {
 
   // 러너가 처리를 끝낸 것처럼 요청 상태를 바꾼다
   await heartbeat();
-  await h.writeOpfs(file, JSON.stringify({ ...request, state: 'done', finishedAt: new Date().toISOString() }));
+  await h.writeOpfs(file, JSON.stringify({ ...request, state: 'done', completed: ['001.md'], incomplete: [], finishedAt: new Date().toISOString() }));
   c.check(await noticed('처리를 마쳤습니다'), 'agent-send-done: 처리가 끝나면 알림');
   await h.snap('done');
 
@@ -113,13 +113,13 @@ try {
   c.check(await until(async () => await itemSend.isDisabled()), 'agent-send-item: 그 항목이 든 요청이 끝나기 전에는 꺼진다');
   c.check((await panel.locator('.notice.warn').count()) === 0, '경고 알림 없음');
 
-  // 처리는 끝났지만 항목이 완료되지 않은 경우(권한 거부 등): 러너가 남기는 incomplete · message · resumeCommand 를 흉내 낸다
+  // 에이전트는 정상으로 끝났지만 항목이 완료되지 않은 경우(권한 거부 등): 러너가 남기는 incomplete 상태 · message · resumeCommand 를 흉내 낸다
   await heartbeat();
   const resumeCommand = `cd /tmp/app && claude --resume ${'0'.repeat(8)}-0000-0000-0000-000000000000`;
   const message = '워크트리를 만드는 git 명령이 승인에 걸려 코드는 고치지 못했습니다.';
-  await h.writeOpfs(`.pinproof/requests/${after[0]}`, JSON.stringify({ ...one, state: 'done', exitCode: 0, completed: [], incomplete: ['001.md'], message, resumeCommand, finishedAt: new Date().toISOString() }));
-  c.check(await noticed('완료된 항목이 없습니다'), 'agent-send-incomplete: "처리를 마쳤습니다" 대신 완료된 항목이 없다는 경고');
-  c.check(await until(async () => (await row.locator('.tag.stopped').textContent()) === '멈춤'), 'agent-send-incomplete: 항목 머리 표시가 넘김 대신 멈춤');
+  await h.writeOpfs(`.pinproof/requests/${after[0]}`, JSON.stringify({ ...one, state: 'incomplete', exitCode: 0, completed: [], incomplete: ['001.md'], message, resumeCommand, finishedAt: new Date().toISOString() }));
+  c.check(await noticed('미완료로 끝났습니다'), 'agent-send-incomplete: "처리를 마쳤습니다" 대신 미완료 경고');
+  c.check(await until(async () => (await row.locator('.tag.stopped.incomplete').textContent()) === '미완료'), 'agent-send-incomplete: 항목 머리 표시가 넘김 대신 미완료');
   c.check((await row.locator('.agent-msg').textContent()) === message, 'agent-send-incomplete: 펼친 항목에 에이전트의 마지막 말');
   c.check(!(await itemSend.isDisabled()), 'agent-send-incomplete: 다시 보낼 수 있다');
   await h.snap('incomplete');
@@ -128,6 +128,14 @@ try {
   // 앞에서 패널을 새로고침해 clipboard() 가로채기가 풀려 있으므로, 복사는 알림으로 확인한다
   await resume.click();
   c.check(await noticed('이어 열기 명령을 복사했습니다'), 'agent-send-incomplete: 이어 열기 명령을 복사한다');
+
+  // 실행 오류는 미완료와 구분해 실패로 보인다
+  await heartbeat();
+  await h.writeOpfs(`.pinproof/requests/${after[0]}`, JSON.stringify({ ...one, state: 'failed', exitCode: 1, error: '에이전트가 코드 1 로 끝났습니다. 로그를 확인하세요.', completed: [], incomplete: ['001.md'], message: 'Error: 인증이 필요합니다', finishedAt: new Date().toISOString() }));
+  c.check(await noticed('처리가 실패했습니다'), 'agent-send-failed: 실패 경고');
+  c.check(await until(async () => (await row.locator('.tag.stopped.failed').textContent()) === '실패'), 'agent-send-failed: 항목 머리 표시가 실패');
+  c.check((await row.locator('.agent-error').textContent())?.includes('코드 1'), 'agent-send-failed: 펼친 항목에 오류');
+  await h.snap('failed');
 } catch (e) {
   c.fail(`예외: ${e.message}`);
   await h.snap('error').catch(() => {});

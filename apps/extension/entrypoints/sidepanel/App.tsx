@@ -895,7 +895,7 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
   // 에이전트가 연결돼 있으면 [복사] 옆에 [보내기] 를 더하고 둘 다 아이콘으로 줄인다(카테고리 머리와 같은 규칙)
   const runner = mode === 'mine' && bn.runnerReady;
   const pending = runner ? bn.runnerPendingItem(s.id) : undefined;
-  // 보낸 처리가 끝났는데 이 항목은 완료되지 않았다(권한 거부 · 질문 · 실패). 러너가 꺼져 있어도 보여 준다
+  // 보낸 처리가 미완료(권한 거부 · 질문) · 실패로 끝났고 이 항목은 완료되지 않았다. 러너가 꺼져 있어도 보여 준다
   const stopped = mode === 'mine' && !pending ? bn.runnerStoppedItem(s.id) : undefined;
   const agent = bn.runnerAgent ?? '에이전트';
   const rowRef = useRef<HTMLDivElement>(null);
@@ -935,8 +935,8 @@ function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' |
           {mode !== 'mine' ? (
             <span className="tag">{s.category}</span>
           ) : stopped ? (
-            <span className="tag stopped" title={stopped.state === 'failed' ? `처리 실패: ${stopped.error ?? ''}` : '처리가 끝났지만 완료되지 않았습니다'}>
-              {stopped.state === 'failed' ? '실패' : '멈춤'}
+            <span className={`tag stopped ${stopped.state}`} title={stopped.state === 'failed' ? `처리 실패: ${stopped.error ?? ''}` : '에이전트가 끝났지만 이 항목을 완료하지 않았습니다'}>
+              {stopped.state === 'failed' ? '실패' : '미완료'}
             </span>
           ) : (
             s.sent && (

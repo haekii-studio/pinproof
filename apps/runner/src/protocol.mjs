@@ -2,7 +2,7 @@
 // 확장프로그램 쪽 정의는 packages/shared/src/runner.ts 에 있고, 두 값이 같은지는 확장프로그램 테스트(runnerProtocol.test.ts)가 확인한다.
 
 /** 요청 · 상태 파일 형식이 바뀌면 올린다. 다르면 패널은 [보내기] 대신 [프롬프트 복사] 를 쓴다 */
-export const RUNNER_PROTOCOL = 1;
+export const RUNNER_PROTOCOL = 2;
 
 /** .pinproof/ 아래 경로 */
 export const REQUESTS_DIR = 'requests';
@@ -15,8 +15,11 @@ export const LOGS_DIR = 'logs';
 export const HEARTBEAT_MS = 5000;
 export const RUNNER_STALE_MS = 20000;
 
-/** 요청 상태: queued(패널이 만듦) → running(러너가 맡음) → done | failed */
-export const REQUEST_STATES = ['queued', 'running', 'done', 'failed'];
+/**
+ * 요청 상태: queued(패널이 만듦) → running(러너가 맡음) → done | incomplete | failed
+ * done: 보낸 항목이 모두 완료 · incomplete: 에이전트는 정상으로 끝났지만 완료되지 않은 항목이 있음 · failed: 실행 오류
+ */
+export const REQUEST_STATES = ['queued', 'running', 'done', 'incomplete', 'failed'];
 
 /** 패널이 만드는 프로젝트 표시(.pinproof/runner/project-id). 러너는 이 값으로 패널의 폴더가 디스크의 어디인지 찾는다 */
 export const PROJECT_ID_FILE = 'project-id';

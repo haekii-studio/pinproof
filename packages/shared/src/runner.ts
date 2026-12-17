@@ -2,7 +2,7 @@
 // 러너 쪽 정의는 apps/runner/src/protocol.mjs 에 있고, 두 값이 같은지는 확장프로그램 테스트(runnerProtocol.test.ts)가 확인한다.
 
 /** 요청 · 상태 파일 형식이 바뀌면 올린다. 러너와 다르면 패널은 [보내기] 대신 [프롬프트 복사] 를 쓴다 */
-export const RUNNER_PROTOCOL = 1;
+export const RUNNER_PROTOCOL = 2;
 
 /** .pinproof/ 아래 경로 */
 export const REQUESTS_DIR = 'requests';
@@ -17,8 +17,11 @@ export const NATIVE_HOST = 'dev.pinproof.runner';
 /** 러너는 5초마다 상태 파일을 고친다. 이보다 넉넉히 지나면 끊긴 것으로 본다 */
 export const RUNNER_STALE_MS = 20000;
 
-/** queued(패널이 만듦) → running(러너가 맡음) → done | failed */
-export type RunnerRequestState = 'queued' | 'running' | 'done' | 'failed';
+/**
+ * queued(패널이 만듦) → running(러너가 맡음) → done | incomplete | failed
+ * done: 보낸 항목이 모두 완료 · incomplete: 에이전트는 정상으로 끝났지만 완료되지 않은 항목이 있음(권한 거부 · 질문) · failed: 실행 오류
+ */
+export type RunnerRequestState = 'queued' | 'running' | 'done' | 'incomplete' | 'failed';
 
 /** .pinproof/requests/<id>.json. 패널은 만들기만 하고, 이후 상태는 러너가 고친다 */
 export interface RunnerRequest {
@@ -40,7 +43,7 @@ export interface RunnerRequest {
   log?: string;
   /** 처리한 에이전트 세션 */
   sessionId?: string;
-  /** 에이전트가 끝난 뒤 status 가 완료인 항목 / 아닌 항목. 프로세스가 정상으로 끝나도 권한 거부 · 질문으로 멈췄으면 incomplete 에 남는다 */
+  /** 에이전트가 끝난 뒤 status 가 완료인 항목 / 아닌 항목. 아닌 항목이 있으면 상태는 incomplete(실패면 failed) */
   completed?: string[];
   incomplete?: string[];
   /** 에이전트 출력의 끝부분(헤드리스 에이전트의 마지막 응답) */
@@ -49,16 +52,19 @@ export interface RunnerRequest {
   resumeCommand?: string;
 }
 
+/** 끝난 요청의 상태 */
+export const isFinished = (state: RunnerRequestState) => state === 'done' || state === 'incomplete' || state === 'failed';
+
 /**
- * 이 항목이 든 가장 최근 요청이 끝났는데 항목이 완료되지 않았으면 그 요청. 아니면 undefined.
+ * 이 항목이 든 가장 최근 요청이 미완료 · 실패로 끝났고 이 항목이 완료되지 않았으면 그 요청. 아니면 undefined.
  * requests 는 최근 것부터(listRunnerRequests 의 순서).
  */
-export function stoppedRequestFor(requests: RunnerRequest[], fileName: string): RunnerRequest | undefined {
+export function stoppedRequestFor(requests: RunnerRequest[], fileName: string): (RunnerRequest & { state: 'incomplete' | 'failed' }) | undefined {
   const latest = requests.find((r) => r.items.includes(fileName));
-  if (!latest) return undefined;
-  if (latest.state === 'failed') return latest;
-  if (latest.state === 'done' && latest.incomplete?.includes(fileName)) return latest;
-  return undefined;
+  if (!latest || (latest.state !== 'incomplete' && latest.state !== 'failed')) return undefined;
+  // 같은 요청의 다른 항목만 남았으면 이 항목은 완료된 것이다
+  if (latest.completed?.includes(fileName)) return undefined;
+  return latest as RunnerRequest & { state: 'incomplete' | 'failed' };
 }
 
 /** .pinproof/runner/status.json */

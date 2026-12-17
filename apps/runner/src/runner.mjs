@@ -302,10 +302,12 @@ export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
         fs.closeSync(out);
         // 프로세스가 정상으로 끝나도 항목이 완료됐다는 뜻은 아니다(권한 거부 · 질문으로 멈출 수 있다). 항목 파일로 확인한다
         const outcome = itemOutcome(root, request.items);
+        if (patch.state === 'done' && outcome.incomplete.length) patch = { ...patch, state: 'incomplete' };
         const message = logTail(logFile);
         const resumeCommand = openCommand(agent, root, sessionId);
         writeJson(file, { ...running, ...patch, ...outcome, ...(message ? { message } : {}), ...(resumeCommand ? { resumeCommand } : {}), finishedAt: now().toISOString() });
-        if (patch.state === 'done') {
+        // 미완료는 에이전트가 정상으로 끝난 것이라, 다음 요청도 같은 세션을 이어 간다(앞 대화의 조사 결과를 쓴다)
+        if (patch.state !== 'failed') {
           writeJson(sessionFile, { agent: agentName, sessionId, updatedAt: now().toISOString() });
         } else if (resume) {
           // 이어 갈 세션이 사라졌을 수 있다. 다음 요청은 새 세션으로 시작한다
@@ -313,7 +315,7 @@ export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
         }
         busy.delete(root);
         beat(root, true);
-        const summary = patch.state === 'done' ? (outcome.incomplete.length ? `끝남 · 완료 안 됨 ${outcome.incomplete.join(', ')}` : '완료') : `실패 (${patch.error})`;
+        const summary = { done: '완료', incomplete: `미완료 ${outcome.incomplete.join(', ')}` }[patch.state] ?? `실패 (${patch.error})`;
         log(`${path.basename(root)} · ${request.id}: ${summary}`);
         resolve();
       };
