@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>PinProof 흐름</title>
+<!-- docs/architecture/workflow.md 의 그림 원본. 고친 뒤 node .github/scripts/render-diagram.mjs docs/architecture/images/workflow.html 로 PNG 를 다시 만든다 -->
+<style>
+@font-face { font-family: Paperlogy; font-weight: 500; src: url(../../../packages/shared/fonts/Paperlogy-5Medium.woff2); }
+@font-face { font-family: Paperlogy; font-weight: 600; src: url(../../../packages/shared/fonts/Paperlogy-6SemiBold.woff2); }
+@font-face { font-family: Paperlogy; font-weight: 700; src: url(../../../packages/shared/fonts/Paperlogy-7Bold.woff2); }
+@font-face { font-family: Paperlogy; font-weight: 800; src: url(../../../packages/shared/fonts/Paperlogy-8ExtraBold.woff2); }
+:root { --ink: #111112; --paper: #f7f7f5; --white: #fcfcfb; --gray: #e3e3e0; --mid: #6b6b6b; --mono: ui-monospace, SFMono-Regular, Menlo, monospace; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--paper); color: var(--ink); font-family: Paperlogy, sans-serif; word-break: keep-all; }
+.c { position: relative; width: 1440px; height: 666px; }
+.lane { position: absolute; left: 40px; width: 1360px; }
+.lane .name { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); width: 130px; }
+.name b { display: block; font-size: 17px; font-weight: 800; line-height: 1.25; }
+.name span { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; opacity: .6; }
+.l1 { top: 128px; height: 196px; background: var(--white); border: 1.5px solid var(--ink); }
+.l2 { top: 324px; height: 150px; background: var(--ink); color: var(--paper); }
+.l3 { top: 474px; height: 116px; background: var(--gray); border: 1.5px solid var(--ink); border-top: 0; }
+
+.n { position: absolute; width: 170px; padding: 12px 14px; border: 1.5px solid var(--ink); border-radius: 2px; background: var(--white); }
+.n i { display: block; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--mid); letter-spacing: .02em; }
+.n b { display: block; margin-top: 3px; font-size: 19px; font-weight: 800; letter-spacing: -.01em; }
+.n small { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 600; color: var(--mid); }
+.dark .n { background: var(--ink); color: var(--paper); border-color: var(--paper); }
+.dark .n i, .dark .n small { color: rgb(247 247 245 / .62); }
+.n.hero { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+.n.hero i, .n.hero small { color: var(--mid); }
+.n.dash { border-style: dashed; }
+.btns { display: grid; gap: 6px; margin-top: 8px; }
+.btn { height: 30px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; border: 1.5px solid var(--ink); border-radius: 2px; }
+.btn.f { background: var(--ink); color: var(--paper); }
+
+.chip { position: absolute; display: flex; flex-direction: column; gap: 5px; }
+.chip code { font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 3px 7px; background: var(--white); border: 1px solid rgb(17 17 18 / .35); border-radius: 2px; white-space: nowrap; width: max-content; }
+
+.lab { position: absolute; font-size: 12.5px; font-weight: 800; padding: 2px 7px; background: var(--paper); border-radius: 2px; white-space: nowrap; }
+.lab.w { background: var(--white); }
+.lab.k { background: var(--ink); color: var(--paper); }
+
+.steps { position: absolute; left: 40px; top: 606px; width: 1360px; height: 40px; }
+.steps div { position: absolute; top: 0; transform: translateX(-50%); display: flex; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 800; }
+.steps em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--mid); letter-spacing: .1em; }
+.head { position: absolute; left: 40px; top: 36px; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.head span { margin-left: 12px; font-size: 13px; font-weight: 600; color: var(--mid); letter-spacing: 0; }
+svg { position: absolute; inset: 0; }
+</style>
+<body>
+<div class="canvas c">
+  <div class="head">PinProof 흐름<span>담기부터 보관까지, 항목 하나가 도는 길</span></div>
+
+  <div class="lane l1"><div class="name"><b>PinProof<br>확장프로그램</b><span>Chrome</span></div></div>
+  <div class="lane l2 dark"><div class="name"><b>내 컴퓨터</b><span>러너 · 에이전트</span></div></div>
+  <div class="lane l3"><div class="name"><b>.pinproof/</b><span>프로젝트 폴더</span></div></div>
+
+  <!-- 확장프로그램 -->
+  <div class="n" style="left:220px; top:168px"><i>페이지 툴바</i><b>화면 요소 선택</b><small>요소 · 영역 · 텍스트 + 메모</small></div>
+  <div class="n" style="left:470px; top:146px"><i>사이드 패널</i><b>넘기기</b>
+    <div class="btns"><div class="btn">프롬프트 복사</div><div class="btn f">보내기</div></div></div>
+  <div class="n" style="left:960px; top:168px"><i>검수 탭</i><b>수정 전후 비교</b><small>담은 자리를 다시 찍음</small></div>
+  <div class="n" style="left:1200px; top:146px"><i>검수 탭</i><b>판정</b>
+    <div class="btns"><div class="btn f">승인</div><div class="btn">반려</div></div></div>
+
+  <!-- 내 컴퓨터 -->
+  <div class="dark">
+    <div class="n dash" style="left:220px; top:362px"><i>사이드 패널 · 폴더당 한 번</i><b>에이전트 연결</b></div>
+    <div class="n" style="left:470px; top:362px"><i>Native Messaging</i><b>러너</b><small style="color:rgb(247 247 245 / .62)">세션을 이어 실행</small></div>
+    <div class="n hero" style="left:715px; top:350px"><i>Claude Code</i><b>에이전트 처리</b><small>코드 수정 · 기록 남김</small></div>
+  </div>
+
+  <!-- .pinproof/ -->
+  <div class="chip" style="left:220px; top:497px"><code>items/NNN.md · 대기</code><code>NNN-before.png</code></div>
+  <div class="chip" style="left:470px; top:497px"><code>sent: 시각</code><code>requests/&lt;id&gt;.json</code></div>
+  <div class="chip" style="left:715px; top:497px"><code>status: 완료</code><code>## 처리 기록</code></div>
+  <div class="chip" style="left:960px; top:497px"><code>NNN-after.png</code></div>
+  <div class="chip" style="left:1200px; top:497px"><code>승인 → archive/</code><code>반려 → ### 반려</code></div>
+
+  <svg viewBox="0 0 1440 666" width="1440" height="666">
+    <defs>
+      <marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9z" fill="#111112"/></marker>
+      <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9z" fill="#f7f7f5"/></marker>
+    </defs>
+    <g fill="none" stroke-width="2">
+      <!-- 선택 → 넘기기 -->
+      <path stroke="#111112" d="M392 214 H466" marker-end="url(#k)"/>
+      <!-- 보내기 → 러너 (패널 → 러너) -->
+      <path stroke="#111112" d="M555 290 V324"/>
+      <path stroke="#f7f7f5" d="M555 324 V358" marker-end="url(#p)"/>
+      <!-- 에이전트 연결 → 러너 -->
+      <path stroke="#f7f7f5" stroke-dasharray="5 5" d="M392 390 H466" marker-end="url(#p)"/>
+      <!-- 러너 → 에이전트 -->
+      <path stroke="#f7f7f5" d="M642 390 H711" marker-end="url(#p)"/>
+      <!-- 복사 → 에이전트 (붙여 넣기) -->
+      <path stroke="#111112" d="M642 223 H790 Q800 223 800 233 V324"/>
+      <path stroke="#f7f7f5" d="M800 324 V346" marker-end="url(#p)"/>
+      <!-- 에이전트 → 검수 -->
+      <path stroke="#f7f7f5" d="M887 395 H1035 Q1045 395 1045 385 V330"/>
+      <path stroke="#111112" d="M1045 324 V258" marker-end="url(#k)"/>
+      <!-- 검수 → 판정 -->
+      <path stroke="#111112" d="M1132 214 H1196" marker-end="url(#k)"/>
+      <!-- 반려 → 넘기기 (위로 돌아감) -->
+      <path stroke="#111112" stroke-width="2.5" d="M1285 142 V100 Q1285 90 1275 90 H565 Q555 90 555 100 V140" marker-end="url(#k)"/>
+      <!-- 승인 → archive -->
+      <path stroke="#111112" d="M1285 290 V324"/><path stroke="#f7f7f5" d="M1285 324 V474"/><path stroke="#111112" d="M1285 474 V493" marker-end="url(#k)"/>
+    </g>
+  </svg>
+
+  <div class="lab" style="left:830px; top:80px">반려 · 사유를 남기고 다시 넘김</div>
+  <div class="lab w" style="left:680px; top:213px">붙여 넣기</div>
+  <div class="lab w" style="left:1054px; top:270px">완료</div>
+  
+
+  <div class="steps">
+    <div style="left:265px"><em>01</em>담기</div>
+    <div style="left:515px"><em>02</em>넘기기</div>
+    <div style="left:760px"><em>03</em>처리</div>
+    <div style="left:1005px"><em>04</em>검수</div>
+    <div style="left:1245px"><em>05</em>판정 · 보관</div>
+  </div>
+</div>
+</body>
+</html>
