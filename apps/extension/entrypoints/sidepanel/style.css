@@ -386,8 +386,8 @@
 .pending-save p { margin: 6px 0; }
 
 /*
- * 폴더 연결 전: 절취선 없는 작은 티켓 한 장. 오른쪽이 찢겨 아랫부분이 살짝 기울어 있다(아직 연결 전).
- * 테두리와 면은 svg 가 그린다(찢긴 선 때문에). 연결하면 .sealed 가 붙어 아랫부분이 제자리로 돌아와 붙고,
+ * 폴더 연결 전: 절취선 없는 작은 티켓 한 장. 가로 전체가 잔결로 찢겨 아랫부분이 조금 떨어져 있다(아직 연결 전).
+ * 테두리와 면은 svg 가 그린다(찢긴 결 때문에). 연결하면 .sealed 가 붙어 아랫부분이 제자리로 돌아와 붙고,
  * 붙은 자리만 연한 선으로 남은 뒤 티켓이 사라진다. 담기 화면 티켓의 점선은 이 자국이다.
  */
 .connect-ticket { flex: 1; display: grid; place-items: center; padding: 12px 0 48px; }
@@ -397,7 +397,7 @@
 .ct-shape { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .ct-fill { fill: var(--color-surface); }
 .ct-edge, .ct-tear { fill: none; stroke: var(--color-ink); stroke-width: 1.5; stroke-linejoin: round; }
-/* 찢긴 자리: 절취선과 같은 연한 색 · 가는 선이라 점선에서 자연스럽게 이어진다 */
+/* 찢긴 자리: 연한 색 · 가는 선. 위아래 조각이 같은 결이라 붙으면 한 줄로 겹친다 */
 .ct-tear { stroke: var(--color-line-strong); stroke-width: 1; }
 .ct-head { display: flex; align-items: center; gap: 12px; padding: 20px 18px 18px; }
 .ct-icon { flex: none; display: grid; color: var(--color-ink); }
@@ -405,7 +405,7 @@
 .ct-sub { margin: 3px 0 0; font-size: 11.5px; color: var(--color-ink-soft); }
 .ct-body {
   display: flex; flex-direction: column; gap: 14px; padding: 18px;
-  transform: rotate(2.4deg); transform-origin: 0 0; transition: transform 520ms var(--ease-spring);
+  transform: translate(0, 9px) rotate(-0.8deg); transform-origin: 0 0; transition: transform 520ms var(--ease-spring);
 }
 .ct-tree { margin: 0; padding: 0; list-style: none; font-size: 11.5px; line-height: 1.95; }
 .ct-tree li { display: flex; align-items: center; gap: 6px; min-width: 0; }

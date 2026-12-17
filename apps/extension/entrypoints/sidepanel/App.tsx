@@ -325,11 +325,13 @@ function agentLabel(name?: string): string {
   return !name || name === 'claude' ? 'Claude Code' : name;
 }
 
-/** 절취선 오른쪽 찢긴 부분: 고정된 높낮이라 매번 같은 모양 */
-const TEAR = [0, 1.2, -0.8, 1.6, -0.5, 0.9, -1.4, 0.6, -1.1, 1.3, -0.7, 1.0, -1.5, 0.4, -0.9, 1.4, -0.6, 1.1, -1.2];
-const TEAR_FROM = 0.6;
-/** 연결 전 아랫부분이 기운 정도(tan 2.4°). style.css 의 .ct-body 회전과 같다 */
-const TILT = Math.tan((2.4 * Math.PI) / 180);
+/** 찢긴 결: 3px 마다 두 사인파를 겹친 잔잔한 높낮이(±1.6px 안). 매번 같은 모양 */
+function tearLine(w: number, y0: number): [number, number][] {
+  const pts: [number, number][] = [];
+  for (let x = 0, k = 0; x < w; x += 3, k++) pts.push([x, y0 + Math.sin(k * 1.7) * 0.7 + Math.sin(k * 0.45) * 0.9]);
+  pts.push([w, y0 + Math.sin(pts.length * 1.7) * 0.7 + Math.sin(pts.length * 0.45) * 0.9]);
+  return pts;
+}
 /** 연결 뒤 티켓이 붙고(0.5초) 잠깐 머문 뒤 사라지는(0.3초) 데 걸리는 시간 */
 const SEAL_MS = 1300;
 
@@ -347,7 +349,7 @@ function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: numb
 }
 
 /**
- * 폴더를 연결하기 전 화면: 절취선 없는 작은 티켓의 오른쪽이 찢겨 아랫부분이 기울어 있다.
+ * 폴더를 연결하기 전 화면: 절취선 없는 작은 티켓이 가로로 찢겨 아랫부분이 조금 떨어져 있다.
  * 연결하면 아랫부분이 제자리로 돌아와 붙고(sealed) 붙은 자리만 연한 선으로 남은 뒤 담기 화면으로 넘어간다.
  * 담기 화면 티켓들의 점선은 이렇게 찢겼다 붙은 자국이라는 이야기다
  */
@@ -356,13 +358,13 @@ function ConnectTicket({ bn, sealed, onSealing }: { bn: PinProof; sealed: boolea
   const [headRef, head] = useSize<HTMLDivElement>();
   const [bodyRef, body] = useSize<HTMLDivElement>();
   const W = head.w;
-  const x0 = Math.round(W * TEAR_FROM);
-  const pts: [number, number][] = [];
-  for (let x = x0, k = 0; x < W; x += 4 + (k % 3), k++) pts.push([x, TEAR[k % TEAR.length]]);
-  pts.push([W, 0.8]);
-  const line = (dy: number, list: [number, number][]) => list.map(([x, y]) => `L${x},${y + dy}`).join(' ');
   const H = head.h;
   const B = body.h;
+  const path = (list: [number, number][]) => list.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ');
+  const top = tearLine(W, H);
+  const bot = tearLine(W, 0);
+  const first = (l: [number, number][]) => l[0][1];
+  const last = (l: [number, number][]) => l[l.length - 1][1];
   const connect = async () => {
     onSealing(true);
     const ok = await bn.connect(bn.runnerInstalled && withRunner);
@@ -376,10 +378,9 @@ function ConnectTicket({ bn, sealed, onSealing }: { bn: PinProof; sealed: boolea
         <div className="ct-head" ref={headRef}>
           {W > 0 && (
             <svg className="ct-shape" width={W} height={H + 4} aria-hidden="true">
-              {/* 왼쪽은 찢기지 않은 자리: 아랫부분이 기울며 벌어지는 틈을 윗부분 면으로 메운다 */}
-              <path className="ct-fill" d={`M0,0 L${W},0 L${W},${H + 0.8} ${line(H, [...pts].reverse())} L${x0},${H + x0 * TILT} L0,${H} Z`} />
-              <path className="ct-edge" d={`M0,${H} L0,0 L${W},0 L${W},${H}`} />
-              <path className="ct-tear" d={`M${W},${H + 0.8} ${line(H, [...pts].reverse())}`} />
+              <path className="ct-fill" d={`M0,0 L${W},0 ${path([...top].reverse()).replace('M', 'L')} Z`} />
+              <path className="ct-edge" d={`M0,${first(top)} L0,0 L${W},0 L${W},${last(top)}`} />
+              <path className="ct-tear" d={path(top)} />
             </svg>
           )}
           <span className="ct-icon">
@@ -395,10 +396,9 @@ function ConnectTicket({ bn, sealed, onSealing }: { bn: PinProof; sealed: boolea
         <div className="ct-body" ref={bodyRef}>
           {W > 0 && (
             <svg className="ct-shape" width={W} height={B} aria-hidden="true">
-              {/* 위로 1px 겹쳐 그려 두 면 사이에 안티앨리어싱 줄이 생기지 않게 한다 */}
-              <path className="ct-fill" d={`M0,-1 L${x0},-1 ${line(0, pts.slice(1))} L${W},${B} L0,${B} Z`} />
-              <path className="ct-edge" d={`M0,0 L0,${B} L${W},${B} L${W},0.8`} />
-              <path className="ct-tear" d={`M${x0},0 ${line(0, pts.slice(1))}`} />
+              <path className="ct-fill" d={`${path(bot)} L${W},${B} L0,${B} Z`} />
+              <path className="ct-edge" d={`M0,${first(bot)} L0,${B} L${W},${B} L${W},${last(bot)}`} />
+              <path className="ct-tear" d={path(bot)} />
             </svg>
           )}
           <ul className="ct-tree mono">
