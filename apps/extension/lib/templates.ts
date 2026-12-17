@@ -1,5 +1,5 @@
 /** WORKFLOW.md 내용이 바뀌면 올린다. 파일 첫 줄의 버전과 비교해 갱신 여부를 정한다 */
-export const WORKFLOW_VERSION = 7;
+export const WORKFLOW_VERSION = 8;
 export const WORKFLOW_MARKER = (v: number) => `<!-- pinproof-workflow v${v} -->`;
 
 export const WORKFLOW_MD = `${WORKFLOW_MARKER(WORKFLOW_VERSION)}
@@ -8,7 +8,7 @@ export const WORKFLOW_MD = `${WORKFLOW_MARKER(WORKFLOW_VERSION)}
 이 폴더(\`.pinproof/\`)에는 사용자가 브라우저 화면에서 직접 담은 **항목**이 쌓입니다.
 
 - 항목 1개 = md 파일 1개: \`items/013.md\`. 스크린샷은 \`items/assets/013.png\`에 있습니다.
-- 항목은 사용자가 만든 **카테고리**(frontmatter \`category\`, 예: UI·UX 개선 · 버그)로 묶입니다. 카테고리 목록은 \`categories.json\`에 있습니다.
+- 항목은 사용자가 만든 **카테고리**(frontmatter \`category\`, 예: UI·UX 개선 · 버그)로 묶입니다. 카테고리 목록은 \`categories.json\`에 있습니다. 카테고리를 고르지 않은 항목은 \`카테고리 없음\`이고, 예전 이름 \`미분류\`로 적힌 항목도 같은 카테고리로 봅니다.
 - frontmatter \`status\`가 \`대기\`면 처리할 항목, \`완료\`면 처리가 끝나 사용자의 검수를 기다리는 항목입니다. \`sent\`는 사용자가 프롬프트로 넘긴 시각입니다(처리 여부와는 무관).
 - \`items/archive/\`는 사용자가 승인해 보관된 항목입니다. \`items/assets/013-after.png\`는 사용자가 검수할 때 다시 찍은 수정 후 화면이니 만들거나 고치지 않습니다. 따로 지시가 없으면 보지 않습니다.
 - \`.pinproof/\` 바로 아래의 \`012-제목.md\`는 카테고리 이전 방식의 **옛 기록**(기록 건 1개에 증거 여러 개, 스크린샷은 \`assets/012/\`)입니다. 맨 아래 "옛 기록" 절차로 처리합니다. \`archive/\`는 보관된 옛 기록입니다.

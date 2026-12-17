@@ -119,11 +119,6 @@
 .cat-name { font-size: 15px; font-weight: 800; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cat-head .cat-copy { height: 26px; padding: 0 10px; margin-left: auto; font-size: 12px; flex: none; }
 .cat-head .link { flex: none; }
-/* "담는 중": 티켓의 VIP 도장처럼 테두리 상자 */
-.badge-draft {
-  display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1.5px solid var(--color-ink); border-radius: var(--radius-paper);
-  color: var(--color-ink); font-size: var(--text-label); font-weight: 700; letter-spacing: 0.08em; flex: none;
-}
 
 /* 검수 대기: 번호표를 항목 수만큼 늘어놓는다. 찍은 번호는 잉크로 채운다 */
 .review-ticket { --cat-line: 1.5px solid var(--color-ink); gap: 10px; background: var(--color-surface); }
@@ -207,7 +202,7 @@
 .ev-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .ev-actions button { white-space: nowrap; }
 .ev-actions .go-page { display: inline-flex; align-items: center; gap: 3px; }
-/* 옮기기: 옮길 곳 선택 칸(기본값 미분류/작성 중 기록) + [이동] */
+/* 옮기기: 옮길 곳 선택 칸(기본값 카테고리 없음/작성 중 기록) + [이동] */
 .move { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; min-width: 0; }
 .ev-actions .move-go {
   height: 24px; padding: 0 10px; border: 1px solid var(--color-line); border-radius: var(--radius-s);

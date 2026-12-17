@@ -10,6 +10,7 @@ import {
   KIND_LABEL,
   RecordSummary,
 } from './types';
+import { DEFAULT_CATEGORY, normalizeCategory } from './types';
 
 /** Claude가 처리 후 덧붙이는 섹션. 이 줄부터 끝까지는 익스텐션이 절대 덮어쓰지 않는다. */
 export const RESULT_HEADING = '## 처리 기록';
@@ -385,7 +386,7 @@ export function parseItemSummary(text: string, fileName: string, archived: boole
   if (!Number.isFinite(id)) return null;
   return {
     id,
-    category: unquote(f.category) || '미분류',
+    category: normalizeCategory(unquote(f.category) || DEFAULT_CATEGORY),
     status: f.status === '완료' ? '완료' : '대기',
     sent: f.sent || undefined,
     reviewed: f.reviewed || undefined,

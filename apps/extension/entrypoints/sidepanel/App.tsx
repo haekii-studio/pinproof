@@ -323,7 +323,7 @@ function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => v
 
 /**
  * 지금 담을 카테고리. 바구니 아이콘 + 직접 만든 드롭다운:
- * 줄마다 고르기 · 이름 바꾸기(연필) · 삭제(휴지통), 맨 아래 + 새 카테고리. 미분류는 바꾸거나 지울 수 없다.
+ * 줄마다 고르기 · 이름 바꾸기(연필) · 삭제(휴지통), 맨 아래 + 새 카테고리. 기본 카테고리는 바꾸거나 지울 수 없다.
  * 이름 바꾸기·새로 만들기는 목록 안에서 그 줄이 입력칸으로 바뀐다.
  */
 function CategoryBar({ bn }: { bn: PinProof }) {
@@ -513,7 +513,6 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
   return (
     <section className={`cat ${current ? 'current' : ''}`}>
       <div className="cat-head">
-        {current && <span className="badge-draft">담는 중</span>}
         <span className="cat-name">{name}</span>
         <span className="count">{views.length}</span>
         {!current && (
