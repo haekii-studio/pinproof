@@ -1,15 +1,16 @@
 # 프로젝트 폴더 연결
 
-사용자가 패널의 [프로젝트 폴더 연결]로 저장소 루트를 고르면 확인 창 없이 바로 연결되고, 익스텐션이 `.pinproof/WORKFLOW.md` 를 만들며, git 저장소면 `.git/info/exclude` 에 `.pinproof/` 를 넣는다. 팀이 함께 쓰는 `.gitignore` 와 프로젝트의 `.claude/commands/` 는 건드리지 않는다. 처리 절차의 새 버전이 있으면 패널에 [업데이트]가 뜬다. 데이터 정합성 점검 스킬 설치는 0.3.0 이후 빠졌다.
+연결 전 패널 가운데에는 절취선 오른쪽이 찢긴 작은 티켓이 있고, 연결하면 생기는 파일(`.pinproof/` 새로 만듦, `.git/info/exclude` 한 줄 추가, `.gitignore` 그대로)을 폴더 그림으로 보여 준다. 사용자가 티켓의 [프로젝트 폴더 연결]로 저장소 루트를 고르면 확인 창 없이 바로 연결되고, 익스텐션이 `.pinproof/WORKFLOW.md` 를 만들며, git 저장소면 `.git/info/exclude` 에 `.pinproof/` 를 넣는다. 팀이 함께 쓰는 `.gitignore` 와 프로젝트의 `.claude/commands/` 는 건드리지 않는다. 연결되면 티켓의 아랫부분이 제자리로 돌아와 붙고 약 1.3초 뒤 담기 화면으로 넘어간다(동작 줄이기 설정이면 바로 넘어간다). 처리 절차의 새 버전이 있으면 패널에 [업데이트]가 뜬다. 데이터 정합성 점검 스킬 설치는 0.3.0 이후 빠졌다.
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | `apps/extension/lib/connect.ts`, `apps/extension/lib/fs.ts`(`planSetup` · `applySetup` · `workflowStatus`), `apps/extension/lib/templates.ts`(처리 절차), `apps/extension/entrypoints/connect/main.ts`(별도 탭에서 고르기) |
-| 값의 정본 | 처리 절차 버전 `WORKFLOW_VERSION`(`apps/extension/lib/templates.ts`), 폴더 이름 `apps/extension/lib/fs.ts` 위쪽 상수 |
+| 관련 코드 | 연결 전 티켓 `ConnectTicket`(`apps/extension/entrypoints/sidepanel/App.tsx`), `apps/extension/lib/connect.ts`, `apps/extension/lib/fs.ts`(`planSetup` · `applySetup` · `workflowStatus`), `apps/extension/lib/templates.ts`(처리 절차), `apps/extension/entrypoints/connect/main.ts`(별도 탭에서 고르기) |
+| 값의 정본 | 티켓이 붙는 시간 `SEAL_MS` · 찢긴 모양 `TEAR`(`apps/extension/entrypoints/sidepanel/App.tsx`), 처리 절차 버전 `WORKFLOW_VERSION`(`apps/extension/lib/templates.ts`), 폴더 이름 `apps/extension/lib/fs.ts` 위쪽 상수 |
 | 검증 | E2E `apps/extension/tests/e2e/run.mjs` 의 연결 구역, 하네스 `connect()`(`.claude/skills/verify-pinproof/scripts/journeys/saving.mjs`) |
 
 ## Sub-features
 
+- `connect-ticket`: 연결 전에는 찢긴 티켓이 보이고, 연결하면 붙은 뒤 사라지며 카테고리 상자가 나타난다
 - `connect-workflow`: 연결하면 버전 표시가 붙은 `.pinproof/WORKFLOW.md` 가 생긴다
 - `connect-exclude`: git 저장소면 `.git/info/exclude` 끝에 `# PinProof` 블록이 붙고, `.gitignore` 는 그대로다
 - `connect-no-command`: 프로젝트에 `.claude/commands/pinproof.md` 를 만들지 않는다
@@ -18,7 +19,7 @@
 
 ## How to get to it (user POV)
 
-- 패널의 [프로젝트 폴더 연결] 버튼(처음 열었을 때)
+- 패널 가운데 티켓의 [프로젝트 폴더 연결] 버튼(처음 열었을 때)
 - 패널 위쪽의 "처리 절차 새 버전 · [업데이트]"(옛 버전이 있을 때)
 
 ## Driving it with verify-pinproof harness
