@@ -33,7 +33,8 @@ h1, h2 { font-size: var(--text-title); font-weight: 700; line-height: 1.3; lette
 .stub.done + .stub:not(.done) { margin-top: 3px; border-top: 1px solid var(--color-line); }
 .stub:has(+ .stub.done) { border-bottom: 1px solid var(--color-line); }
 .rail .stub.rejected, .stub + .stub.rejected { border: 1.5px solid var(--color-ink); color: var(--color-ink); font-weight: 700; }
-.stub.now, .stub.now:hover { translate: 0 0; width: 54px; border-color: var(--color-ink); background: var(--color-ink); color: var(--color-inverse); font-size: var(--text-body); font-weight: 800; }
+/* 지금 번호는 판정(승인 · 반려)한 번호여도 지금 표시가 이긴다 */
+.rail .stub.now, .rail .stub.now:hover { translate: 0 0; width: 54px; border-color: var(--color-ink); background: var(--color-ink); color: var(--color-inverse); font-size: var(--text-body); font-weight: 800; }
 .stub.now:focus-visible { outline-color: var(--color-inverse); }
 .rail.aim .stub.target { box-shadow: inset 0 0 0 2px var(--color-ink); }
 .rail.dense .stub { height: 24px; font-size: 11px; }
@@ -154,7 +155,7 @@ h1, h2 { font-size: var(--text-title); font-weight: 700; line-height: 1.3; lette
   .rail { padding-left: 6px; }
   .stub { width: 42px; }
   .stub.done, .stub + .stub.done { width: 40px; }
-  .stub.now, .stub.now:hover { width: 48px; }
+  .rail .stub.now, .rail .stub.now:hover { width: 48px; }
   .judge { flex-wrap: wrap; row-gap: 8px; }
   .about { flex-basis: 60%; }
   .acts { margin-left: auto; }
