@@ -1,6 +1,6 @@
 # 항목 하나의 순환
 
-PinProof 의 항목 하나는 담기 → 넘기기 → 처리 → 검수 → 판정을 돌고, 승인되면 보관함에 쌓이고 반려되면 사유를 안고 넘기기로 돌아갑니다. 이 문서는 그 전체 길을 한 장으로 보여 주고, 단계마다 누가 무엇을 하며 항목 파일(`.pinproof/items/NNN.md`)에서 무엇이 바뀌는지 적습니다. 단계 안의 자세한 동작은 각 단계에 링크한 문서에 있습니다.
+PINProof 의 항목 하나는 담기 → 넘기기 → 처리 → 검수 → 판정을 돌고, 승인되면 보관함에 쌓이고 반려되면 사유를 안고 넘기기로 돌아갑니다. 이 문서는 그 전체 길을 한 장으로 보여 주고, 단계마다 누가 무엇을 하며 항목 파일(`.pinproof/items/NNN.md`)에서 무엇이 바뀌는지 적습니다. 단계 안의 자세한 동작은 각 단계에 링크한 문서에 있습니다.
 
 | 구분 | 내용 |
 | --- | --- |
@@ -8,13 +8,13 @@ PinProof 의 항목 하나는 담기 → 넘기기 → 처리 → 검수 → 판
 | 값의 정본 | 항목 상태와 frontmatter 이름 `packages/shared/src/types.ts` 의 `ItemStatus` 와 `packages/shared/src/markdown.ts`, 처리 기록 제목 `RESULT_HEADING`(`packages/shared/src/markdown.ts`), 패널의 다시 읽기 주기 `usePinProof.ts` 의 주기 갱신 `setInterval`, 요청 상태 `packages/shared/src/runner.ts` |
 | 검증 | 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/review.mjs`(넘김 표시부터 검수 · 판정까지), `.claude/skills/verify-pinproof/scripts/journeys/agent-link.mjs`(에이전트 연결과 보내기) · E2E `apps/extension/tests/e2e/run.mjs` · `apps/extension/tests/review.test.ts` |
 
-![항목 하나의 순환: PinProof 확장프로그램 · 내 컴퓨터 · .pinproof/ 세 줄에 걸친 담기부터 보관까지](images/workflow.png)
+![항목 하나의 순환: PINProof 확장프로그램 · 내 컴퓨터 · .pinproof/ 세 줄에 걸친 담기부터 보관까지](images/workflow.png)
 
 그림은 실행되는 곳을 세 줄로 나눕니다.
 
 | 줄 | 무엇이 있나 |
 | --- | --- |
-| PinProof 확장프로그램 (Chrome) | 사용자가 보는 화면: 페이지 툴바, 사이드 패널 |
+| PINProof 확장프로그램 (Chrome) | 사용자가 보는 화면: 페이지 툴바, 사이드 패널 |
 | 내 컴퓨터 | 에이전트 연결로 등록한 러너와, 러너나 사용자가 실행하는 에이전트(기본 Claude Code) |
 | `.pinproof/` | 프로젝트 폴더의 파일. 위 두 줄은 이 파일로만 이야기합니다 |
 

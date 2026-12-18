@@ -1,3 +1,4 @@
+import { BRAND } from '@pinproof/shared';
 import { LOCAL_PATTERNS } from '@/lib/connect';
 import { HIDDEN_TAB, ToBackground } from '@/lib/messages';
 
@@ -19,7 +20,7 @@ function syncSiteScripts() {
       { id: 'pp-mainworld', js: ['content-scripts/mainworld.js'], matches: sites, excludeMatches: LOCAL_PATTERNS, runAt: 'document_start', world: 'MAIN' },
       { id: 'pp-picker', js: ['content-scripts/picker.js'], matches: sites, excludeMatches: LOCAL_PATTERNS, runAt: 'document_idle' },
     ]);
-  }).catch((e) => console.error('PinProof: 사이트 스크립트 등록 실패', e));
+  }).catch((e) => console.error(`${BRAND}: 사이트 스크립트 등록 실패`, e));
   return syncing;
 }
 
@@ -28,7 +29,7 @@ export default defineBackground(() => {
   // 예전 버전이 켜 둔 설정이 프로필에 남아 있으므로 끄는 것까지 한다
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
   chrome.action.onClicked.addListener((tab) => {
-    chrome.sidePanel.open({ windowId: tab.windowId }).catch((e) => console.error('PinProof: 패널을 열지 못함', e));
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch((e) => console.error(`${BRAND}: 패널을 열지 못함`, e));
   });
   syncSiteScripts();
   chrome.permissions.onAdded.addListener(() => syncSiteScripts());

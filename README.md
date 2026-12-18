@@ -1,8 +1,8 @@
-# PinProof
+# PINProof
 
 개발 중인 화면에서 AI 에이전트가 놓친 UI·UX 디테일과 화면 버그를 **증거와 함께 담아** 프로젝트 폴더(`.pinproof/`)에 쌓고, 에이전트에게 넘겨 고치게 한 뒤 직접 확인해 검수하는 Chrome 확장프로그램입니다.
 
-![PinProof 데모: 요소 · 영역을 담고 프롬프트를 복사하는 흐름](docs/images/pinproof-demo.gif)
+![PINProof 데모: 요소 · 영역을 담고 프롬프트를 복사하는 흐름](docs/images/pinproof-demo.gif)
 
 - **담기**: 요소(`↑↓←→`로 부모 · 자식 이동) · 텍스트 · 영역을 페이지 위 툴바로 담습니다
 - **증거**: 스크린샷, selector, React 컴포넌트 이름과 소스 위치(`src/App.tsx:238`)가 항목에 함께 기록됩니다
@@ -13,18 +13,18 @@
 
 ## 흐름
 
-![PinProof 흐름: 담기 → 넘기기 → 처리 → 검수 → 판정 · 보관](docs/architecture/images/workflow.png)
+![PINProof 흐름: 담기 → 넘기기 → 처리 → 검수 → 판정 · 보관](docs/architecture/images/workflow.png)
 
 단계마다 바뀌는 파일과 반려하고 다시 넘기는 길은 [항목 하나의 순환](docs/architecture/workflow.md)에 있습니다.
 
 ## 설치
 
 1. [최신 릴리스](https://github.com/haekii-studio/pinproof/releases/latest)에서 `pinproof-<버전>.zip`을 내려받습니다
-2. PinProof 전용 폴더를 새로 만들고 그 안에 압축을 풉니다. Chrome이 이 폴더를 계속 읽으므로 지우거나 옮기지 않을 위치에 만듭니다
+2. PINProof 전용 폴더를 새로 만들고 그 안에 압축을 풉니다. Chrome이 이 폴더를 계속 읽으므로 지우거나 옮기지 않을 위치에 만듭니다
    - `manifest.json`이 전용 폴더 바로 아래에 있어야 합니다. macOS처럼 압축을 풀 때 `pinproof-<버전>` 폴더가 따로 생기면, 그 안의 파일을 모두 전용 폴더로 옮깁니다
 3. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켭니다
 4. **압축해제된 확장 프로그램 로드**를 눌러 2번의 폴더를 고릅니다
-5. 퍼즐 아이콘에서 PinProof를 고정합니다
+5. 퍼즐 아이콘에서 PINProof를 고정합니다
 
 설치한 버전은 사이드 패널 맨 아래에 표시됩니다.
 
@@ -32,7 +32,7 @@
 
 ## 빠른 시작
 
-1. 개발 중인 앱(`http://localhost:포트`)에서 PinProof 아이콘(`Alt+Shift+B`)으로 사이드 패널을 엽니다
+1. 개발 중인 앱(`http://localhost:포트`)에서 PINProof 아이콘(`Alt+Shift+B`)으로 사이드 패널을 엽니다
 2. **프로젝트 폴더 연결**로 앱의 저장소 루트를 고릅니다. `.pinproof/`는 `.git/info/exclude`에 들어가 커밋되지 않습니다
 3. 화면 아래 툴바에서 모드를 고르고 문제 지점을 선택한 뒤, 한 줄 메모를 쓰고 `Enter`를 눌러 담습니다
 
@@ -52,7 +52,7 @@
 
    `/pinproof` 커맨드는 한 번만 설치하면 어느 프로젝트에서나 쓸 수 있습니다(설치 명령은 [문서](docs/README.md)의 "사용 안내").
 
-## PinProof Archive (웹)
+## PINProof Archive (웹)
 
 `apps/web`은 보관된 항목을 모아 보는 웹사이트입니다. 서버 없이 브라우저에서 `.pinproof/` 폴더를 직접 읽고, 폴더가 없어도 샘플 데이터로 둘러볼 수 있습니다.
 
@@ -60,9 +60,9 @@
 npm run dev:web   # http://localhost:4420
 ```
 
-![PinProof 소개 페이지](docs/images/web-onboarding.png)
+![PINProof 소개 페이지](docs/images/web-onboarding.png)
 
-![PinProof Archive 대시보드](docs/images/web-archive-dashboard.png)
+![PINProof Archive 대시보드](docs/images/web-archive-dashboard.png)
 
 ## 문서
 
@@ -73,10 +73,10 @@ npm run dev:web   # http://localhost:4420
 | 경로 | 역할 |
 |---|---|
 | `apps/extension` | Chrome 확장프로그램 (WXT · React 19) |
-| `apps/web` | 소개 페이지와 PinProof Archive (Vite · TanStack Router) |
+| `apps/web` | 소개 페이지와 PINProof Archive (Vite · TanStack Router) |
 | `apps/runner` | 패널의 보내기를 받아 에이전트를 실행하는 러너 (Node, 시제품) |
 | `packages/shared` | `.pinproof/` 타입, 마크다운 파서 · 렌더러, 디자인 토큰, 글꼴 |
 
 ## 라이선스
 
-PinProof의 코드는 [MIT 라이선스](LICENSE)로 배포합니다. 함께 들어 있는 Paperlogy 글꼴에는 [SIL Open Font License 1.1](packages/shared/fonts/OFL.txt)이 적용됩니다.
+PINProof의 코드는 [MIT 라이선스](LICENSE)로 배포합니다. 함께 들어 있는 Paperlogy 글꼴에는 [SIL Open Font License 1.1](packages/shared/fonts/OFL.txt)이 적용됩니다.

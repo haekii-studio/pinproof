@@ -1,4 +1,4 @@
-# PinProof
+# PINProof
 
 개발 중인 웹 화면에서 AI 에이전트가 놓친 UI·UX 디테일과 화면 버그를 증거(요소·영역·텍스트·스크린샷)와 함께 카테고리별로 기록하고, AI 에이전트가 이슈 단위로 묶어 처리한 뒤 아카이빙하는 도구입니다.
 
@@ -8,8 +8,8 @@
 
 | 경로 | 역할 |
 | --- | --- |
-| `apps/extension` | WXT + React 19 + TypeScript 기반 PinProof Chrome 확장프로그램 |
-| `apps/web` | 소개(온보딩) 페이지와 PinProof Archive (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD) |
+| `apps/extension` | WXT + React 19 + TypeScript 기반 PINProof Chrome 확장프로그램 |
+| `apps/web` | 소개(온보딩) 페이지와 PINProof Archive (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD) |
 | `apps/runner` | 패널의 [보내기] 를 받아 고른 에이전트를 내 컴퓨터에서 실행하는 러너 (의존성 없는 Node 스크립트, 시제품) |
 | `packages/shared` | `.pinproof/` 도메인 타입, 마크다운 파서·렌더러, 무채색 디자인 토큰(`tokens.css`), `Paperlogy` 폰트 자산 |
 
@@ -21,12 +21,12 @@
 
 | 대상 | 이름 | 한글 이름(필요할 때만) |
 | --- | --- | --- |
-| 제품 전체 | PinProof | 핀프루프 |
-| `apps/extension` | PinProof 확장프로그램 | 핀프루프 확장프로그램 |
-| `apps/web`의 `/archive` | PinProof Archive | 핀프루프 아카이브 |
+| 제품 전체 | PINProof | 핀프루프 |
+| `apps/extension` | PINProof 확장프로그램 | 핀프루프 확장프로그램 |
+| `apps/web`의 `/archive` | PINProof Archive | 핀프루프 아카이브 |
 | `apps/web`의 `/` | 소개 페이지 | — |
 
-화면 문구와 문서는 영문 이름을 기본으로 쓰고, `Pinproof`처럼 대소문자를 바꿔 쓰지 않습니다.
+화면 문구와 문서는 영문 이름을 기본으로 쓰고, `Pinproof`처럼 대소문자를 바꿔 쓰지 않습니다. 제품 이름의 정본은 `packages/shared/src/brand.mjs` 입니다. 코드의 화면 문구에는 이름을 직접 적지 말고 `BRAND` · `ARCHIVE_NAME` 상수를 쓰고, 이름을 바꿀 때는 `npm run rename:brand -- <새 이름>` 으로 문서까지 한 번에 바꿉니다([제품 이름 바꾸기](docs/guides/rename-brand.md)).
 
 ## 로드맵
 
@@ -34,14 +34,14 @@
 
 | 순서 | 마일스톤 | 끝나는 조건 | 먼저 끝나야 하는 것 |
 | --- | --- | --- | --- |
-| 1 | 1단계: PinProof 확장프로그램 기능 개선 | 담기 → 에이전트 전달(프롬프트 · 보내기) → 검수 → 보관 흐름이 불편 없이 이어짐 | 없음 |
-| 1' | 웹 1: 소개 페이지와 PinProof Archive 관리 | 소개 페이지만 보고 설치까지 가고, Archive 에서 보관 항목을 프로젝트별로 찾아 열람 · 관리함(#63) | 없음(1단계와 함께) |
+| 1 | 1단계: PINProof 확장프로그램 기능 개선 | 담기 → 에이전트 전달(프롬프트 · 보내기) → 검수 → 보관 흐름이 불편 없이 이어짐 | 없음 |
+| 1' | 웹 1: 소개 페이지와 PINProof Archive 관리 | 소개 페이지만 보고 설치까지 가고, Archive 에서 보관 항목을 프로젝트별로 찾아 열람 · 관리함(#63) | 없음(1단계와 함께) |
 | 2 | 2단계: 로컬 .pinproof 항목 구조화 | 공통 분류(#9)를 정하고, 항목 md 하나로 DB 행을 바로 만들 수 있는 v2 형식을 확장프로그램 · 에이전트 · Archive 가 함께 씀(#33, 설계안은 문서 목차의 "결정") | 1단계 |
 | 2' | 웹 2: 내 수정 패턴 보기 | Archive 만 보고 자주 하는 수정 · 반려가 많은 곳 · 되풀이되는 문제를 말할 수 있음(#64) | 2단계 |
 | 3 | 3단계: 패턴 수집 | 동의한 사용자의 검수 승인 항목 요약만 서버(SQLite)로 모음(#10). 모을 요약은 웹 2 에서 의미 있게 보인 것 | 웹 2 |
 | 4 | 4단계: 규칙 생성 · 공유 | 모은 패턴을 스킬 · 훅으로 만들어 적용하고 재발이 줄었는지 확인(#11) | 3단계 |
 
-- **버전**: 확장프로그램 · 소개 페이지 · PinProof Archive 는 따로 버전을 매깁니다. 확장프로그램은 2단계, 소개 페이지는 웹 1, PinProof Archive 는 웹 2 가 닫힐 때 1.0.0 을 냅니다. 기준과 시점은 [새 버전 내기](docs/guides/release.md) 에 있습니다. 에이전트는 PR 을 병합한 뒤 그 변경이 문서의 "언제 내는가" 에 해당하면 어느 대상의 몇 버전을 낼지 사용자에게 제안하고, 태그는 승인을 받은 뒤에 올립니다.
+- **버전**: 확장프로그램 · 소개 페이지 · PINProof Archive 는 따로 버전을 매깁니다. 확장프로그램은 2단계, 소개 페이지는 웹 1, PINProof Archive 는 웹 2 가 닫힐 때 1.0.0 을 냅니다. 기준과 시점은 [새 버전 내기](docs/guides/release.md) 에 있습니다. 에이전트는 PR 을 병합한 뒤 그 변경이 문서의 "언제 내는가" 에 해당하면 어느 대상의 몇 버전을 낼지 사용자에게 제안하고, 태그는 승인을 받은 뒤에 올립니다.
 - **작업 연결**: 로드맵 단계에 속하는 이슈와 PR 은 그 마일스톤에 붙입니다. 릴리스 · CI · 문서 · 의존성 같은 유지보수 작업은 붙이지 않아도 됩니다(검사로 강제하지 않습니다).
 - **단계 순서**: 다음 단계는 앞 단계가 만든 형식 위에서 만듭니다. 수집(3단계)은 2단계 v2 형식의 항목 `id` · `reviewed_at` · 처리 이력을 쓰며, v1 형식에서 바로 수집 코드를 만들지 않습니다.
 - **로컬 퍼스트**: 3단계 전까지 확장프로그램 · 웹 · 공용 패키지는 외부로 데이터를 보내지 않습니다. `fetch` · `XMLHttpRequest` · `sendBeacon` · `WebSocket` 같은 호출은 `.github/scripts/check-local-first.mjs` 의 허용 목록에 이유와 함께 올려야 PR 검사(`check`)를 통과합니다(`npm run check:local-first`).
@@ -59,6 +59,7 @@ npm run compile               # 전체 타입 검사
 npm test                      # 전체 단위 테스트 (Vitest)
 npm run check:local-first     # 외부 전송 코드 검사 (3단계 전까지)
 npm run check:docs            # 문서 링크 · 경로 · 틀 검사
+npm run rename:brand -- <새 이름>  # 제품 이름 바꾸기 (--dry-run 으로 먼저 확인)
 npm run runner -- install-host  # 러너를 Chrome 에 등록 (update-pinproof 가 함께 함)
 ```
 
@@ -67,9 +68,9 @@ npm run runner -- install-host  # 러너를 Chrome 에 등록 (update-pinproof �
 | 영역 | 규칙 | 이유 |
 | --- | --- | --- |
 | UI (글꼴) | `Paperlogy`(오프라인 woff2 포함)를 기본 산세리프 글꼴로 사용 | 확장프로그램과 웹사이트의 브랜드 타이포그래피 일관성 유지 |
-| UI (테마와 색상) | `packages/shared/tokens.css` 기반 무채색 잉크(`--ink-rgb`)·종이(`--paper-rgb`)·면(`--surface-rgb`) 축만 사용 | PinProof의 흑백 티켓 미학과 라이트·다크 대비 원칙 유지 |
+| UI (테마와 색상) | `packages/shared/tokens.css` 기반 무채색 잉크(`--ink-rgb`)·종이(`--paper-rgb`)·면(`--surface-rgb`) 축만 사용 | PINProof의 흑백 티켓 미학과 라이트·다크 대비 원칙 유지 |
 | UI (면과 경계) | 모든 카드·버튼·입력·배지 모서리를 `2px` 티켓 감각으로 통일 | 확장프로그램 사이드 패널의 티켓 UI 정체성 계승 |
 | UI (구성) | 화면은 꼭 필요한 요소만으로 간결하게 구성하고, 사용법은 버튼 · 배치 · 강조 같은 UI 구성요소로 드러나게 함. 사용법을 설명하는 안내 문구나, 화면에서 이미 보이는 상태를 다시 적는 태그는 덧붙이지 않음. 예외는 빈 상태의 한 문장과 되돌릴 수 없는 행동의 확인 문구 | 사용자가 설명 없이 화면만 보고 쓸 수 있어야 하고, 덧붙인 설명은 화면을 무겁게 하며 UI 가 바뀌면 함께 낡음 |
 | UI (모션·배경) | 온보딩 페이지 배경에 불투명(matte/frosted) 질감의 살아 움직이는 무채색 배경 그래픽을 허용 (`prefers-reduced-motion` 존중) | 제품 소개 페이지의 시각적 몰입감과 브랜드 개성 표현 |
 | 구조 (문서) | 문서는 `docs/` 의 네 폴더 가운데 성격에 맞는 곳에 두고 목차와 요약 표를 따름. 숫자 · 이름은 다시 적지 않고 정본 상수 파일을 가리킴. 문서를 옮기면 가리키던 스킬 · 여정 · 워크플로 주석도 함께 고침 | 하네스와 에이전트 규칙이 문서 위치에 기대고, 같은 값이 여러 곳에 적히면 하나만 고쳐져 어긋남 |
-| 구조 (데이터 소유) | `apps/web`은 별도 백엔드 없이 순수 SPA + File System Access API로 로컬 `.pinproof/` 폴더를 직접 읽고 관리 (샘플 데이터 체험 모드 병행) | 외부로 데이터를 전송하지 않는 PinProof의 로컬 퍼스트 철학 유지 |
+| 구조 (데이터 소유) | `apps/web`은 별도 백엔드 없이 순수 SPA + File System Access API로 로컬 `.pinproof/` 폴더를 직접 읽고 관리 (샘플 데이터 체험 모드 병행) | 외부로 데이터를 전송하지 않는 PINProof의 로컬 퍼스트 철학 유지 |

@@ -1,3 +1,4 @@
+import { ARCHIVE_NAME, BRAND } from '@pinproof/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import type { EvidenceKind } from '@pinproof/shared';
@@ -255,7 +256,7 @@ function ArchivePage() {
     <div className="flex min-h-[calc(100dvh-3.5rem)] w-full flex-col lg:flex-row">
       {/* 데스크톱 고정 풀-높이 사이드바 */}
       <aside
-        aria-label="PinProof Archive 메뉴"
+        aria-label={`${ARCHIVE_NAME} 메뉴`}
         className="hidden shrink-0 flex-col justify-between border-r border-line bg-surface/88 p-5 backdrop-blur-md lg:sticky lg:top-14 lg:flex lg:h-[calc(100dvh-3.5rem)] lg:w-64 lg:overflow-y-auto"
       >
         {sidebarContent}
@@ -279,7 +280,7 @@ function ArchivePage() {
         <aside
           role="dialog"
           aria-modal={drawerOpen}
-          aria-label="PinProof Archive 사이드바"
+          aria-label={`${ARCHIVE_NAME} 사이드바`}
           className={cn(
             'relative flex h-full w-72 max-w-[82vw] flex-col overflow-y-auto border-r border-line-strong bg-surface shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
             drawerOpen ? 'translate-x-0' : '-translate-x-full',
@@ -298,7 +299,7 @@ function ArchivePage() {
               <span className="inline-flex size-6 items-center justify-center rounded-[2px] bg-ink text-inverse">
                 <PinIcon size={14} />
               </span>
-              <span>PinProof</span>
+              <span>{BRAND}</span>
             </Link>
             <Button
               variant="ghost"
@@ -327,7 +328,7 @@ function ArchivePage() {
                   onClick={() => setDrawerOpen(false)}
                   className="rounded-[2px] bg-wash-strong px-2.5 py-2 text-xs font-semibold text-ink"
                 >
-                  PinProof Archive
+                  {ARCHIVE_NAME}
                 </Link>
               </div>
 
@@ -363,7 +364,7 @@ function ArchivePage() {
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2 text-xs text-ink-faint">
-                <span>PinProof Archive</span>
+                <span>{ARCHIVE_NAME}</span>
                 <span>/</span>
                 <span className="font-mono text-ink-soft">{activeProjectName}</span>
               </div>

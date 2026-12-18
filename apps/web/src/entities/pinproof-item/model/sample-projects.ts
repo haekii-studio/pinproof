@@ -1,3 +1,4 @@
+import { BRAND } from '@pinproof/shared';
 import { parseItemDetail, type ArchiveItemDetail, type ArchiveProject } from '@pinproof/shared';
 
 function buildWireframeShot(
@@ -36,7 +37,7 @@ function buildWireframeShot(
     <text x="68" y="268" fill="#d8d7d3" font-family="monospace" font-size="13">01  SummaryHeader.tsx:142   status=200  mismatch detected</text>
     <text x="68" y="316" fill="#d8d7d3" font-family="monospace" font-size="13">02  BillingTable.tsx:88     rows=24     sum delta -12,400</text>
     <text x="68" y="364" fill="#d8d7d3" font-family="monospace" font-size="13">03  FilterToolbar.tsx:51    overflow    mobile 375px clip</text>
-    <text x="68" y="412" fill="#8f8f95" font-family="monospace" font-size="12">Captured locally by PinProof Chrome Extension</text>
+    <text x="68" y="412" fill="#8f8f95" font-family="monospace" font-size="12">Captured locally by ${BRAND} Chrome Extension</text>
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

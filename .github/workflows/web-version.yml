@@ -1,6 +1,6 @@
 name: 웹 버전 태그
 
-# 소개 페이지 · PinProof Archive 의 버전 태그를 확인한다. 웹은 배포 파일이 없어 GitHub 릴리스를 만들지 않는다
+# 소개 페이지 · PINProof Archive 의 버전 태그를 확인한다. 웹은 배포 파일이 없어 GitHub 릴리스를 만들지 않는다
 # (최신 릴리스는 확장프로그램 zip 이어야 한다). 기준과 순서는 docs/guides/release.md 에 있다.
 on:
   push:

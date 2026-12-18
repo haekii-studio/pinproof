@@ -1,3 +1,4 @@
+import { BRAND } from '@pinproof/shared';
 import { OverlayState, PickMode } from '@/lib/messages';
 import { ICON, PIN_LOGO } from './icons';
 
@@ -53,11 +54,11 @@ export class Toolbar {
     this.el = document.createElement('div');
     this.el.className = 'tb';
     this.el.setAttribute('role', 'toolbar');
-    this.el.setAttribute('aria-label', 'PinProof 도구');
+    this.el.setAttribute('aria-label', `${BRAND} 도구`);
     this.el.hidden = true;
     this.el.innerHTML = `
       <span class="grip" title="잡아 끌어 옮기기">${ICON.grip}</span>
-      <span class="logo" title="PinProof">${PIN_LOGO}</span>
+      <span class="logo" title="${BRAND}">${PIN_LOGO}</span>
       <div class="swap">
         <div class="tools">
           <button class="tbtn" data-mode="element" title="요소 담기 (Alt+Shift+E) · 선택 중 Alt를 누르면 페이지 조작">${ICON.element}요소</button>

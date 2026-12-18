@@ -1,3 +1,4 @@
+import { ARCHIVE_NAME } from '@pinproof/shared';
 import { useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/kit/Badge';
@@ -92,7 +93,7 @@ const BUNDLE_OPTIONS: {
     issueTitle: 'ISSUE-104 · .pinproof/items/archive/ 이동됨',
     categories: ['데이터 정합성', 'UI·UX 개선'],
     files: ['src/entities/billing/calcTotal.ts', 'src/shared/api/billing.ts'],
-    statusText: 'status: 완료 · PinProof Archive 집계 반영',
+    statusText: `status: 완료 · ${ARCHIVE_NAME} 집계 반영`,
   },
 ];
 

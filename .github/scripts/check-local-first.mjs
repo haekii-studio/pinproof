@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 로컬 퍼스트 검사: 확장프로그램 · 웹 · 공용 패키지의 코드에 외부로 데이터를 보낼 수 있는 호출이 새로 들어왔는지 본다.
-// 3단계(패턴 수집) 전까지 PinProof 는 외부로 데이터를 보내지 않는다(AGENTS.md "로드맵").
+// 3단계(패턴 수집) 전까지 PINProof 는 외부로 데이터를 보내지 않는다(AGENTS.md "로드맵").
 // 네트워크를 써야 하는 코드는 아래 ALLOW 에 파일 · 패턴 · 이유를 적어야 통과한다.
 // 실행: node .github/scripts/check-local-first.mjs
 
@@ -56,7 +56,7 @@ if (blocked.length) {
   console.error('로컬 퍼스트 검사 실패: 외부로 데이터를 보낼 수 있는 호출이 허용 목록에 없습니다.\n');
   for (const f of blocked) console.error(`  ${f.file}:${f.line}  [${f.pattern}]  ${f.text}`);
   console.error(
-    '\n3단계(패턴 수집) 전까지 PinProof 는 외부로 데이터를 보내지 않습니다(AGENTS.md "로드맵").' +
+    '\n3단계(패턴 수집) 전까지 PINProof 는 외부로 데이터를 보내지 않습니다(AGENTS.md "로드맵").' +
       '\n외부로 보내지 않는 호출이면 .github/scripts/check-local-first.mjs 의 ALLOW 에 파일 · 패턴 · 이유를 적어 주세요.',
   );
   process.exit(1);

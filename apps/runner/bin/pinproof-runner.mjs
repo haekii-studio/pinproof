@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // 사용법: node apps/runner/bin/pinproof-runner.mjs <명령>
+import { BRAND } from '../../../packages/shared/src/brand.mjs';
 import { installHost, uninstallHost } from '../src/native.mjs';
 import { watchCommand } from '../src/watch.mjs';
 import { acquireLock, configPath, createRunner, linkProject, loadConfig, saveConfig, unlinkProject, VERSION } from '../src/runner.mjs';
 
 const POLL_MS = 1500;
 
-const HELP = `PinProof 러너 ${VERSION}
+const HELP = `${BRAND} 러너 ${VERSION}
 
-  link [폴더]          프로젝트를 연결한다(기본: 지금 폴더). PinProof 패널에서 먼저 연결한 폴더여야 한다
+  link [폴더]          프로젝트를 연결한다(기본: 지금 폴더). ${BRAND} 패널에서 먼저 연결한 폴더여야 한다
   unlink [폴더]        연결을 끊는다
   list                 설정 파일 위치, 고른 에이전트, 연결한 프로젝트
   agent [이름]         요청을 처리할 에이전트를 고른다(설정의 agents 에 있는 이름)
@@ -53,7 +54,7 @@ async function start() {
 
 function installHostCommand() {
   const { launcher, dirs, stopped } = installHost();
-  console.log(`Chrome 에 러너를 등록했습니다. 이제 PinProof 패널이 필요할 때 러너를 켭니다.\n  실행 파일: ${launcher}\n  등록: ${dirs.join(', ')}`);
+  console.log(`Chrome 에 러너를 등록했습니다. 이제 ${BRAND} 패널이 필요할 때 러너를 켭니다.\n  실행 파일: ${launcher}\n  등록: ${dirs.join(', ')}`);
   if (stopped) console.log(`떠 있던 러너(pid ${stopped})를 껐습니다. 패널을 다시 열면 새 버전으로 켜집니다.`);
 }
 

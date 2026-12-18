@@ -1,6 +1,6 @@
 # 기여 흐름
 
-PinProof는 [GitHub Flow](https://docs.github.com/ko/get-started/using-github/github-flow)를 따릅니다. `main`은 언제나 빌드되고 테스트를 통과하는 상태로 두고, 모든 변경은 짧게 쓰고 지우는 브랜치와 PR을 거쳐 `main`에 들어갑니다. `develop`, `release` 같은 오래 유지하는 브랜치는 두지 않습니다.
+PINProof는 [GitHub Flow](https://docs.github.com/ko/get-started/using-github/github-flow)를 따릅니다. `main`은 언제나 빌드되고 테스트를 통과하는 상태로 두고, 모든 변경은 짧게 쓰고 지우는 브랜치와 PR을 거쳐 `main`에 들어갑니다. `develop`, `release` 같은 오래 유지하는 브랜치는 두지 않습니다.
 
 | 구분 | 내용 |
 | --- | --- |
@@ -141,7 +141,7 @@ PR을 열거나 커밋을 더 올리면 `PR 검사` 워크플로(`.github/workfl
 fix: 저장 중에는 저장 대기 상자 대신 버튼에 로딩 표시 (#26) (#28)
 ```
 
-확장프로그램 · 소개 페이지 · PinProof Archive 는 따로 버전을 매기며, PR 을 병합할 때마다 버전을 내지는 않습니다. 병합한 변경이 [새 버전 내기](release.md#언제-내는가)의 "언제 내는가" 에 해당하면 그 대상의 버전을 올리고 태그를 붙입니다. 확장프로그램은 버전 PR · `v<버전>` 태그 · 릴리스, 소개 페이지와 Archive 는 `versions.json` 을 고친 PR(웹 기능 PR 에 함께 넣어도 됨) · `onboarding-v<버전>` 이나 `archive-v<버전>` 태그입니다. 문서와 개발 설정만 바뀌었으면 어느 버전도 올리지 않습니다.
+확장프로그램 · 소개 페이지 · PINProof Archive 는 따로 버전을 매기며, PR 을 병합할 때마다 버전을 내지는 않습니다. 병합한 변경이 [새 버전 내기](release.md#언제-내는가)의 "언제 내는가" 에 해당하면 그 대상의 버전을 올리고 태그를 붙입니다. 확장프로그램은 버전 PR · `v<버전>` 태그 · 릴리스, 소개 페이지와 Archive 는 `versions.json` 을 고친 PR(웹 기능 PR 에 함께 넣어도 됨) · `onboarding-v<버전>` 이나 `archive-v<버전>` 태그입니다. 문서와 개발 설정만 바뀌었으면 어느 버전도 올리지 않습니다.
 
 ## 7. 정리하기
 

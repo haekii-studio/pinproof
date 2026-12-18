@@ -1,3 +1,4 @@
+import { BRAND } from '@pinproof/shared';
 import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import * as db from '@/lib/db';
 import { changeItem, ItemChange, readItemFiles, undoItemChange } from '@/lib/fs';
@@ -113,7 +114,7 @@ export function useReview({ folder, waiting, say, reload, open }: Options) {
       try {
         const next = ok ? approvedText(item.text) : rejectedText(item.text, type!, note.replace(/\s+/g, ' ').trim());
         const change = await changeItem(root, item.id, item.text, next, ok);
-        if (!ok) await clearSent(root, item).catch((e) => console.warn('[PinProof] 넘김 시각 정리 실패', e));
+        if (!ok) await clearSent(root, item).catch((e) => console.warn(`[${BRAND}] 넘김 시각 정리 실패`, e));
         setHistory((h) => [...h, change]);
         say(`#${padId(item.id)} 항목을 ${ok ? '승인해 보관함으로 옮겼습니다' : '반려해 대기로 돌렸습니다'}.`);
         return true;

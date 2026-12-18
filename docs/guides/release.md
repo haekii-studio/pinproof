@@ -1,12 +1,12 @@
 # 새 버전 내기
 
-PinProof 는 세 가지를 따로 버전 관리합니다. 확장프로그램만 배포 파일(zip)이 있어 GitHub 릴리스를 공개하고, 소개 페이지와 PinProof Archive 는 버전 태그만 올립니다.
+PINProof 는 세 가지를 따로 버전 관리합니다. 확장프로그램만 배포 파일(zip)이 있어 GitHub 릴리스를 공개하고, 소개 페이지와 PINProof Archive 는 버전 태그만 올립니다.
 
 | 대상 | 값의 정본 | 태그 | 결과 |
 | --- | --- | --- | --- |
-| PinProof 확장프로그램 | `apps/extension/package.json` 의 `version` | `v<버전>` | `pinproof-<버전>.zip` 을 첨부한 [릴리스](https://github.com/haekii-studio/pinproof/releases) |
+| PINProof 확장프로그램 | `apps/extension/package.json` 의 `version` | `v<버전>` | `pinproof-<버전>.zip` 을 첨부한 [릴리스](https://github.com/haekii-studio/pinproof/releases) |
 | 소개 페이지(`/`) | `apps/web/src/shared/config/versions.json` 의 `onboarding` | `onboarding-v<버전>` | 태그만. 푸터에 버전 표시 |
-| PinProof Archive(`/archive`) | `apps/web/src/shared/config/versions.json` 의 `archive` | `archive-v<버전>` | 태그만. 사이드바 아래에 버전 표시 |
+| PINProof Archive(`/archive`) | `apps/web/src/shared/config/versions.json` 의 `archive` | `archive-v<버전>` | 태그만. 사이드바 아래에 버전 표시 |
 
 `v<버전>` 태그를 올리면 GitHub Actions(`.github/workflows/release.yml`)가 확장프로그램을 빌드하고 릴리스를 공개합니다. 공개한 릴리스의 태그와 첨부 파일은 바꿀 수 없습니다. 웹 태그는 `.github/workflows/web-version.yml` 이 버전과 커밋을 확인하고 빌드만 해 봅니다. README 의 "최신 릴리스" 가 확장프로그램 zip 을 가리켜야 하므로 웹은 릴리스를 만들지 않습니다.
 
@@ -20,7 +20,7 @@ Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` �
 
 ## 버전을 올리는 기준
 
-셋 모두 같은 표를 쓰되, 그 대상에 닿은 변경만 셉니다. 확장프로그램만 바꿨으면 웹 버전은 그대로 두고, 웹 안에서도 소개 페이지와 PinProof Archive 는 따로 셉니다.
+셋 모두 같은 표를 쓰되, 그 대상에 닿은 변경만 셉니다. 확장프로그램만 바꿨으면 웹 버전은 그대로 두고, 웹 안에서도 소개 페이지와 PINProof Archive 는 따로 셉니다.
 
 | 변경 | 올리는 자리 | 예 |
 |---|---|---|
@@ -52,7 +52,7 @@ Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` �
 | --- | --- |
 | 확장프로그램 | 2단계(v2 형식)가 닫힐 때. 그 뒤로 항목 형식을 깨는 변경은 첫 자리를 올림 |
 | 소개 페이지 | 웹 1 이 닫힐 때 |
-| PinProof Archive | 웹 2 가 닫힐 때 |
+| PINProof Archive | 웹 2 가 닫힐 때 |
 
 ## 웹 버전 올리기
 

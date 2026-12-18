@@ -10,10 +10,10 @@ DB 는 **SQLite 를 기준**으로 설계하고, 같은 스키마를 나중에 P
 
 ## DB 를 어디에 두나
 
-- **사용자 컴퓨터의 원본은 계속 md 파일이다.** 확장프로그램 · 에이전트 · PinProof Archive 는 지금처럼 `.pinproof/` 의 md 를 읽고 쓴다. 사용자가 SQLite 를 설치하거나 DB 파일을 관리할 일은 없다.
+- **사용자 컴퓨터의 원본은 계속 md 파일이다.** 확장프로그램 · 에이전트 · PINProof Archive 는 지금처럼 `.pinproof/` 의 md 를 읽고 쓴다. 사용자가 SQLite 를 설치하거나 DB 파일을 관리할 일은 없다.
 - **SQLite 가 쓰이는 곳은 두 군데뿐이다.**
-  1. 사용 패턴 수집 서버(#10). 확장프로그램이 검수가 끝난 항목의 요약을 HTTPS 로 보내고, 서버가 SQLite 에 저장한다. 사용자는 수집에 동의만 하면 되고, PinProof Archive 를 열 필요도 없다.
-  2. (선택) PinProof Archive 안의 조회용 캐시. 항목이 많아져 md 를 매번 다시 읽기 느려지면, 브라우저 안에서 SQLite WASM + OPFS 로 색인을 만든다. 웹 앱에 포함된 코드라 설치는 필요 없고, 지우면 md 에서 다시 만든다.
+  1. 사용 패턴 수집 서버(#10). 확장프로그램이 검수가 끝난 항목의 요약을 HTTPS 로 보내고, 서버가 SQLite 에 저장한다. 사용자는 수집에 동의만 하면 되고, PINProof Archive 를 열 필요도 없다.
+  2. (선택) PINProof Archive 안의 조회용 캐시. 항목이 많아져 md 를 매번 다시 읽기 느려지면, 브라우저 안에서 SQLite WASM + OPFS 로 색인을 만든다. 웹 앱에 포함된 코드라 설치는 필요 없고, 지우면 md 에서 다시 만든다.
 - 이 설계안의 목적은 md 하나가 DB 한 행으로 바로 옮겨지게 하는 것이다. 위 두 경우 모두 같은 변환 함수(`packages/shared`)를 쓴다.
 
 ## 지금 형식의 문제
@@ -241,7 +241,7 @@ assets:
 | --- | --- |
 | `status: pending → done`, `## 처리 기록` 의 처리 · 재처리, `issue_key` · `issue_reason` | 에이전트 (WORKFLOW.md) |
 | 그 밖의 frontmatter 전부, 반려 · 승인 · 되돌림 기록, `done_at` · `reviewed_at` · `archived_at` | 확장프로그램 |
-| 보관 · 되돌리기 · 삭제 (`status` · `archived_at` · 이벤트) | 확장프로그램, PinProof Archive |
+| 보관 · 되돌리기 · 삭제 (`status` · `archived_at` · 이벤트) | 확장프로그램, PINProof Archive |
 
 `status: archived` 와 `items/archive/` 위치는 함께 바뀐다. 둘이 어긋나면 파일 위치를 우선하고 다음에 쓸 때 맞춘다.
 
@@ -252,7 +252,7 @@ assets:
 3. 본문의 `## 처리 기록` 을 고정 형식대로 나눠 `item_events` 로.
 4. 이미지 파일은 저장소(예: 오브젝트 스토리지)에 올리고 `item_assets.path` 를 새 주소로 바꾼다.
 
-이 변환 함수는 `packages/shared` 에 두고, 웹의 PinProof Archive 도 같은 함수로 화면 모델을 만든다. 그러면 "화면에 보이는 데이터 = DB 에 들어갈 데이터" 가 된다. 같은 함수로 PinProof Archive 에 "JSONL 내보내기" 를 붙이면 DB 이관 전에도 한 파일로 뽑아 볼 수 있다.
+이 변환 함수는 `packages/shared` 에 두고, 웹의 PINProof Archive 도 같은 함수로 화면 모델을 만든다. 그러면 "화면에 보이는 데이터 = DB 에 들어갈 데이터" 가 된다. 같은 함수로 PINProof Archive 에 "JSONL 내보내기" 를 붙이면 DB 이관 전에도 한 파일로 뽑아 볼 수 있다.
 
 ## 옮겨 가는 방법 (기존 파일)
 
@@ -295,7 +295,7 @@ assets:
 | 2 | 파일 이름 | `013.md` 를 그대로 쓴다. 파일 이름은 `no`, DB 키는 `id`(uuid) |
 | 3 | 시각의 시간대 | 기록하는 컴퓨터의 시간대를 붙인다(`+09:00`) |
 | 4 | `target` 을 frontmatter 에 둘까, 옆 파일(`013.json`)로 뺄까 | frontmatter 에 둔다. 파일 하나 = 행 하나 원칙을 지킨다. 길어지는 `html` · 응답 본문만 본문 코드 블록에 둔다 |
-| 5 | 로컬 조회용 SQLite 캐시 | 처음에는 두지 않는다. PinProof Archive 가 md 를 읽는 속도가 문제가 될 때 추가한다 |
+| 5 | 로컬 조회용 SQLite 캐시 | 처음에는 두지 않는다. PINProof Archive 가 md 를 읽는 속도가 문제가 될 때 추가한다 |
 | 6 | 작업 순서 | ① shared 에 v2 타입 · 렌더러 · 파서(+ v1 읽기) ② 확장프로그램 쓰기를 v2 로 ③ WORKFLOW v7 ④ 웹이 같은 파서 사용 ⑤ JSONL 내보내기 |
 
 ## 작업
@@ -304,5 +304,5 @@ assets:
 - [ ] 2. `apps/extension`: 항목 쓰기 · 보관 · 되돌리기 · 검수를 v2 로, `project.json` 만들기, `done_at` 감지, 시각에 시간대 붙이기
 - [ ] 3. `templates.ts`: WORKFLOW v7 (status 코드값, 처리 기록 고정 형식)
 - [ ] 4. `apps/web`: `parseItemDetail` 을 shared 파서로 바꾸고 추측 파싱(`extractIssueMetadata` 의 단어 찾기) 제거, 샘플 데이터 v2 로
-- [ ] 5. PinProof Archive 에 JSONL 내보내기
+- [ ] 5. PINProof Archive 에 JSONL 내보내기
 - [ ] 6. verify-pinproof 로 담기 · 처리 · 검수 · 보관 · 되돌리기를 실제 브라우저에서 확인
