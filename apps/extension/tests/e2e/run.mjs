@@ -365,6 +365,69 @@ try {
   await rows().nth(2).waitFor();
   await app.keyboard.press('Escape'); // 담은 뒤에도 모드는 계속된다 → 끝내야 툴바 버튼이 다시 보인다
 
+  // ---------- 선택이 막힌 글자 ----------
+  // CSS(user-select: none) · JS(selectstart · mousedown 의 preventDefault)로 막아 둔 글자도 텍스트 모드에서는 실제 드래그로 긁힌다
+  const dragOver = async (sel) => {
+    const b = await app.locator(sel).boundingBox();
+    await app.mouse.move(b.x + 2, b.y + b.height / 2);
+    await app.mouse.down();
+    await app.mouse.move(b.x + b.width - 2, b.y + b.height / 2, { steps: 6 });
+    await app.mouse.up();
+  };
+  const selected = () => app.evaluate(() => getSelection().toString());
+  const clearSel = () => app.evaluate(() => getSelection().removeAllRanges());
+  const lockState = () =>
+    app.evaluate(() => ({
+      css: getComputedStyle(document.getElementById('locked-css')).userSelect,
+      sheets: document.adoptedStyleSheets.length,
+      hits: window.__lockHits,
+    }));
+  const before = await lockState();
+  await dragOver('#locked-css');
+  const cssBefore = await selected();
+  await clearSel();
+  await dragOver('#locked-js');
+  const jsBefore = await selected();
+  await clearSel();
+  const hitsBefore = (await lockState()).hits;
+  check(before.css === 'none' && !cssBefore && !jsBefore && hitsBefore > 0, `모드 밖에서는 페이지가 선택을 막음: css=${before.css} "${cssBefore}" "${jsBefore}" hits=${hitsBefore}`);
+  const layoutBefore = await app.evaluate(() => JSON.stringify([...document.querySelectorAll('body > *')].map((n) => n.getBoundingClientRect().toJSON())));
+
+  await tool('텍스트').click();
+  const layoutIn = await app.evaluate(() => JSON.stringify([...document.querySelectorAll('body > *')].map((n) => n.getBoundingClientRect().toJSON())));
+  check(layoutIn === layoutBefore, '텍스트 모드를 켜도 레이아웃이 그대로');
+  const inMode1 = await lockState();
+  check(inMode1.css === 'text', `텍스트 모드 동안 user-select 를 풂: ${inMode1.css}`);
+  await dragOver('#locked-css');
+  await pop.waitFor({ timeout: 5000 });
+  const quoteCss = await pop.locator('.p-name .q').textContent();
+  check(quoteCss.includes('선택을 막아 둔 관리 화면'), `user-select: none 인 글자를 텍스트 모드로 담음: ${quoteCss}`);
+  await pop.locator('textarea').press('Escape');
+  await pop.waitFor({ state: 'detached', timeout: 2000 });
+  await clearSel();
+  const hitsIn = (await lockState()).hits;
+  await dragOver('#locked-js');
+  await pop.waitFor({ timeout: 5000 });
+  const quoteJs = await pop.locator('.p-name .q').textContent();
+  check(quoteJs.includes('스크립트로 선택을 막아 둔') && (await lockState()).hits === hitsIn, `selectstart 를 막는 글자도 담음(페이지 핸들러에 닿지 않음): ${quoteJs}`);
+  await pop.locator('textarea').press('Escape');
+  await pop.waitFor({ state: 'detached', timeout: 2000 });
+  await clearSel();
+  await app.keyboard.press('Escape');
+
+  const after = await lockState();
+  await dragOver('#locked-css');
+  const cssAfter = await selected();
+  await clearSel();
+  await dragOver('#locked-js');
+  const jsAfter = await selected();
+  await clearSel();
+  const layoutAfter = await app.evaluate(() => JSON.stringify([...document.querySelectorAll('body > *')].map((n) => n.getBoundingClientRect().toJSON())));
+  check(
+    after.css === 'none' && after.sheets === before.sheets && !cssAfter && !jsAfter && (await lockState()).hits > after.hits && layoutAfter === layoutBefore,
+    `텍스트 모드를 끄면 페이지의 선택 막기가 돌아옴: css=${after.css} sheets=${after.sheets} "${cssAfter}" "${jsAfter}"`,
+  );
+
   // ---------- 영역 ----------
   await tool('영역').click();
   await app.mouse.move(20, 60);

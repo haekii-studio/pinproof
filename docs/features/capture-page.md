@@ -12,7 +12,7 @@
 
 - `capture-element`: [요소] 모드에서 클릭하면 팝오버가 뜨고, Enter 로 담긴다
 - `capture-keyboard`: 요소 모드에서 `↑` 부모, `↓` 자식으로 옮겨 고른다
-- `capture-text`: [텍스트] 모드에서 글자를 드래그해 담는다
+- `capture-text`: [텍스트] 모드에서 글자를 드래그해 담는다. 페이지가 `user-select: none` 이나 `selectstart` · `mousedown` 의 `preventDefault` 로 선택을 막아 두어도 모드 동안에는 긁히고, 모드를 끄면 원래 막기가 돌아온다
 - `capture-region`: [영역] 모드에서 사각형을 그려 담는다
 - `capture-marker`: 담은 요소 위에 번호 마커가 보이고, 쿼리만 바뀐 화면에서는 숨는다
 - `capture-delete`: 패널 줄의 ✕ 로 항목과 md 를 지운다(확인 창)
@@ -33,6 +33,7 @@ Preconditions:
 - **요소 담기.** `await h.toolbar.element.click(); await h.app.hover('#help'); await h.app.click('#help'); await h.confirmPopover('메모')`. `h.rows()` 가 1개가 되고, `await h.pins()` 가 `['1']` 이다. 팝오버는 실제 마우스 클릭이어야 뜬다.
 - **키보드로 고르기.** `await h.app.hover('[data-testid="summary-total"]'); await h.app.keyboard.press('ArrowUp'); await h.app.keyboard.press('ArrowDown'); await h.app.keyboard.press('Enter')`. 팝오버 머리(`h.popover.locator('.p-name')`)에 `<strong>` 이 보인다. `confirmPopover('총합이 다름')` 뒤 패널의 `.ev.fresh` 줄에 `.target-name` 이 `<strong>`, `.target-sel` 이 `[data-testid="summary-total"]`, `.memo` 가 메모다.
 - **텍스트 담기.** `await h.toolbar.text.click()` 뒤 글자를 드래그한다. run.mjs 는 `#help` 의 앞 20자에 Range 를 걸고 `mouseup` 을 보내는 대역으로 조작한다(`// ---------- 텍스트 ----------`). `confirmPopover()` 뒤 줄이 하나 늘고, `Esc` 로 모드를 끝낸다.
+- **선택이 막힌 글자.** fixture 의 `#locked-css`(CSS 로 막음) · `#locked-js`(스크립트로 막음) 위를 `h.app.mouse` 로 실제로 끈다. 모드 밖에서는 `getSelection().toString()` 이 비고, 텍스트 모드에서는 팝오버 머리(`.p-name .q`)에 그 글자가 보인다. 모드를 끄면 다시 비고 `document.adoptedStyleSheets` 가 원래 개수로 돌아온다(`// ---------- 선택이 막힌 글자 ----------`).
 - **영역 담기.** `await h.toolbar.region.click(); await h.app.mouse.move(20, 60); await h.app.mouse.down(); await h.app.mouse.move(400, 200, { steps: 5 }); await h.app.mouse.up(); await h.confirmPopover()`. 줄이 하나 는다.
 - **마커 숨김.** `await h.app.evaluate(() => history.pushState(null, '', '/dashboard?tab=other'))` 뒤 `await h.pins()` 가 빈 배열이고, `/dashboard` 로 돌아오면 다시 보인다.
 - **삭제.** `await h.panel.locator('.ev.fresh .ev-del').click()`. `h.dialogs.messages` 에 확인 문구가 하나 생기고, 줄이 하나 줄며, 그 번호의 md 를 `readOpfs` 하면 `null` 이다.
@@ -46,4 +47,5 @@ Preconditions:
 - 담은 뒤에도 모드는 계속된다. 다른 툴바 버튼을 누르기 전에 `Esc` 로 끝낸다.
 - 같은 요소를 다시 고르면 새로 담지 않고 그 마커의 편집 팝오버가 열린다. 새 항목을 기대하는 검사는 다른 요소를 고른다.
 - 마커는 담은 화면과 주소가 같을 때만 보인다. 쿼리만 바뀌어도 숨으므로, 마커 검사 전에 주소를 확인한다.
+- 선택 막기를 푸는 스타일은 `document.adoptedStyleSheets` 로 붙인다(`<style>` 태그와 달리 페이지 CSP 에 막히지 않음). canvas · 다른 출처 iframe · 이미지로 된 글자는 범위 밖이라 요소 · 영역 담기로 대신한다.
 - 텍스트 담기의 run.mjs 조작은 합성 이벤트라 실제 드래그와 다를 수 있다. 실제 드래그로 보려면 `h.app.mouse` 로 글자 위를 끌어 본다.
