@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pinproof-runner-test-'));
 process.env.PINPROOF_RUNNER_HOME = path.join(tmp, 'home');
-const { createRunner, linkProject, loadConfig, saveConfig, promptFor, checkRequest, commandFor, openCommand, DEFAULT_AGENTS, configPath } = await import('../src/runner.mjs');
+const { createRunner, linkProject, loadConfig, saveConfig, promptFor, checkRequest, commandFor, openCommand, DEFAULT_AGENTS, CLAUDE_DENY, withoutUnsupported, configPath } = await import('../src/runner.mjs');
 const FAKE = fileURLToPath(new URL('./fake-agent.mjs', import.meta.url));
 
 let project;
@@ -184,6 +184,47 @@ test('프롬프트는 요청 글이 아니라 항목 목록으로 만든다', ()
   const { cmd, args } = commandFor({ start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}'] }, { resume: false, prompt: 'P', sessionId: 'S' });
   assert.equal(cmd, 'claude');
   assert.deepEqual(args, ['-p', 'P', '--session-id', 'S']);
+});
+
+test('헤드리스 claude 는 읽기 · 프로젝트 안 수정만 허용하고, 되돌릴 수 없거나 밖으로 나가는 명령은 늘 막는다', () => {
+  for (const key of ['start', 'resume']) {
+    const args = DEFAULT_AGENTS.claude[key];
+    const deny = args.indexOf('--disallowedTools');
+    assert.ok(deny > 0, key);
+    assert.deepEqual(args.slice(deny + 1, deny + 1 + CLAUDE_DENY.length), CLAUDE_DENY);
+    // 금지 목록 다음은 옵션이어야 목록이 끝난다
+    assert.match(args[deny + 1 + CLAUDE_DENY.length], /^--/);
+    assert.equal(args[args.indexOf('--permission-mode') + 1], 'acceptEdits');
+    assert.equal(args[args.indexOf('--permission-prompts') + 1], 'none');
+  }
+  for (const rule of ['WebFetch', 'WebSearch', 'Bash(curl *)', 'Bash(git push *)', 'Bash(gh *)', 'Bash(npm install *)', 'Bash(sudo *)', 'Bash(rm *.pinproof*)']) assert.ok(CLAUDE_DENY.includes(rule), rule);
+  // 검증 명령 · 로컬 git 기록은 막지 않는다(프로젝트 설정에서 허용할 수 있게)
+  assert.ok(!CLAUDE_DENY.some((r) => /npm run|npm test|git commit|git worktree/.test(r)));
+});
+
+test('--permission-prompts 를 모르는 Claude Code 에는 그 옵션을 빼고 실행한다', () => {
+  const args = ['-p', 'P', '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', '--verbose'];
+  const without = ['-p', 'P', '--permission-mode', 'acceptEdits', '--verbose'];
+  assert.deepEqual(withoutUnsupported('claude', args, () => [2, 1, 259]), args);
+  assert.deepEqual(withoutUnsupported('claude', args, () => [2, 2, 0]), args);
+  assert.deepEqual(withoutUnsupported('claude', args, () => [2, 1, 258]), without);
+  assert.deepEqual(withoutUnsupported('claude', args, () => [1, 9, 999]), without);
+  assert.deepEqual(withoutUnsupported('claude', args, () => null), without);
+  assert.deepEqual(withoutUnsupported('claude', without, () => { throw new Error('묻지 않는다'); }), without);
+});
+
+test('예전 기본 명령으로 저장된 설정은 새 기본값으로 바뀌고, 고친 명령은 그대로 둔다', () => {
+  const stream = ['--output-format', 'stream-json', '--verbose'];
+  const old = {
+    start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits', ...stream],
+    resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits', ...stream],
+  };
+  fs.writeFileSync(configPath(), JSON.stringify({ agent: 'claude', agents: { claude: old }, projects: [] }));
+  assert.deepEqual(loadConfig().agents.claude.start, DEFAULT_AGENTS.claude.start);
+  assert.deepEqual(loadConfig().agents.claude.resume, DEFAULT_AGENTS.claude.resume);
+  const mine = [...old.start, '--allowedTools', 'Bash(npm test)'];
+  fs.writeFileSync(configPath(), JSON.stringify({ agent: 'claude', agents: { claude: { ...old, start: mine } }, projects: [] }));
+  assert.deepEqual(loadConfig().agents.claude.start, mine);
 });
 
 test('.pinproof 가 없는 폴더는 연결하지 않는다', () => {
