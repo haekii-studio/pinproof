@@ -1,7 +1,7 @@
 // PINProof 러너: 연결한 프로젝트의 .pinproof/requests/ 를 보고, 패널이 보낸 요청을 설정에서 고른 에이전트로 처리한다.
 // 네트워크를 쓰지 않는다. 요청 · 상태는 모두 프로젝트의 .pinproof/ 파일로 주고받는다.
 import { BRAND } from '../../../packages/shared/src/brand.mjs';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,25 +34,95 @@ export const configPath = () => path.join(runnerHome(), 'runner.json');
  * resume 이 있으면 같은 프로젝트의 다음 요청은 앞 세션을 이어서 실행한다.
  * open 은 사용자가 터미널에서 그 세션을 대화형으로 이어 여는 명령이다(watch · 패널의 이어 열기).
  * desktop 은 그 세션을 Claude 앱(Desktop)에서 이어 여는 명령, interactive 는 보내는 곳이 "터미널" 일 때 새 대화형 세션을 여는 명령이다.
- * 헤드리스 실행은 도중에 승인을 물을 수 없어서, 파일 수정만 미리 허용한다(acceptEdits).
+ * 헤드리스 실행은 도중에 승인을 물을 수 없어서, 읽기와 프로젝트 안 파일 수정만 미리 허용한다(acceptEdits).
+ * 그 밖의 명령은 거절되고(--permission-prompts none: 승인할 사람이 없다고 알려 되풀이하지 않게 함),
+ * 되돌릴 수 없거나 밖으로 나가는 명령은 CLAUDE_DENY 로 늘 막는다. 검증 명령은 프로젝트 설정에서 허용한다.
  * stream-json 은 한 줄에 이벤트 하나를 바로바로 내서, 처리 중에도 로그로 진행을 볼 수 있다(agentLog.mjs 가 읽음).
  */
 const CLAUDE_STREAM = ['--output-format', 'stream-json', '--verbose'];
+
+/**
+ * 헤드리스 실행에서 따로 허용하는 읽기 전용 git 명령. 처리 절차의 `수정 위치`(브랜치 · 커밋 · 작업 폴더)를 채우는 데 쓴다.
+ * `git -C <폴더>` 꼴은 Claude Code 가 읽기 전용으로 보지 않아 승인을 물으므로 함께 둔다.
+ */
+export const CLAUDE_ALLOW = [
+  'Bash(git branch --show-current)',
+  'Bash(git -C * branch --show-current)',
+  'Bash(git rev-parse *)',
+  'Bash(git -C * rev-parse *)',
+  'Bash(git worktree list)',
+  'Bash(git worktree list *)',
+  'Bash(git -C * worktree list)',
+  'Bash(git -C * worktree list *)',
+  'Bash(git -C * status)',
+  'Bash(git -C * status *)',
+  'Bash(git -C * log *)',
+  'Bash(git -C * diff *)',
+];
+
+/**
+ * 헤드리스 실행에서 늘 막는 것. 금지는 어느 설정 파일의 허용보다 앞서서, 프로젝트 설정으로 다시 열 수 없다.
+ * 이름 규칙에 맞춰 막는 것이라 `sh -c` 같은 우회까지 막지는 못한다. 실수를 막는 바닥이다.
+ */
+export const CLAUDE_DENY = [
+  // 네트워크: 항목의 메모 · 주소 · 스크린샷이 밖으로 나가지 않게
+  'WebFetch',
+  'WebSearch',
+  'Bash(curl *)',
+  'Bash(wget *)',
+  // 바깥 반영: 되돌릴 수 없다
+  'Bash(git push)',
+  'Bash(git push *)',
+  'Bash(git -C * push)',
+  'Bash(git -C * push *)',
+  'Bash(gh *)',
+  'Bash(npm publish *)',
+  'Bash(pnpm publish *)',
+  'Bash(yarn publish *)',
+  // 의존성 설치: 네트워크를 쓰고 lockfile 이 바뀐다
+  'Bash(npm install)',
+  'Bash(npm install *)',
+  'Bash(npm i *)',
+  'Bash(npm ci)',
+  'Bash(npm add *)',
+  'Bash(pnpm install)',
+  'Bash(pnpm install *)',
+  'Bash(pnpm add *)',
+  'Bash(yarn)',
+  'Bash(yarn install)',
+  'Bash(yarn add *)',
+  'Bash(pip install *)',
+  'Bash(pip3 install *)',
+  'Bash(brew install *)',
+  // 프로젝트 밖
+  'Bash(sudo *)',
+  // 항목 파일은 지우거나 옮기지 않는다(처리 절차)
+  'Bash(rm *.pinproof*)',
+  'Bash(rmdir *.pinproof*)',
+  'Bash(mv *.pinproof*)',
+];
+const CLAUDE_HEADLESS = ['--allowedTools', ...CLAUDE_ALLOW, '--disallowedTools', ...CLAUDE_DENY, '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', ...CLAUDE_STREAM];
 export const DEFAULT_AGENTS = {
   claude: {
-    start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits', ...CLAUDE_STREAM],
-    resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits', ...CLAUDE_STREAM],
+    start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', ...CLAUDE_HEADLESS],
+    resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', ...CLAUDE_HEADLESS],
     open: ['claude', '--resume', '{sessionId}'],
     desktop: ['claude', '--desktop', '--resume', '{sessionId}'],
     interactive: ['claude', '{prompt}'],
   },
 };
 
-/** 예전 기본 명령. 설정에 이대로 저장돼 있으면 지금 기본값으로 바꾼다(사용자가 고친 명령은 그대로 둔다) */
-const LEGACY_CLAUDE = {
-  start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits'],
-  resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits'],
-};
+/** 예전 기본 명령들. 설정에 이대로 저장돼 있으면 지금 기본값으로 바꾼다(사용자가 고친 명령은 그대로 둔다) */
+const LEGACY_CLAUDE = [
+  {
+    start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits'],
+    resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits'],
+  },
+  {
+    start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits', ...CLAUDE_STREAM],
+    resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits', ...CLAUDE_STREAM],
+  },
+];
 const sameArgs = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** 요청에 남기는 에이전트 마지막 출력의 최대 길이(글자) */
@@ -70,7 +140,7 @@ export function loadConfig() {
     const agents = { ...base.agents };
     for (const [name, agent] of Object.entries(saved.agents ?? {})) {
       const merged = { ...(base.agents[name] ?? {}), ...agent };
-      if (name === 'claude') for (const key of ['start', 'resume']) if (sameArgs(merged[key], LEGACY_CLAUDE[key])) merged[key] = base.agents.claude[key];
+      if (name === 'claude') for (const key of ['start', 'resume']) if (LEGACY_CLAUDE.some((old) => sameArgs(merged[key], old[key]))) merged[key] = base.agents.claude[key];
       agents[name] = merged;
     }
     return {
@@ -226,7 +296,35 @@ export function commandFor(agent, { resume, prompt, sessionId }) {
   const template = resume && agent.resume ? agent.resume : agent.start;
   if (!Array.isArray(template) || template.length === 0) throw new Error('에이전트 실행 명령(start)이 없습니다.');
   const args = template.map((a) => a.replaceAll('{prompt}', prompt).replaceAll('{sessionId}', sessionId));
-  return { cmd: args[0], args: args.slice(1) };
+  return { cmd: args[0], args: withoutUnsupported(args[0], args.slice(1)) };
+}
+
+/** --permission-prompts 를 아는 가장 낮은 Claude Code 버전 */
+export const PERMISSION_PROMPTS_SINCE = [2, 1, 259];
+const versions = new Map();
+
+/** 실행 파일의 버전(`--version` 의 첫 x.y.z). 모르면 null. 실행 파일마다 한 번만 묻는다 */
+export function cliVersion(cmd) {
+  if (!versions.has(cmd)) {
+    const out = spawnSync(cmd, ['--version'], { encoding: 'utf8', timeout: 10_000 });
+    const m = String(out.stdout ?? '').match(/(\d+)\.(\d+)\.(\d+)/);
+    versions.set(cmd, m ? m.slice(1, 4).map(Number) : null);
+  }
+  return versions.get(cmd);
+}
+
+const atLeast = (v, min) => {
+  for (let i = 0; i < min.length; i++) if (v[i] !== min[i]) return v[i] > min[i];
+  return true;
+};
+
+/** 설치된 Claude Code 가 모르는 옵션은 뺀다. 모르는 옵션이 있으면 실행이 바로 실패한다 */
+export function withoutUnsupported(cmd, args, version = () => cliVersion(cmd)) {
+  const at = args.indexOf('--permission-prompts');
+  if (at === -1) return args;
+  const v = version();
+  if (v && atLeast(v, PERMISSION_PROMPTS_SINCE)) return args;
+  return [...args.slice(0, at), ...args.slice(at + 2)];
 }
 
 /**
