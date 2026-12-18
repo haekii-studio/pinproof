@@ -836,10 +836,16 @@ function AgentProgress(props: { bn: PanelModel; request: RunnerRequest }) {
         )}
       </ol>
       {bn.runnerInstalled && (
-        <button className="chip" onClick={() => bn.openRunnerTerminal(request)} title="같은 진행을 터미널 새 창으로 엽니다. Ctrl+C 로 멈추고 직접 지시할 수 있습니다">
-          <Icon name="terminal" size={13} />
-          터미널에서 열기
-        </button>
+        <div className="agent-acts">
+          <button className="chip" onClick={() => bn.stopRunnerRequest(request)} title="에이전트를 멈춥니다. 항목은 대기로 남아 다시 보낼 수 있습니다">
+            <Icon name="stop" size={13} />
+            멈추기
+          </button>
+          <button className="chip" onClick={() => bn.openRunnerTerminal(request)} title="같은 진행을 터미널 새 창으로 엽니다. Ctrl+C 로 멈추고 직접 지시할 수 있습니다">
+            <Icon name="terminal" size={13} />
+            터미널에서 열기
+          </button>
+        </div>
       )}
     </div>
   );
@@ -1069,9 +1075,9 @@ function ItemRow(props: { bn: PanelModel; view: ItemView; mode: 'mine' | 'other'
           ) : stopped ? (
             <span
               className={`tag stopped ${stopped.state}`}
-              title={stopped.state === 'failed' ? `처리 실패: ${stopped.error ?? ''}` : stopped.handedOff ? '터미널로 넘겼습니다' : '에이전트가 끝났지만 이 항목을 완료하지 않았습니다'}
+              title={stopped.state === 'failed' ? `처리 실패: ${stopped.error ?? ''}` : stopped.handedOff ? '터미널로 넘겼습니다' : stopped.stopped ? '패널에서 멈췄습니다' : '에이전트가 끝났지만 이 항목을 완료하지 않았습니다'}
             >
-              {stopped.state === 'failed' ? '실패' : '미완료'}
+              {stopped.state === 'failed' ? '실패' : stopped.stopped ? '멈춤' : '미완료'}
             </span>
           ) : (
             s.sent && (

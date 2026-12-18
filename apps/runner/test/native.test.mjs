@@ -157,6 +157,22 @@ test('open: 연결한 프로젝트의 요청을 터미널 새 창의 watch 로 �
   assert.ok(fs.statSync(opened[0]).mode & 0o100, '실행할 수 있다');
 });
 
+test('stop: 연결한 프로젝트의 기다리던 요청을 멈춤으로 끝내고, 잘못된 메시지는 거절한다', () => {
+  const dir = project('app');
+  fs.mkdirSync(path.join(dir, '.pinproof', 'requests'), { recursive: true });
+  const file = path.join(dir, '.pinproof', 'requests', 'r1.json');
+  fs.writeFileSync(file, JSON.stringify({ protocol: 2, id: 'r1', createdAt: '2026-12-18T00:00:00.000Z', items: ['013.md'], state: 'queued' }));
+  assert.match(handle({ type: 'stop', projectId: ID, requestId: 'r1' }).error, /연결되지 않은 폴더/);
+  linkProject(dir);
+  assert.match(handle({ type: 'stop', projectId: ID, requestId: '../r1' }).error, /요청 id/);
+  assert.match(handle({ type: 'stop', projectId: ID, requestId: 'r2' }).error, /요청 파일이 없습니다/);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).state, 'queued');
+  assert.equal(handle({ type: 'stop', projectId: ID, requestId: 'r1' }).ok, true);
+  const request = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(request.state, 'incomplete');
+  assert.equal(request.stopped, true);
+});
+
 test('launch: 터미널은 프로젝트 폴더에서 대화형 claude 를 프롬프트와 함께, Claude 앱은 새 Code 세션 링크로 연다', () => {
   const dir = project('app');
   fs.mkdirSync(path.join(dir, '.pinproof', 'items'), { recursive: true });

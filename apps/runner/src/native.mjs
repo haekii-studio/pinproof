@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { EXTENSION_ID, NATIVE_HOST, PROJECT_ID_FILE, RUNNER_DIR, RUNNER_PROTOCOL } from './protocol.mjs';
 import { checkRequest, linkProject, loadConfig, promptFor, runnerHome, VERSION } from './runner.mjs';
 import { RUNNER_PROTOCOL as PROTOCOL } from './protocol.mjs';
-import { REQUEST_ID, requestPath } from './watch.mjs';
+import { REQUEST_ID, requestPath, stopRequest } from './watch.mjs';
 
 const NOTES_DIR = '.pinproof';
 const RUNNER_BIN = fileURLToPath(new URL('../bin/pinproof-runner.mjs', import.meta.url));
@@ -254,6 +254,15 @@ export function handle(message, options = {}) {
       }
       (options.openTerminal ?? openTerminal)(writeWatchScript(found, requestId));
       return ok({ linked: true, path: found });
+    }
+    case 'stop': {
+      if (!projectId) return { ok: false, error: '프로젝트 표시가 올바르지 않습니다.' };
+      const requestId = typeof message.requestId === 'string' && REQUEST_ID.test(message.requestId) ? message.requestId : null;
+      if (!requestId) return { ok: false, error: '요청 id 가 올바르지 않습니다.' };
+      const found = linkedPath(projectId);
+      if (!found) return { ok: false, error: '에이전트에 연결되지 않은 폴더입니다.' };
+      const problem = stopRequest(found, requestId);
+      return problem ? { ok: false, error: problem } : ok({ linked: true, path: found });
     }
     case 'launch': {
       if (!projectId) return { ok: false, error: '프로젝트 표시가 올바르지 않습니다.' };

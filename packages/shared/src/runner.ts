@@ -19,7 +19,7 @@ export const RUNNER_STALE_MS = 20000;
 
 /**
  * queued(패널이 만듦) → running(러너가 맡음) → done | incomplete | failed
- * done: 보낸 항목이 모두 완료 · incomplete: 에이전트는 정상으로 끝났지만 완료되지 않은 항목이 있음(권한 거부 · 질문) · failed: 실행 오류
+ * done: 보낸 항목이 모두 완료 · incomplete: 에이전트는 정상으로 끝났지만 완료되지 않은 항목이 있음(권한 거부 · 질문), 또는 사용자가 멈춤 · failed: 실행 오류
  * launched: 터미널 · Claude 앱으로 보낸 기록. 러너는 처리하지 않고, 결과는 항목 파일의 완료로만 돌아온다
  */
 export type RunnerRequestState = 'queued' | 'running' | 'done' | 'incomplete' | 'failed' | 'launched';
@@ -58,6 +58,9 @@ export interface RunnerRequest {
   /** 사용자가 watch 에서 멈추고 터미널로 넘긴 시각 · 그렇게 끝났는지 */
   handoffAt?: string;
   handedOff?: boolean;
+  /** 사용자가 패널에서 멈춘 시각 · 그렇게 끝났는지. 기다리던 요청이면 시작하지 않고 끝난다 */
+  stoppedAt?: string;
+  stopped?: boolean;
 }
 
 /** 끝난 요청의 상태 */
@@ -106,7 +109,9 @@ export type RunnerHostMessage =
   /** 요청 하나를 터미널 새 창의 watch 로 연다(진행 보기 · Ctrl+C 로 멈추고 직접 지시). app 이 desktop 이면 그 세션을 Claude 앱에서 이어 연다 */
   | { type: 'open'; projectId: string; requestId: string; app?: 'terminal' | 'desktop' }
   /** 보내는 곳이 터미널 · Claude 앱일 때: 이 항목들로 새 대화형 세션을 연다 */
-  | { type: 'launch'; projectId: string; target: 'terminal' | 'desktop'; items: string[]; category?: string };
+  | { type: 'launch'; projectId: string; target: 'terminal' | 'desktop'; items: string[]; category?: string }
+  /** 백그라운드 요청을 멈춘다. 기다리던 요청은 시작하지 않고, 처리 중이면 에이전트를 끝낸다. 결과는 요청 파일로 본다 */
+  | { type: 'stop'; projectId: string; requestId: string };
 
 /** 보내기의 대상. background: 러너가 헤드리스로 처리 · terminal: 터미널의 대화형 Claude · desktop: Claude 앱의 새 세션 */
 export type SendTarget = 'background' | 'terminal' | 'desktop';
