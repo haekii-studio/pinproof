@@ -204,6 +204,64 @@ try {
   await h.snap('send-target');
   await panel.reload();
   c.check(await until(async () => (await panel.getByLabel('보내는 곳').inputValue()) === 'desktop'), 'send-target: 고른 곳을 기억한다');
+
+  // 멈추기: 백그라운드 요청을 패널에서 멈춘다. 호스트가 디스크의 요청을 고치고 에이전트를 끝낸다(OPFS 쪽은 러너 대신 흉내 낸다)
+  await panel.getByLabel('보내는 곳').selectOption('background');
+  const row2 = h.rows().first();
+  if ((await row2.locator('.ev-head').getAttribute('aria-expanded')) !== 'true') await row2.locator('.ev-head').click();
+  const send2 = row2.locator('.ev-actions .item-send');
+  await heartbeat();
+  const known = String((await h.readOpfs('.pinproof/requests/')) ?? '').split(',');
+  // 요청 id 는 초 단위라, 앞 단계 요청과 같은 초에 만들면 어느 쪽이 마지막인지 정해지지 않는다
+  await new Promise((r) => setTimeout(r, 1100));
+  await send2.click();
+  const newer = async () => String((await h.readOpfs('.pinproof/requests/')) ?? '').split(',').filter((n) => n.endsWith('.json') && !known.includes(n));
+  await until(async () => (await newer()).length > 0);
+  const [queuedName] = await newer();
+  const queued = JSON.parse(await h.readOpfs(`.pinproof/requests/${queuedName}`));
+  const diskFile = (name) => path.join(disk, '.pinproof', 'requests', name);
+  fs.writeFileSync(diskFile(queuedName), JSON.stringify(queued));
+  await until(async () => (await send2.getAttribute('aria-label')) === 'claude 진행 보기');
+  await send2.click();
+  const live2 = row2.locator('.agent-live');
+  c.check(await until(async () => (await live2.getByRole('button', { name: '멈추기' }).count()) === 1), 'agent-stop: 진행 보기에 [멈추기] 가 있다');
+  await h.snap('stop-button');
+  await live2.getByRole('button', { name: '멈추기' }).click();
+  c.check(await noticed('보내기를 취소했습니다'), 'agent-stop-queued: 기다리던 요청은 취소했다는 알림');
+  const cancelled = JSON.parse(fs.readFileSync(diskFile(queuedName), 'utf8'));
+  c.check(cancelled.state === 'incomplete' && cancelled.stopped === true && cancelled.incomplete?.join() === '001.md', `agent-stop-queued: 호스트가 요청을 멈춤으로 끝냈다 (${cancelled.state}, stopped=${cancelled.stopped})`);
+  await heartbeat();
+  await h.writeOpfs(`.pinproof/requests/${queuedName}`, JSON.stringify(cancelled));
+  c.check(await noticed('처리를 멈췄습니다'), 'agent-stop: 멈춤으로 끝나면 알림(미완료 경고가 아님)');
+  const stoppedTag = row2.locator('.tag.stopped.incomplete');
+  const tagShown = await until(async () => (await stoppedTag.count()) === 1 && (await stoppedTag.textContent()) === '멈춤');
+  c.check(tagShown, `agent-stop: 항목 머리 표시가 멈춤 (${tagShown ? '' : await row2.locator('.ev-head').innerText()})`);
+  c.check(!(await send2.isDisabled()), 'agent-stop: 다시 보낼 수 있다');
+  await h.snap('stopped');
+
+  // 처리 중인 요청: 호스트가 멈춤 표시를 남기고 에이전트 프로세스를 끝낸다
+  const known2 = String((await h.readOpfs('.pinproof/requests/')) ?? '').split(',');
+  await heartbeat();
+  await send2.click();
+  const newer2 = async () => String((await h.readOpfs('.pinproof/requests/')) ?? '').split(',').filter((n) => n.endsWith('.json') && !known2.includes(n));
+  await until(async () => (await newer2()).length > 0);
+  const [runName] = await newer2();
+  const base = JSON.parse(await h.readOpfs(`.pinproof/requests/${runName}`));
+  const { spawn } = await import('node:child_process');
+  const agentProc = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+  const runningReq = { ...base, state: 'running', agent: 'claude', startedAt: new Date().toISOString(), agentPid: agentProc.pid };
+  fs.writeFileSync(diskFile(runName), JSON.stringify(runningReq));
+  await h.writeOpfs(`.pinproof/requests/${runName}`, JSON.stringify(runningReq));
+  await until(async () => (await send2.getAttribute('aria-label')) === 'claude 진행 보기');
+  if ((await live2.count()) === 0) await send2.click();
+  await until(async () => (await live2.getByText('시작하는 중입니다.').count()) === 1);
+  await live2.getByRole('button', { name: '멈추기' }).click();
+  c.check(await noticed('멈추는 중입니다'), 'agent-stop-running: 멈추는 중이라는 알림');
+  const exited = await until(async () => agentProc.exitCode !== null || agentProc.signalCode !== null, 5000);
+  c.check(exited && agentProc.signalCode === 'SIGTERM', `agent-stop-running: 호스트가 에이전트 프로세스를 끝냈다 (${agentProc.signalCode})`);
+  const marked = JSON.parse(fs.readFileSync(diskFile(runName), 'utf8'));
+  c.check(Boolean(marked.stoppedAt) && marked.state === 'running', 'agent-stop-running: 요청에 멈춤 표시를 남기고, 끝내는 것은 러너에 맡긴다');
+  if (!exited) agentProc.kill();
 } catch (e) {
   c.fail(`예외: ${e.message}`);
   await h.snap('error').catch(() => {});

@@ -323,6 +323,7 @@
 .day-head .count { font-weight: 500; }
 /* 펼친 줄의 발견일 · 넘김일 */
 .agent-live { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.agent-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .agent-lines { align-self: stretch; margin: 0; padding: 6px 8px; max-height: 14em; overflow: auto; list-style: none; border-radius: var(--radius-paper); background: var(--color-wash); font-size: 11px; line-height: 1.5; color: var(--color-ink-soft); }
 .agent-lines .line { overflow-wrap: anywhere; }
 .agent-lines .line.say { color: var(--color-ink); }

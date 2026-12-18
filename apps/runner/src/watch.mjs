@@ -34,6 +34,37 @@ const alive = (pid) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+function writeRequest(root, id, request) {
+  const file = requestPath(root, id);
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(request, null, 2)}\n`);
+  fs.renameSync(tmp, file);
+}
+
+/**
+ * 패널의 [멈추기]: 요청을 멈춘다. 끝날 때까지 기다리지 않는다(패널은 요청 파일로 결과를 본다).
+ * 차례를 기다리던 요청은 바로 멈춤으로 끝내고, 처리 중이면 멈춤 표시를 남기고 에이전트를 끝낸다.
+ * 러너는 이 표시를 보고 실패 대신 미완료(모두 완료됐으면 완료)로 끝낸다. 멈출 수 없으면 이유를 돌려준다.
+ */
+export function stopRequest(root, id, now = new Date()) {
+  const request = readRequest(root, id);
+  if (!request) return '요청 파일이 없습니다.';
+  const at = now.toISOString();
+  if (request.state === 'queued') {
+    writeRequest(root, id, { ...request, state: 'incomplete', stopped: true, stoppedAt: at, finishedAt: at, completed: [], incomplete: request.items });
+    return null;
+  }
+  if (request.state !== 'running') return null;
+  if (!Number.isInteger(request.agentPid)) return '에이전트를 시작하는 중입니다. 잠시 뒤 다시 멈추세요.';
+  writeRequest(root, id, { ...request, stoppedAt: at });
+  try {
+    process.kill(request.agentPid, 'SIGTERM');
+  } catch {
+    /* 이미 끝났다 */
+  }
+  return null;
+}
+
 /**
  * 처리 중인 에이전트를 멈추고 요청에 넘김 표시를 남긴다. 러너는 이 표시를 보고 실패 대신 미완료로 끝낸다.
  * 러너가 요청을 끝낼 때까지(또는 timeoutMs) 기다린다. 멈출 수 없으면 이유를 돌려준다.
@@ -43,10 +74,7 @@ export async function handoff(root, id, { timeoutMs = 15000 } = {}) {
   if (!request) return '요청 파일이 없습니다.';
   if (request.state !== 'running') return null;
   if (!Number.isInteger(request.agentPid)) return '이 요청은 에이전트 pid 가 없어 멈출 수 없습니다(러너를 갱신하세요).';
-  const file = requestPath(root, id);
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify({ ...request, handoffAt: new Date().toISOString() }, null, 2)}\n`);
-  fs.renameSync(tmp, file);
+  writeRequest(root, id, { ...request, handoffAt: new Date().toISOString() });
   try {
     process.kill(request.agentPid, 'SIGTERM');
   } catch {
@@ -167,7 +195,7 @@ export async function watchCommand(root, id, { out = process.stdout, input = pro
   if (request.log) follow(path.join(root, NOTES_DIR, request.log), offset, carry + '\n', out);
 
   const label = { done: '완료', incomplete: '미완료', failed: '실패' }[request.state];
-  out.write(`\n처리 ${label}${request.handedOff ? ' (터미널로 넘김)' : ''}${request.error ? ` · ${request.error}` : ''}\n`);
+  out.write(`\n처리 ${label}${request.handedOff ? ' (터미널로 넘김)' : request.stopped ? ' (패널에서 멈춤)' : ''}${request.error ? ` · ${request.error}` : ''}\n`);
   if (request.incomplete?.length) out.write(`완료되지 않은 항목: ${request.incomplete.join(', ')}\n`);
   if (!openArgs(request) || !input.isTTY) return 0;
   const rl = readline.createInterface({ input, output: out });

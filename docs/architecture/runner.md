@@ -44,6 +44,7 @@
         보내기(터미널 · Claude 앱) → 호스트 launch 뒤 state: launched 기록. 러너는 처리하지 않음
 [러너]  확인 주기마다 프로젝트별로 가장 오래된 queued 하나를 맡음 → state: running (runnerPid, sessionId, startedAt, 에이전트를 켠 뒤 agentPid)
 [watch]  처리 중 Ctrl+C → 요청에 handoffAt 을 쓰고 agentPid 에 SIGTERM → 러너가 끝을 받아 실패 대신 incomplete(handedOff)로 씀
+[패널]  [멈추기] → 호스트 stop. queued 면 바로 incomplete(stopped). running 이면 stoppedAt 을 쓰고 agentPid 에 SIGTERM → 러너가 incomplete(stopped)로 씀
 [러너]  에이전트가 끝나면 항목 md 의 status 를 읽어 completed · incomplete 를 나눔
         종료 코드 0, 모두 완료        → state: done, session.json 갱신
         종료 코드 0, 완료 안 된 항목 있음 → state: incomplete, session.json 갱신(다음 요청이 같은 세션을 이어 감)
@@ -87,6 +88,8 @@
 3. 처리 중에 Ctrl+C 를 누르면 `watch` 가 요청에 `handoffAt` 을 쓰고 에이전트(`agentPid`)를 멈춥니다. 러너는 이를 실패가 아니라 미완료(`handedOff`)로 끝내고, `watch` 는 같은 세션을 대화형 명령(`open`, 기본 `claude --resume <세션>`)으로 엽니다. 사용자는 그 창에서 Claude 에게 바로 지시하고 승인합니다.
 4. 이미 끝난 요청이면 진행을 끝까지 보여 준 뒤 Enter 로 같은 세션을 이어 엽니다. 미완료 · 실패 항목의 [터미널에서 이어 열기] 가 이 경로입니다.
 5. 터미널을 열지 못하면(호스트 없음 · 터미널 프로그램 없음 · 요청 파일 없음) 패널은 이어 열기 명령(`resumeCommand`)을 복사하고 이유를 알립니다.
+
+진행의 [멈추기] 는 호스트에 `stop { projectId, requestId }` 를 보냅니다. 호스트는 `watch` 의 Ctrl+C 와 같은 방식으로 요청에 `stoppedAt` 을 쓰고 에이전트를 멈추지만, 대화형으로 열지는 않습니다. 러너는 맡기 직전에 요청을 다시 읽어 이미 멈춘(`queued` 가 아닌) 요청은 건너뜁니다. 에이전트를 켜는 사이(`agentPid` 를 쓰기 전)에 누르면 잠시 뒤 다시 누르라고 알립니다. 멈춘 항목은 대기로 남아 다시 보낼 수 있고, 같은 세션을 이어 보려면 [터미널에서 이어 열기] 를 씁니다.
 
 헤드리스 실행을 멈추는 일은 에이전트가 도구를 쓰는 도중일 수 있습니다. 세션 기록은 남아 있어 대화형으로 이어 갈 수 있지만, 쓰다 만 파일이 있는지는 이어 연 세션에서 확인합니다.
 

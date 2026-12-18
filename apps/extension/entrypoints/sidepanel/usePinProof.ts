@@ -802,6 +802,7 @@ export function usePinProof() {
       if (before && before !== r.state) {
         if (r.state === 'done') say(`"${r.category ?? '항목'}" 처리를 마쳤습니다.`);
         if (r.state === 'incomplete' && r.handedOff) say(`"${r.category ?? '항목'}" 처리를 터미널로 넘겼습니다.`);
+        else if (r.state === 'incomplete' && r.stopped) say(`"${r.category ?? '항목'}" 처리를 멈췄습니다. 항목은 대기로 남았습니다.`);
         else if (r.state === 'incomplete') {
           const done = r.completed?.length ?? 0;
           say(`"${r.category ?? '항목'}" 처리가 미완료로 끝났습니다${done ? ` (완료 ${done}건 · 미완료 ${r.incomplete?.length ?? 0}건)` : ''}.`, 'warn');
@@ -1151,6 +1152,18 @@ export function usePinProof() {
     [say],
   );
 
+  /** 백그라운드 요청을 멈춘다. 항목은 대기로 남고, 결과(멈춤)는 요청 파일을 다시 읽어 보인다 */
+  const stopRunnerRequest = useCallback(
+    async (request: RunnerRequest) => {
+      const h = handleRef.current;
+      if (!h) return;
+      const reply = await callRunnerHost({ type: 'stop', projectId: await ensureProjectId(h), requestId: request.id });
+      if (reply?.ok) say(request.state === 'queued' ? '보내기를 취소했습니다.' : '멈추는 중입니다.');
+      else say(`멈추지 못했습니다: ${reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`}`, 'warn');
+    },
+    [say],
+  );
+
   // ---------- 옛 기록(읽기 전용: 복사·보관·삭제) ----------
   const copyRecord = useCallback(
     async (fileName: string, archived = false) => {
@@ -1289,6 +1302,7 @@ export function usePinProof() {
     runnerStoppedItem: (id: number) => stoppedRequestFor(runnerRequests, itemFileName(id)),
     readRequestLog,
     openRunnerTerminal,
+    stopRunnerRequest,
     runnerPendingItem: (id: number) => runnerRequests.find((r) => r.items.includes(itemFileName(id)) && (r.state === 'queued' || r.state === 'running')),
     addPasted,
     goTo,

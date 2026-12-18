@@ -282,6 +282,9 @@ export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
     const problem = checkRequest(root, request);
     if (problem) return fail(problem);
 
+    // 차례를 기다리는 동안 패널에서 멈췄으면 시작하지 않는다
+    if (readJson(file)?.state !== 'queued') return;
+
     const sessionFile = notes(root, RUNNER_DIR, SESSION_FILE);
     const saved = readJson(sessionFile);
     const resume = Boolean(agent.resume) && !request.newSession && saved?.agent === agentName && typeof saved.sessionId === 'string';
@@ -319,14 +322,16 @@ export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
         fs.closeSync(out);
         // 프로세스가 정상으로 끝나도 항목이 완료됐다는 뜻은 아니다(권한 거부 · 질문으로 멈출 수 있다). 항목 파일로 확인한다
         const outcome = itemOutcome(root, request.items);
-        // 사용자가 watch 에서 멈추고 터미널로 넘겼으면(handoffAt), 끊긴 것은 실패가 아니라 미완료다. 같은 세션을 사용자가 이어 간다
-        const handoffAt = readJson(file)?.handoffAt;
+        // 사용자가 watch 에서 멈추고 터미널로 넘겼거나(handoffAt) 패널에서 멈췄으면(stoppedAt), 끊긴 것은 실패가 아니라 미완료다
+        const marks = readJson(file) ?? {};
+        const { handoffAt, stoppedAt } = marks;
         const handedOff = Boolean(handoffAt);
-        if (handedOff) patch = { state: outcome.incomplete.length ? 'incomplete' : 'done', exitCode: patch.exitCode ?? null, handedOff: true };
+        const stopped = !handedOff && Boolean(stoppedAt);
+        if (handedOff || stopped) patch = { state: outcome.incomplete.length ? 'incomplete' : 'done', exitCode: patch.exitCode ?? null, ...(handedOff ? { handedOff: true } : { stopped: true }) };
         else if (patch.state === 'done' && outcome.incomplete.length) patch = { ...patch, state: 'incomplete' };
         const message = logMessage(logFile);
         const resumeCommand = openCommand(agent, root, sessionId);
-        writeJson(file, { ...running, ...(handedOff ? { handoffAt } : {}), ...patch, ...outcome, ...(message ? { message } : {}), ...(resumeCommand ? { resumeCommand } : {}), finishedAt: now().toISOString() });
+        writeJson(file, { ...running, ...(handedOff ? { handoffAt } : {}), ...(stopped ? { stoppedAt } : {}), ...patch, ...outcome, ...(message ? { message } : {}), ...(resumeCommand ? { resumeCommand } : {}), finishedAt: now().toISOString() });
         // 미완료는 에이전트가 정상으로 끝난 것이라, 다음 요청도 같은 세션을 이어 간다(앞 대화의 조사 결과를 쓴다)
         if (patch.state !== 'failed') {
           writeJson(sessionFile, { agent: agentName, sessionId, updatedAt: now().toISOString() });
@@ -336,7 +341,7 @@ export function createRunner({ log = () => {}, now = () => new Date() } = {}) {
         }
         busy.delete(root);
         beat(root, true);
-        const summary = (handedOff ? '터미널로 넘김 · ' : '') + ({ done: '완료', incomplete: `미완료 ${outcome.incomplete.join(', ')}` }[patch.state] ?? `실패 (${patch.error})`);
+        const summary = (handedOff ? '터미널로 넘김 · ' : stopped ? '패널에서 멈춤 · ' : '') + ({ done: '완료', incomplete: `미완료 ${outcome.incomplete.join(', ')}` }[patch.state] ?? `실패 (${patch.error})`);
         log(`${path.basename(root)} · ${request.id}: ${summary}`);
         resolve();
       };
