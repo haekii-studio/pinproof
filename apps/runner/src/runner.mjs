@@ -42,6 +42,25 @@ export const configPath = () => path.join(runnerHome(), 'runner.json');
 const CLAUDE_STREAM = ['--output-format', 'stream-json', '--verbose'];
 
 /**
+ * 헤드리스 실행에서 따로 허용하는 읽기 전용 git 명령. 처리 절차의 `수정 위치`(브랜치 · 커밋 · 작업 폴더)를 채우는 데 쓴다.
+ * `git -C <폴더>` 꼴은 Claude Code 가 읽기 전용으로 보지 않아 승인을 물으므로 함께 둔다.
+ */
+export const CLAUDE_ALLOW = [
+  'Bash(git branch --show-current)',
+  'Bash(git -C * branch --show-current)',
+  'Bash(git rev-parse *)',
+  'Bash(git -C * rev-parse *)',
+  'Bash(git worktree list)',
+  'Bash(git worktree list *)',
+  'Bash(git -C * worktree list)',
+  'Bash(git -C * worktree list *)',
+  'Bash(git -C * status)',
+  'Bash(git -C * status *)',
+  'Bash(git -C * log *)',
+  'Bash(git -C * diff *)',
+];
+
+/**
  * 헤드리스 실행에서 늘 막는 것. 금지는 어느 설정 파일의 허용보다 앞서서, 프로젝트 설정으로 다시 열 수 없다.
  * 이름 규칙에 맞춰 막는 것이라 `sh -c` 같은 우회까지 막지는 못한다. 실수를 막는 바닥이다.
  */
@@ -54,6 +73,8 @@ export const CLAUDE_DENY = [
   // 바깥 반영: 되돌릴 수 없다
   'Bash(git push)',
   'Bash(git push *)',
+  'Bash(git -C * push)',
+  'Bash(git -C * push *)',
   'Bash(gh *)',
   'Bash(npm publish *)',
   'Bash(pnpm publish *)',
@@ -80,7 +101,7 @@ export const CLAUDE_DENY = [
   'Bash(rmdir *.pinproof*)',
   'Bash(mv *.pinproof*)',
 ];
-const CLAUDE_HEADLESS = ['--disallowedTools', ...CLAUDE_DENY, '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', ...CLAUDE_STREAM];
+const CLAUDE_HEADLESS = ['--allowedTools', ...CLAUDE_ALLOW, '--disallowedTools', ...CLAUDE_DENY, '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', ...CLAUDE_STREAM];
 export const DEFAULT_AGENTS = {
   claude: {
     start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', ...CLAUDE_HEADLESS],

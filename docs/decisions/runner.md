@@ -6,7 +6,7 @@
 | --- | --- |
 | 이슈 | #13(전달 방식), 결정 댓글 2026-12-17 · 구현 #46 · 남은 과제 #51 |
 | 관련 코드 | `apps/runner/`, `apps/extension/lib/runnerHost.ts`, `apps/extension/entrypoints/sidepanel/usePinProof.ts` |
-| 값의 정본 | `apps/runner/src/protocol.mjs`, `packages/shared/src/runner.ts`, 헤드리스 실행 인자와 금지 목록: `apps/runner/src/runner.mjs`(`DEFAULT_AGENTS` · `CLAUDE_DENY`) |
+| 값의 정본 | `apps/runner/src/protocol.mjs`, `packages/shared/src/runner.ts`, 헤드리스 실행 인자와 금지 목록: `apps/runner/src/runner.mjs`(`DEFAULT_AGENTS` · `CLAUDE_ALLOW` · `CLAUDE_DENY`) |
 | 검증 | [러너의 검증](../architecture/runner.md) 과 같음 |
 
 ## 결정 1. 러너가 에이전트를 실행한다 (2026-12-17, #13)
@@ -45,18 +45,20 @@
 | 범주 | 예 | 헤드리스 기본 | 근거 |
 | --- | --- | --- | --- |
 | 읽기 | 파일 읽기 · 검색, `ls` · `cat` · `git status/diff/log` | 허용 | 처리 절차의 코드 찾기 · 대조 |
+| `수정 위치` 를 채우는 git 읽기 | `git branch --show-current` · `git rev-parse` · `git worktree list`, `git -C <폴더>` 꼴 | 허용(`--allowedTools`) | `-C` 꼴은 Claude Code 가 읽기 전용으로 보지 않아 따로 허용 |
 | 프로젝트 안 수정 | 편집, `mkdir` · `touch` · `cp` · `sed` | 허용(`acceptEdits`) | 수정과 처리 기록. git 으로 되돌릴 수 있음 |
 | 검증 명령 | 타입 검사 · 린트 · 테스트 · 빌드 | 거절. 프로젝트 설정으로 허용 가능 | 아래 "검증 명령" |
 | 로컬 git 기록 | `commit` · `switch` · `worktree add` · `stash` | 거절. 프로젝트 설정으로 허용 가능 | 사용자의 작업 트리와 띄워 둔 개발 서버가 바뀜. `수정 위치` 는 "커밋 전" 으로 남김 |
 | 의존성 설치 | `npm install` · `pip install` | 늘 막음 | 네트워크 · 공급망 · lockfile |
 | 네트워크 | WebFetch · WebSearch · `curl` · `wget` | 늘 막음 | 항목의 메모 · 주소 · 스크린샷이 밖으로 나갈 수 있음(로컬 퍼스트) |
-| 바깥 반영 | `git push` · `gh` · 패키지 공개 | 늘 막음 | 되돌릴 수 없음 |
+| 바깥 반영 | `git push`(`git -C <폴더> push` 포함) · `gh` · 패키지 공개 | 늘 막음 | 되돌릴 수 없음 |
 | 프로젝트 밖 · 항목 파일 | `sudo`, `.pinproof/` 아래 `rm` · `mv` | 늘 막음 | 처리 절차에 없는 일. `acceptEdits` 는 작업 폴더 안 `rm` · `mv` 를 허용하므로 따로 막음 |
 
 - **늘 막음은 금지 규칙으로 넘긴다.** 러너가 `--disallowedTools` 로 넘기는 금지는 어느 설정 파일의 허용으로도 다시 열 수 없습니다. 명령 이름으로 막는 것이라 `sh -c` 같은 우회까지 막지는 못합니다. 실수를 막는 바닥입니다.
 - **거절을 되풀이하지 않게 한다.** `--permission-prompts none` 으로 승인할 사람이 없다고 알립니다. 이 옵션을 모르는 Claude Code(2.1.259 전)에는 러너가 빼고 실행합니다.
 - **검증 명령은 프로젝트별로 연다.** 프로젝트의 `<프로젝트>/.claude/settings.local.json` 에 허용 규칙을 둡니다. Claude Code 의 원래 방식이라 터미널 세션도 같은 규칙을 쓰고, 러너에 따로 설정을 만들지 않습니다. 다만 에이전트는 파일을 고칠 수 있으므로 `package.json` 의 스크립트를 바꾼 뒤 허용된 명령으로 실행할 수 있습니다. 검증 명령을 여는 것은 사실상 그 프로젝트에서 셸을 여는 것과 같아서 기본으로 열지 않습니다.
-- 확인: 실제 `claude -p`(2.1.352)에서 기본 인자로 `git status` · `mkdir` 은 허용, `npm run check` · `rm .pinproof/a.md` · `git push` · `curl` 은 거절. `settings.local.json` 에 `npm run check` · `git push *` · `rm *` 를 허용하면 `npm run check` 만 열리고 나머지는 계속 거절됐습니다.
+- 확인: 실제 러너가 실제 `claude -p` 로 확장프로그램이 만든 항목 두 개(문구 수정 · 합계 조건)를 처리해 둘 다 완료, 처리 기록과 `수정 위치` 가 남았습니다. 거절은 검증 명령(설계대로)과 반복문이 든 읽기 묶음(에이전트가 파일을 하나씩 읽어 대신함) 두 번이었습니다.
+- 확인: 실제 `claude -p`(2.1.352)에서 `git -C <폴더>` 의 브랜치 · 커밋 · 워크트리 · 상태 읽기는 허용, `git -C <폴더> push` 는 묻지 않고 거절, 커밋 · 검증 명령은 거절. 기본 인자로 `git status` · `mkdir` 은 허용, `npm run check` · `rm .pinproof/a.md` · `git push` · `curl` 은 거절. `settings.local.json` 에 `npm run check` · `git push *` · `rm *` 를 허용하면 `npm run check` 만 열리고 나머지는 계속 거절됐습니다.
 
 고려했다가 뺀 방식
 

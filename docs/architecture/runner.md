@@ -116,7 +116,7 @@
 - **부를 수 있는 확장프로그램 제한**: Chrome 등록 파일의 `allowed_origins` 에 PINProof 의 고정 확장 ID 하나만 적습니다(`EXTENSION_ID`, manifest 의 `key` 로 정해짐).
 - **호스트가 받는 값 제한**: 메시지는 `hello` · `link` · `open` · `launch` · `stop` 다섯 가지뿐이고, `projectId` · `requestId` 는 정해진 모양만, `launch` 의 항목은 실제로 있는 `NNN.md` 파일만 받습니다. 프롬프트 글은 받지 않고 호스트가 만듭니다. 폴더는 표시가 같은 곳만 연결합니다. `open` 은 연결한 프로젝트에 있는 요청만 열고, 터미널이 실행하는 것은 러너의 `watch` 하나뿐입니다(에이전트 명령은 `~/.pinproof/runner.json` 에서만 옴).
 - **네트워크를 쓰지 않음**: 요청 · 상태는 파일로만 주고받습니다. `apps/runner` 도 로컬 퍼스트 검사(`npm run check:local-first`) 대상입니다. 에이전트 자체의 통신은 그 에이전트의 몫입니다.
-- **헤드리스 권한**: 실행 도중에 승인을 물을 수 없어서, Claude Code 는 읽기와 프로젝트 안 파일 수정만 미리 허용합니다(`--permission-mode acceptEdits`). 그 밖의 명령은 거절되고(`--permission-prompts none`), 네트워크 · 의존성 설치 · 바깥 반영 · `.pinproof/` 아래 삭제는 금지 목록(`CLAUDE_DENY`, `--disallowedTools`)으로 늘 막습니다. 범주와 이유는 [결정 3](../decisions/runner.md#결정-3-헤드리스-실행의-권한-범위-2026-12-18-51)에 있습니다. 예전 기본 명령으로 저장된 `~/.pinproof/runner.json` 은 새 기본값으로 바뀌고, 사용자가 고친 명령은 그대로 둡니다.
+- **헤드리스 권한**: 실행 도중에 승인을 물을 수 없어서, Claude Code 는 읽기와 프로젝트 안 파일 수정(`--permission-mode acceptEdits`), `수정 위치` 를 채우는 git 읽기(`CLAUDE_ALLOW`, `--allowedTools`)만 미리 허용합니다. 그 밖의 명령은 거절되고(`--permission-prompts none`), 네트워크 · 의존성 설치 · 바깥 반영 · `.pinproof/` 아래 삭제는 금지 목록(`CLAUDE_DENY`, `--disallowedTools`)으로 늘 막습니다. 범주와 이유는 [결정 3](../decisions/runner.md#결정-3-헤드리스-실행의-권한-범위-2026-12-18-51)에 있습니다. 예전 기본 명령으로 저장된 `~/.pinproof/runner.json` 은 새 기본값으로 바뀌고, 사용자가 고친 명령은 그대로 둡니다.
 
 ## 성능
 
