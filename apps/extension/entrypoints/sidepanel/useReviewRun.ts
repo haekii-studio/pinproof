@@ -2,10 +2,10 @@ import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { compareImages } from '@/lib/compare';
 import * as db from '@/lib/db';
 import type { ReviewShot, ReviewShots } from '@/lib/db';
-import { listItems, readItemFiles, writeAfterShot } from '@/lib/fs';
+import { listItems, readGitPlace, readItemFiles, writeAfterShot } from '@/lib/fs';
 import { HIDDEN_TAB, PingReply, RecapturedShot, RecaptureResult, RecaptureTarget, REVIEW_CHANNEL, REVIEW_PORT, ReviewPortMessage, ToContent } from '@/lib/messages';
-import { pagePath } from '@/lib/markdown';
-import { capturedWidthOf, recaptureTargetOf, reviewKeyOf } from '@/lib/review';
+import { padId, pagePath } from '@/lib/markdown';
+import { capturedWidthOf, fixElsewhere, fixPlaceOf, recaptureTargetOf, reviewKeyOf } from '@/lib/review';
 import { ItemSummary } from '@/lib/types';
 
 /** Chrome 은 화면을 1초에 두 번까지만 찍게 한다 */
@@ -184,8 +184,19 @@ export function useReviewRun({ tabId, tabUrl, origin, folder, waiting, say }: Ar
       targets.sort((a, b) => a.target.url.localeCompare(b.target.url) || a.id - b.id);
       const pages = new Set(targets.map((t) => t.target.url)).size;
       if (targets.length) {
+        // 고친 코드가 연결한 폴더에 꺼내 둔 코드와 다른 곳에 있으면, 앱 탭이 그 코드를 띄우는지 먼저 맞춰 보게 한다
+        const git = await readGitPlace(root).catch(() => null);
+        const elsewhere = targets
+          .map((t) => ({ id: t.id, where: fixElsewhere(fixPlaceOf(t.text), git) }))
+          .filter((x): x is { id: number; where: string } => !!x.where);
+        const check = elsewhere.length
+          ? `고친 코드가 연결한 폴더${git?.branch ? `(${git.branch})` : ''}와 다른 곳에 있습니다.\n${elsewhere
+              .slice(0, 5)
+              .map((x) => `#${padId(x.id)} ${x.where}`)
+              .join('\n')}${elsewhere.length > 5 ? `\n외 ${elsewhere.length - 5}건` : ''}\n앱 탭의 개발 서버가 이 코드를 띄우고 있는지 확인하세요.\n\n`
+          : '';
         const ok = window.confirm(
-          `수정 후 화면을 찍을까요?\n\n이 탭에서 페이지 ${pages}개를 차례로 열어 항목 ${targets.length}개를 찍고, 지금 페이지로 돌아옵니다. 이 탭에 입력하던 내용은 사라질 수 있습니다.\n\n찍는 동안 다른 탭으로 옮기지 마세요.`,
+          `${check}수정 후 화면을 찍을까요?\n\n이 탭에서 페이지 ${pages}개를 차례로 열어 항목 ${targets.length}개를 찍고, 지금 페이지로 돌아옵니다. 이 탭에 입력하던 내용은 사라질 수 있습니다.\n\n찍는 동안 다른 탭으로 옮기지 마세요.`,
         );
         if (!ok) return;
         const tab = await chrome.tabs.get(tabId);
@@ -237,7 +248,11 @@ export function useReviewRun({ tabId, tabUrl, origin, folder, waiting, say }: Ar
       }
       port?.disconnect();
       port = null;
-      await openReview(origin);
+      // 찍은 항목이 하나도 바뀌지 않았으면 수정 전 코드를 찍었을 가능성이 크다. 검수 탭을 열지 않고 알린다
+      const taken = targets.map((t) => shots[t.id]).filter((s) => s.state !== 'check');
+      if (taken.length && taken.every((s) => s.state === 'same')) {
+        say(`찍은 ${taken.length}건이 모두 수정 전과 같습니다. 앱 탭이 고친 코드를 띄우는지 확인하고 [화면 다시 찍기]를 눌러 주세요.`, 'warn');
+      } else await openReview(origin);
     } catch (e) {
       say(e instanceof Halt ? e.message : `촬영 실패: ${String(e)}`, 'warn');
     } finally {

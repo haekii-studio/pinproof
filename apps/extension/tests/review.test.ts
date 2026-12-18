@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pixelDifference } from '../lib/compare';
 import { findOnly, locateQuote } from '../lib/dom';
 import { appendResult, renderItem } from '../lib/markdown';
-import { capturedWidthOf, recaptureTargetOf, reviewKeyOf } from '../lib/review';
+import { capturedWidthOf, fixElsewhere, fixPlaceOf, recaptureTargetOf, reviewKeyOf } from '../lib/review';
 import type { Item } from '../lib/types';
 
 const TOLERANCE = 12;
@@ -91,5 +91,30 @@ describe('검수할 항목 읽기', () => {
     const done = appendResult(text, '- 원인: 줄바꿈');
     expect(reviewKeyOf(done.replace('띄어쓰기', '띄어쓰기 확인'))).toBe(reviewKeyOf(done));
     expect(reviewKeyOf(appendResult(done, '- 원인: 다른 이유'))).not.toBe(reviewKeyOf(done));
+  });
+});
+
+describe('고친 코드의 자리', () => {
+  const record = (...lines: string[]) => `---\nstatus: 완료\n---\n본문\n\n## 처리 기록\n\n${lines.join('\n')}\n`;
+  const main = { branch: 'main', commit: 'a'.repeat(40) };
+
+  it('마지막 처리 기록의 수정 위치를 읽는다', () => {
+    const text = record('### 1', '- 수정 위치: old · 1111111 · 메인 워크트리', '### 2 (재처리)', '- 수정 위치: fix/card · 커밋 전 · /w/.claude/worktrees/card');
+    expect(fixPlaceOf(text)).toEqual({ branch: 'fix/card', commit: '커밋 전', folder: '/w/.claude/worktrees/card' });
+  });
+
+  it('적지 않았거나 고치지 않았으면 없다', () => {
+    expect(fixPlaceOf(record('- 원인: x'))).toBeNull();
+    expect(fixPlaceOf(record('- 수정 위치: 없음'))).toBeNull();
+    expect(fixPlaceOf('- 수정 위치: main · 1 · 메인 워크트리')).toBeNull();
+  });
+
+  it('다른 브랜치나 다른 워크트리면 그 자리를 알린다', () => {
+    expect(fixElsewhere({ branch: 'main', commit: '1234567', folder: '메인 워크트리' }, main)).toBeNull();
+    expect(fixElsewhere({ branch: 'fix/card', commit: '1234567', folder: '메인 워크트리' }, main)).toBe('fix/card');
+    expect(fixElsewhere({ branch: 'main', commit: '커밋 전', folder: '/w/wt' }, main)).toBe('main · /w/wt');
+    // 연결한 폴더의 git 을 읽지 못하면 폴더만 본다
+    expect(fixElsewhere({ branch: 'fix/card', commit: '', folder: '메인 워크트리' }, null)).toBeNull();
+    expect(fixElsewhere(null, main)).toBeNull();
   });
 });

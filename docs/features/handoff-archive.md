@@ -6,7 +6,7 @@
 | --- | --- |
 | 관련 코드 | 프롬프트 `itemsPrompt`(`packages/shared/src/markdown.ts`), 검수 촬영 `apps/extension/entrypoints/sidepanel/useReviewRun.ts`, 검수 탭 `apps/extension/entrypoints/review/`, 비교 `apps/extension/lib/review.ts` · `apps/extension/lib/compare.ts` |
 | 값의 정본 | 처리 기록 제목 `RESULT_HEADING`(`packages/shared/src/markdown.ts`), 비교 허용 오차 `apps/extension/lib/compare.ts` 위쪽 상수 |
-| 검증 | 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/review.mjs`, `apps/extension/tests/review.test.ts`, E2E `apps/extension/tests/e2e/run.mjs` 의 프롬프트 · 검수 구역 |
+| 검증 | 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/review.mjs` · `review-stale.mjs`, `apps/extension/tests/review.test.ts`, E2E `apps/extension/tests/e2e/run.mjs` 의 프롬프트 · 검수 구역 |
 
 ## Sub-features
 
@@ -15,6 +15,8 @@
 - `handoff-item`: 펼친 항목의 복사 아이콘 버튼은 그 항목만 적는다
 - `review-waiting`: `status: 완료` 가 된 항목은 자동으로 보관되지 않고 검수 대기에 개수와 번호로 보인다
 - `review-run`: [검수 시작]은 같은 자리를 다시 찍어 `assets/NNN-after.png` 로 저장하고 앱 탭을 원래 주소로 되돌린다. 찍을 수 없는 항목은 이유와 함께 "직접 확인"이 된다
+- `review-place`: 처리 기록의 마지막 `- 수정 위치: <브랜치> · <커밋> · <작업 폴더>` 가 연결한 폴더에 꺼내 둔 브랜치(`.git/HEAD`)와 다르거나 작업 폴더가 `메인 워크트리` 가 아니면, [검수 시작]의 확인 창 맨 위에 그 항목과 자리를 적는다. 수정 위치가 없거나 연결한 폴더가 워크트리라 `.git` 을 읽을 수 없으면 폴더 값만 본다
+- `review-stale`: 이번에 찍은 항목이 하나도 바뀌지 않았으면(직접 확인 제외) 검수 탭을 열지 않고 "모두 수정 전과 같습니다" 를 알린다. 고친 코드를 띄운 뒤 [화면 다시 찍기] 로 다시 찍는다
 - `review-compare`: 검수 탭은 변화 없음, 직접 확인, 바뀜 순서로 전후 화면과 처리 기록을 보여 준다. Space 를 누르는 동안 수정 전 화면이 보인다
 - `review-judge`: 승인은 `reviewed:` 시각을 남기고 md 와 전후 화면을 보관한다. 반려는 `### 반려` 를 처리 기록 끝에 남기고 `sent` 를 지워 대기로 돌린다. Z 는 마지막 판정을 되돌린다
 - `archive-restore`: 보관함의 [되돌리기]는 대기로 돌리고 처리 기록은 남긴다
@@ -38,6 +40,7 @@ Preconditions:
 - **항목 하나만.** 줄의 `.ev-head` 를 눌러 펼치고 `.ev-body` 안의 `getByRole('button', { name: '프롬프트 복사' })` 를 누른다. `h.clipboard()` 에 그 항목 파일만 있다.
 - **에이전트 처리(대역).** md 를 읽어 `status: 대기` 를 `status: 완료` 로 바꾸고 끝에 `\n## 처리 기록\n- 원인: 에이전트가 처리\n` 를 붙여 `h.writeOpfs` 로 쓴다.
 - **검수.** `node .claude/skills/verify-pinproof/scripts/journeys/review.mjs` 가 담기부터 촬영, 전후 비교, 승인 · 반려 · 되돌리기 · 모두 승인까지 한 번에 확인한다. 검수 탭 화면은 증거 폴더의 `review-*.png` 에 남는다.
+- **수정 전 코드 찍기.** `node .claude/skills/verify-pinproof/scripts/journeys/review-stale.mjs` 가 OPFS 에 `.git/HEAD`(main)를 두고 처리 기록에 다른 워크트리의 수정 위치를 적은 뒤, 확인 창의 자리 안내 · 모두 그대로일 때의 알림과 검수 탭을 열지 않음 · 고친 앱으로 [화면 다시 찍기] 하면 검수 탭이 열림을 확인한다.
 - **되돌리기.** `const archive = h.panel.locator('.section.archive'); await archive.locator('.section-head').click(); await archive.locator('.ev').first().locator('.ev-head').click(); await archive.getByRole('button', { name: '되돌리기' }).click()`. `items/001.md` 가 다시 생기고 `status: 대기` 와 처리 기록이 함께 있다.
 
 검수는 `journeys/review.mjs` 에 있다. 복사와 되돌리기는 헬퍼 여정이 없고, run.mjs 의 `// ---------- 프롬프트: … ----------` 와 `// ---------- 완료 → 검수 대기 → 승인 → 되돌리기 ----------` 구역에 있다.
