@@ -1,6 +1,6 @@
 /**
- * 권한 여정: 설치용 빌드와 같은 권한(<all_urls> 없음)에서 아이콘을 눌러야 스크린샷과 검수 촬영이 되는지 본다.
- * 다른 여정과 E2E 는 <all_urls> 로 돌아 이 흐름이 깨져도 통과한다.
+ * 권한 여정: 사용자가 Chrome 의 사이트 액세스를 "클릭 시"로 줄인 경우(<all_urls> 없음, activeTab 만) 아이콘을 눌러야 스크린샷과 검수 촬영이 되는지 본다.
+ * 기본 빌드와 다른 여정 · E2E 는 <all_urls> 로 돌아 이 흐름이 깨져도 통과한다.
  * 사용: node .claude/skills/verify-pinproof/scripts/journeys/permission.mjs
  */
 import http from 'node:http';

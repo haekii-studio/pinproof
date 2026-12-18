@@ -1,10 +1,10 @@
 /**
  * 검수 여정(워크트리): 에이전트가 다른 git 워크트리에서 고쳤을 때, [검수 시작] 이 러너에게 워크트리별 개발 서버를 물어
- * 고친 코드를 띄운 서버 주소에서 찍는지 본다. 설치용 빌드와 같은 권한(activeTab)이라 다른 주소로 옮기면 아이콘을 다시 눌러야 한다.
+ * 고친 코드를 띄운 서버 주소에서 찍는지 본다. 기본 빌드는 <all_urls> 가 있어 다른 주소로 옮겨도 바로 찍는다.
  * - 메인 워크트리 서버(고치기 전)와 워크트리 서버(고친 뒤)를 각자의 폴더에서 켠다. 러너는 lsof 로 이를 찾는다
  * - 서버가 꺼진 워크트리에서 고친 항목은 찍지 않고 이유를 남긴다
- * 사용: node .claude/skills/verify-pinproof/scripts/journeys/review-worktree.mjs [--all-urls]
- * --all-urls: <all_urls> 를 받은 상태(사용자가 [주소가 바뀌어도 바로 찍기]를 허락함)와 같게, 아이콘 없이 다른 주소에서 바로 찍는지 본다
+ * 사용: node .claude/skills/verify-pinproof/scripts/journeys/review-worktree.mjs [--on-click]
+ * --on-click: 사용자가 Chrome 의 사이트 액세스를 "클릭 시"로 줄인 경우(<all_urls> 없음, activeTab 만). 다른 주소로 옮기면 아이콘을 눌러 달라고 기다리는지 본다
  */
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { checker, launch } from '../harness.mjs';
 
-const allUrls = process.argv.includes('--all-urls');
+const allUrls = !process.argv.includes('--on-click');
 const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pinproof-review-worktree-')));
 process.env.PINPROOF_RUNNER_HOME = path.join(work, 'home');
 process.env.PINPROOF_SEARCH_ROOT = path.join(work, 'search');
@@ -53,7 +53,7 @@ const serve = async (cwd, fixed) => {
 const mainPort = await serve(repo, false);
 const cardPort = await serve(path.join(card), true);
 
-const h = await launch({ name: allUrls ? 'review-worktree-all-urls' : 'review-worktree', url: `http://localhost:${mainPort}`, start: '/orders', activeTab: !allUrls });
+const h = await launch({ name: allUrls ? 'review-worktree' : 'review-worktree-on-click', url: `http://localhost:${mainPort}`, start: '/orders', activeTab: !allUrls });
 const c = checker(h.log);
 const { app, panel } = h;
 const md = (n) => `.pinproof/items/${String(n).padStart(3, '0')}.md`;
@@ -112,12 +112,11 @@ try {
   if (allUrls) {
     // <all_urls> 가 있으면 기다리지 않고 바로 찍는다
     const review = await opened;
-    c.check(review.url().includes('review.html') && (await wait.count()) === 0, '<all_urls> 가 있으면 아이콘 없이 다른 주소에서 찍고 검수 탭이 열림');
+    c.check(review.url().includes('review.html') && (await wait.count()) === 0, '기본 권한(<all_urls>)이면 아이콘 없이 다른 주소에서 찍고 검수 탭이 열림');
   } else {
     // 다른 주소로 옮기면 아이콘을 눌러 달라고 기다린다
     c.check(await until(async () => (await wait.count()) === 1), '다른 주소로 옮기면 아이콘을 눌러 달라고 기다림');
     c.check((await wait.textContent()).includes(`localhost:${cardPort}`), `기다리는 주소가 보임: ${await wait.textContent()}`);
-    c.check((await panel.getByRole('button', { name: '주소가 바뀌어도 바로 찍기' }).count()) === 1, '기다리는 동안 [주소가 바뀌어도 바로 찍기] 가 보임');
     await h.snap('wait-icon');
     await grant();
   }

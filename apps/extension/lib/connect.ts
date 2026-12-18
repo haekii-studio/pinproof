@@ -23,20 +23,19 @@ export async function connectFolder(origin: string, root: FileSystemDirectoryHan
 
 /** manifest 에 고정으로 들어 있는 로컬 개발 주소 */
 export const LOCAL_PATTERNS = ['http://localhost/*', 'http://127.0.0.1/*'];
-/** 검수 촬영이 다른 주소로 옮겨도 아이콘 없이 찍게 하는 선택 권한. 화면 찍기에만 쓴다 */
+/** 화면 찍기(captureVisibleTab)에 필요한 권한. 담기 도구를 넣을 사이트와는 따로 다룬다 */
 export const ALL_URLS = '<all_urls>';
 
 /**
- * 사용자가 [이 사이트에서 켜기]로 켠 사이트(origin 패턴). <all_urls> 를 받으면 권한만으로는 어느 사이트를 켰는지 알 수 없어 따로 기억한다.
+ * 사용자가 [이 사이트에서 켜기]로 켠 사이트(origin 패턴). <all_urls> 가 있어 권한만으로는 어느 사이트를 켰는지 알 수 없으므로 따로 기억한다.
  * 예전 버전이 권한으로만 켠 사이트는 권한 목록에 그 패턴이 그대로 있어 함께 센다
  */
 const SITES_KEY = 'pinproof.sites';
 export async function enabledSites(): Promise<string[]> {
   const stored = ((await chrome.storage.local.get(SITES_KEY))[SITES_KEY] as string[] | undefined) ?? [];
   const { origins = [] } = await chrome.permissions.getAll();
-  // manifest 에 처음부터 <all_urls> 가 있는 빌드(E2E)는 모든 사이트를 켠 것으로 본다. 선택 권한으로 받은 <all_urls> 는 화면 찍기에만 쓴다
-  const everywhere = (chrome.runtime.getManifest().host_permissions ?? []).includes(ALL_URLS);
-  const granted = origins.filter((o) => !LOCAL_PATTERNS.includes(o) && (o !== ALL_URLS || everywhere));
+  // <all_urls> 는 화면 찍기에만 쓴다. 담기 도구를 넣을 사이트로 세지 않는다
+  const granted = origins.filter((o) => !LOCAL_PATTERNS.includes(o) && o !== ALL_URLS);
   const covered = await Promise.all(stored.map((o) => chrome.permissions.contains({ origins: [o] }).catch(() => false)));
   return [...new Set([...granted, ...stored.filter((_, i) => covered[i])])];
 }

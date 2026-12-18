@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callRunnerHost } from '@/lib/runnerHost';
-import { ALL_URLS, connectFolder, enabledSites, isSupportedUrl, LEGACY_CONFIRM, markSite, routeOf, sitePattern } from '@/lib/connect';
+import { connectFolder, enabledSites, isSupportedUrl, LEGACY_CONFIRM, markSite, routeOf, sitePattern } from '@/lib/connect';
 import * as db from '@/lib/db';
 import {
   archiveRecord,
@@ -198,8 +198,8 @@ export function usePinProof() {
       setSiteAllowed(false);
       return;
     }
-    // <all_urls> 를 받았으면 contains 가 모든 사이트에 참이므로, 사용자가 켠 사이트 목록에서 찾는다
-    const check = () => enabledSites().then((sites) => setSiteAllowed(sites.includes(pattern) || sites.includes(ALL_URLS)), () => setSiteAllowed(false));
+    // <all_urls> 가 있어 contains 는 모든 사이트에 참이다. 사용자가 켠 사이트 목록에서 찾는다
+    const check = () => enabledSites().then((sites) => setSiteAllowed(sites.includes(pattern)), () => setSiteAllowed(false));
     check();
     chrome.permissions.onAdded.addListener(check);
     chrome.permissions.onRemoved.addListener(check);

@@ -96,7 +96,7 @@
 
 - 호스트는 연결한 프로젝트에서 `git worktree list --porcelain` 으로 워크트리를, `lsof -nP -iTCP -sTCP:LISTEN` 으로 TCP 를 듣는 프로세스를, `lsof -d cwd`(없으면 `/proc/<pid>/cwd`)로 그 프로세스의 작업 폴더를 읽어, 워크트리마다 켜진 서버(포트와 워크트리 안의 폴더)를 돌려줍니다(`apps/runner/src/servers.mjs`).
 - 패널은 항목 처리 기록의 `- 수정 위치:` 로 고친 워크트리를 찾고, 담은 주소의 서버와 같은 폴더(예: `apps/web`)에서 켠 그 워크트리의 서버 포트로 주소를 바꿉니다(`apps/extension/lib/review.ts` 의 `shotOrigin`). 그 워크트리에 켜진 서버가 없으면 찍지 않고 이유를 남깁니다.
-- 설치용 빌드는 `activeTab` 으로 찍습니다. 앱 탭이 다른 주소(포트)로 옮겨 가면 Chrome 이 이 권한을 거두므로, 패널은 그 주소에서 사용자가 툴바 아이콘을 한 번 누를 때까지 기다렸다가 이어 찍습니다. 지금 주소에서 찍을 항목을 먼저 찍습니다. 기다리는 동안 [주소가 바뀌어도 바로 찍기] 를 누르면 `<all_urls>` 를 선택 권한으로 받아, 그 뒤로는 기다리지 않습니다. 이 권한은 화면 찍기에만 쓰고, 사이트 스크립트는 여전히 사용자가 켠 사이트에만 등록합니다(`background.ts` 의 `syncSiteScripts`). 거두려면 `chrome://extensions` 의 PinProof 세부정보에서 사이트 액세스를 바꿉니다.
+- 화면 찍기(`captureVisibleTab`)는 `<all_urls>` 나 `activeTab` 이 있어야 하고, `activeTab` 은 앱 탭이 다른 주소(포트)로 옮기면 거둬집니다. 그래서 확장은 `<all_urls>` 를 기본 권한으로 받아 주소가 바뀌어도 바로 찍습니다. 이 권한은 화면 찍기에만 쓰고, 담기 도구(사이트 스크립트)는 localhost 와 사용자가 켠 사이트에만 등록합니다(`apps/extension/lib/connect.ts` 의 `enabledSites`, `background.ts` 의 `syncSiteScripts`). 사용자가 `chrome://extensions` 에서 사이트 액세스를 "클릭 시"로 줄이면, 패널은 다른 주소로 옮길 때마다 그 주소와 함께 툴바 아이콘을 눌러 달라고 기다렸다가 이어 찍습니다. 지금 주소에서 찍을 항목을 먼저 찍습니다.
 - 러너가 없거나 답하지 않으면 담은 주소에서 찍고, 수정 위치가 연결한 폴더의 브랜치와 다르면 확인 창에 알립니다.
 
 ## 패널과 러너가 처음 만날 때

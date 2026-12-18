@@ -139,7 +139,7 @@ export function App() {
  * 검수 대기: 에이전트가 완료로 바꿨지만 아직 승인하지 않은 항목. 번호표 한 장이 항목 하나이고, 찍는 동안에는 찍은 만큼 채워진다.
  * 이미 찍은 항목이 있으면 남은 것부터 이어 찍는다
  */
-function ReviewTicket({ review: { waiting, progress, shotCount, start, stop, openReview, allowEverywhere } }: { review: PinProof['review'] }) {
+function ReviewTicket({ review: { waiting, progress, shotCount, start, stop, openReview } }: { review: PinProof['review'] }) {
   const ids = progress?.ids ?? waiting.map((s) => s.id);
   const noteOf = (id: number) => waiting.find((s) => s.id === id)?.note || '메모 없음';
   const rest = waiting.length - shotCount;
@@ -164,15 +164,10 @@ function ReviewTicket({ review: { waiting, progress, shotCount, start, stop, ope
       {progress ? (
         <>
           {progress.waiting ? (
-            <>
-              <p className="review-say review-wait" role="alert">
-                <span className="mono review-wait-at">{progress.waiting}</span>
-                이 주소에서 찍으려면 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 눌러 주세요.
-              </p>
-              <button className="btn block" onClick={allowEverywhere}>
-                주소가 바뀌어도 바로 찍기
-              </button>
-            </>
+            <p className="review-say review-wait" role="alert">
+              <span className="mono review-wait-at">{progress.waiting}</span>
+              이 주소에서 찍으려면 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 눌러 주세요.
+            </p>
           ) : (
             <p className="muted small review-say">
               <span className="mono">{progress.page}</span> 화면을 찍고 있습니다. 끝날 때까지 앱 탭을 그대로 두세요.
