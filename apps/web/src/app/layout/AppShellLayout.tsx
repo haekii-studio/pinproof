@@ -4,6 +4,7 @@ import {
   ArchiveDrawerProvider,
   useArchiveDrawer,
 } from '@/app/layout/archive-drawer-context';
+import { ONBOARDING_VERSION } from '@/shared/config/version';
 import { cn } from '@/shared/lib/cn';
 import { themeLabel, type ThemePref } from '@/shared/lib/theme';
 import { Button } from '@/shared/ui/kit/Button';
@@ -260,7 +261,7 @@ function AppShellInner({ children }: AppShellLayoutProps) {
               <span>로컬 퍼스트 Chrome 확장프로그램 &amp; PinProof Archive</span>
             </div>
             <div className="font-mono text-[11px]">
-              외부 서버 전송 없음 · .pinproof/ Markdown 기반
+              외부 서버 전송 없음 · .pinproof/ Markdown 기반 · 버전 {ONBOARDING_VERSION}
             </div>
           </div>
         </footer>

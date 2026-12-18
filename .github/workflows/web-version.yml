@@ -1,0 +1,33 @@
+name: 웹 버전 태그
+
+# 소개 페이지 · PinProof Archive 의 버전 태그를 확인한다. 웹은 배포 파일이 없어 GitHub 릴리스를 만들지 않는다
+# (최신 릴리스는 확장프로그램 zip 이어야 한다). 기준과 순서는 docs/guides/release.md 에 있다.
+on:
+  push:
+    tags: ['onboarding-v*', 'archive-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: 태그 확인
+        run: .github/scripts/check-web-tag.sh "$GITHUB_REF_NAME"
+
+      - name: 설치
+        run: npm ci
+
+      - name: 웹사이트 빌드
+        run: npm run build:web
