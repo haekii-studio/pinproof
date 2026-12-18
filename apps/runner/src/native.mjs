@@ -4,6 +4,7 @@
 // (4) launch: 보내는 곳이 터미널 · Claude 앱일 때, 항목 목록으로 만든 프롬프트로 새 대화형 세션을 연다.
 // 요청 처리는 늘 그렇듯 러너(start)가 .pinproof/ 파일로 한다.
 // 네트워크를 쓰지 않는다.
+import { BRAND } from '../../../packages/shared/src/brand.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -101,7 +102,7 @@ export function findProject(projectId, { searchRoot = process.env.PINPROOF_SEARC
 /** macOS 폴더 선택 창. 취소하면 null */
 function chooseFolder(folderName) {
   if (process.platform !== 'darwin') return undefined;
-  const prompt = `PinProof 에이전트 연결: "${folderName}" 폴더를 골라 주세요.`.replaceAll('"', '\\"');
+  const prompt = `${BRAND} 에이전트 연결: "${folderName}" 폴더를 골라 주세요.`.replaceAll('"', '\\"');
   try {
     const out = execFileSync('osascript', ['-e', 'activate', '-e', `POSIX path of (choose folder with prompt "${prompt}")`], { encoding: 'utf8' });
     return out.trim().replace(/\/$/, '');
@@ -307,7 +308,7 @@ export function installHost({ dirs = hostDirs(), extensionIds = [EXTENSION_ID] }
   fs.writeFileSync(launcher, ['#!/bin/sh', ...env, `exec ${shell(process.execPath)} ${shell(HOST_BIN)} "$@"`, ''].join('\n'), { mode: 0o755 });
   const manifest = {
     name: NATIVE_HOST,
-    description: 'PinProof runner',
+    description: `${BRAND} runner`,
     path: launcher,
     type: 'stdio',
     allowed_origins: extensionIds.map((id) => `chrome-extension://${id}/`),

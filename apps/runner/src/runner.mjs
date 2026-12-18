@@ -1,5 +1,6 @@
-// PinProof 러너: 연결한 프로젝트의 .pinproof/requests/ 를 보고, 패널이 보낸 요청을 설정에서 고른 에이전트로 처리한다.
+// PINProof 러너: 연결한 프로젝트의 .pinproof/requests/ 를 보고, 패널이 보낸 요청을 설정에서 고른 에이전트로 처리한다.
 // 네트워크를 쓰지 않는다. 요청 · 상태는 모두 프로젝트의 .pinproof/ 파일로 주고받는다.
+import { BRAND } from '../../../packages/shared/src/brand.mjs';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -86,11 +87,11 @@ export function saveConfig(config) {
   writeJson(configPath(), config);
 }
 
-/** 프로젝트 폴더를 연결한다. PinProof 확장프로그램으로 먼저 연결해 .pinproof/ 가 있어야 한다 */
+/** 프로젝트 폴더를 연결한다. PINProof 확장프로그램으로 먼저 연결해 .pinproof/ 가 있어야 한다 */
 export function linkProject(dir) {
   const root = path.resolve(dir);
   if (!fs.existsSync(path.join(root, NOTES_DIR))) {
-    throw new Error(`${root} 에 .pinproof/ 가 없습니다. PinProof 패널에서 이 폴더를 먼저 연결하세요.`);
+    throw new Error(`${root} 에 .pinproof/ 가 없습니다. ${BRAND} 패널에서 이 폴더를 먼저 연결하세요.`);
   }
   const config = loadConfig();
   if (!config.projects.includes(root)) config.projects.push(root);

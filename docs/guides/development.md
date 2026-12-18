@@ -18,7 +18,7 @@ E2E는 폴더 선택 창을 자동화할 수 없어 익스텐션 OPFS를 프로�
 
 PR을 올리면 GitHub Actions(`.github/workflows/pr-check.yml`)가 로컬 퍼스트 검사, 문서 검사(`npm run check:docs`), 설치, 타입 검사, 단위 테스트, 빌드를 실행합니다. E2E는 실행하지 않으므로, 화면이나 담기 흐름을 바꿨다면 PR을 올리기 전에 직접 실행합니다.
 
-확장프로그램 · 소개 페이지 · PinProof Archive 의 버전을 올리는 기준과 방법은 [새 버전 내기](release.md)에 있습니다.
+확장프로그램 · 소개 페이지 · PINProof Archive 의 버전을 올리는 기준과 방법은 [새 버전 내기](release.md)에 있습니다.
 
 ## 알려진 제약
 

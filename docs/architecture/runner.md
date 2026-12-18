@@ -110,7 +110,7 @@
 ## 보안상 지키는 것
 
 - **요청 글을 믿지 않음**: 누구든 `.pinproof/requests/` 에 파일을 넣을 수 있다고 봅니다. 러너는 요청의 글을 에이전트에게 넘기지 않고, 요청에 적힌 항목 파일 이름(`013.md` 꼴, 실제로 있는 파일만)으로 [프롬프트 복사] 와 같은 문구를 직접 만듭니다. 형식 버전이 다르거나 카테고리 이름에 줄바꿈이 있으면 실행하지 않고 실패로 남깁니다. 요청은 에이전트 실행 명령을 고를 수 없고, 명령은 `~/.pinproof/runner.json` 에서만 옵니다.
-- **부를 수 있는 확장프로그램 제한**: Chrome 등록 파일의 `allowed_origins` 에 PinProof 의 고정 확장 ID 하나만 적습니다(`EXTENSION_ID`, manifest 의 `key` 로 정해짐).
+- **부를 수 있는 확장프로그램 제한**: Chrome 등록 파일의 `allowed_origins` 에 PINProof 의 고정 확장 ID 하나만 적습니다(`EXTENSION_ID`, manifest 의 `key` 로 정해짐).
 - **호스트가 받는 값 제한**: 메시지는 `hello` · `link` · `open` · `launch` 네 가지뿐이고, `projectId` · `requestId` 는 정해진 모양만, `launch` 의 항목은 실제로 있는 `NNN.md` 파일만 받습니다. 프롬프트 글은 받지 않고 호스트가 만듭니다. 폴더는 표시가 같은 곳만 연결합니다. `open` 은 연결한 프로젝트에 있는 요청만 열고, 터미널이 실행하는 것은 러너의 `watch` 하나뿐입니다(에이전트 명령은 `~/.pinproof/runner.json` 에서만 옴).
 - **네트워크를 쓰지 않음**: 요청 · 상태는 파일로만 주고받습니다. `apps/runner` 도 로컬 퍼스트 검사(`npm run check:local-first`) 대상입니다. 에이전트 자체의 통신은 그 에이전트의 몫입니다.
 - **헤드리스 권한**: 실행 도중에 승인을 물을 수 없어서, Claude Code 는 파일 수정만 미리 허용합니다(`--permission-mode acceptEdits`). 그 밖의 명령은 거절된 채로 진행합니다.

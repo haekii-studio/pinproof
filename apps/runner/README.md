@@ -1,6 +1,6 @@
-# PinProof 러너
+# PINProof 러너
 
-PinProof 확장프로그램 패널의 보내기를 받아, 설정에서 고른 에이전트를 내 컴퓨터에서 실행하는 프로그램입니다. 이 문서는 실행 · 개발 방법만 다룹니다.
+PINProof 확장프로그램 패널의 보내기를 받아, 설정에서 고른 에이전트를 내 컴퓨터에서 실행하는 프로그램입니다. 이 문서는 실행 · 개발 방법만 다룹니다.
 
 - 동작 원리(패널 · Chrome 호스트 · 러너의 역할, 요청 상태, 폴더 찾기, 보안, 업데이트): [docs/architecture/runner.md](../../docs/architecture/runner.md)
 - 설치 · 업데이트와 에이전트 연결: [docs/guides/install-update.md](../../docs/guides/install-update.md)

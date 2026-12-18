@@ -12,7 +12,7 @@
 
 - `connect-ticket`: 연결 전에는 찢긴 티켓이 보이고, 연결하면 붙은 뒤 사라지며 카테고리 상자가 나타난다
 - `connect-workflow`: 연결하면 버전 표시가 붙은 `.pinproof/WORKFLOW.md` 가 생긴다
-- `connect-exclude`: git 저장소면 `.git/info/exclude` 끝에 `# PinProof` 블록이 붙고, `.gitignore` 는 그대로다
+- `connect-exclude`: git 저장소면 `.git/info/exclude` 끝에 `# PINProof` 블록이 붙고, `.gitignore` 는 그대로다
 - `connect-no-command`: 프로젝트에 `.claude/commands/pinproof.md` 를 만들지 않는다
 - `connect-no-skill`: 점검 스킬(`.claude/skills/trace-screen-data/`)을 설치하지 않고, 패널에 설치 안내도 없다
 - `workflow-update`: 옛 버전의 WORKFLOW.md 가 있으면 [업데이트]가 뜨고, 누르면 최신으로 바뀐다
@@ -29,11 +29,11 @@ Preconditions:
 - `launch()` 직후, 아직 연결하지 않았다.
 
 - **git 저장소처럼 연결.** `await h.connect({ gitRepo: true })`. 연결 전에 `.git/info/exclude` 와 `.gitignore` 를 두고 [프로젝트 폴더 연결]을 누른다. `.cat.current` 가 보인다.
-- **WORKFLOW 확인.** `await h.readOpfs('.pinproof/WORKFLOW.md')` 가 `<!-- pinproof-workflow v` 로 시작하고 `# PinProof 처리 절차` 를 담는다.
-- **무시 설정 확인.** `await h.readOpfs('.git/info/exclude')` 가 `'# git ls-files --others\n*~\n\n# PinProof\n.pinproof/\n'` 이고, `await h.readOpfs('.gitignore')` 는 `'node_modules\n'` 그대로다.
+- **WORKFLOW 확인.** `await h.readOpfs('.pinproof/WORKFLOW.md')` 가 `<!-- pinproof-workflow v` 로 시작하고 `# PINProof 처리 절차` 를 담는다.
+- **무시 설정 확인.** `await h.readOpfs('.git/info/exclude')` 가 `'# git ls-files --others\n*~\n\n# PINProof\n.pinproof/\n'` 이고, `await h.readOpfs('.gitignore')` 는 `'node_modules\n'` 그대로다.
 - **커맨드 없음.** `await h.readOpfs('.claude/commands/pinproof.md')` 가 `null` 이다.
 - **점검 스킬 없음.** `await h.readOpfs('.claude/skills/trace-screen-data/SKILL.md')` 가 `null` 이고, 패널에 `.skill-offer` · `.skill-update` 가 없다.
-- **업데이트.** 옛 버전으로 바꿔 둔다. `await h.writeOpfs('.pinproof/WORKFLOW.md', '# PinProof 처리 절차 (옛 버전)\n')`. `await h.panel.locator('.wf-update').waitFor({ timeout: 8000 })` 로 안내가 뜨면 `await h.panel.locator('.wf-update').getByRole('button', { name: '업데이트' }).click()`. 확인 창은 `dialogs` 가 수락한다. 다시 읽은 WORKFLOW.md 에 `재처리` 가 있고 `.wf-update` 는 사라진다.
+- **업데이트.** 옛 버전으로 바꿔 둔다. `await h.writeOpfs('.pinproof/WORKFLOW.md', '# PINProof 처리 절차 (옛 버전)\n')`. `await h.panel.locator('.wf-update').waitFor({ timeout: 8000 })` 로 안내가 뜨면 `await h.panel.locator('.wf-update').getByRole('button', { name: '업데이트' }).click()`. 확인 창은 `dialogs` 가 수락한다. 다시 읽은 WORKFLOW.md 에 `재처리` 가 있고 `.wf-update` 는 사라진다.
 - **증거.** 연결 전후 `h.snap()`, `close()` 가 내보낸 `opfs/.pinproof/WORKFLOW.md`.
 
 헬퍼 여정으로는 `connect()` 까지만 돌렸다(`journeys/saving.mjs`). 나머지 단계는 run.mjs 의 `// ---------- 연결 ----------` 구역에서 통과한 조작이다.

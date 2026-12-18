@@ -1,10 +1,10 @@
 # 저장 구조
 
-PinProof 의 기록은 모두 사용자가 연결한 프로젝트 폴더의 `.pinproof/` 에 일반 파일로 저장됩니다. 확장프로그램 · 에이전트 · PinProof Archive 가 같은 파일을 읽고 씁니다. 편집용 원본과 저장하지 못한 자료만 브라우저(IndexedDB)에 둡니다.
+PINProof 의 기록은 모두 사용자가 연결한 프로젝트 폴더의 `.pinproof/` 에 일반 파일로 저장됩니다. 확장프로그램 · 에이전트 · PINProof Archive 가 같은 파일을 읽고 씁니다. 편집용 원본과 저장하지 못한 자료만 브라우저(IndexedDB)에 둡니다.
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | 파일 읽기 · 쓰기 `apps/extension/lib/fs.ts`, 폴더 연결 `apps/extension/lib/connect.ts`, 브라우저 저장 `apps/extension/lib/db.ts`, 항목 md 형식 `packages/shared/src/markdown.ts` · `packages/shared/src/types.ts`, 처리 절차 `apps/extension/lib/templates.ts`, PinProof Archive 읽기 `apps/web/src/` |
+| 관련 코드 | 파일 읽기 · 쓰기 `apps/extension/lib/fs.ts`, 폴더 연결 `apps/extension/lib/connect.ts`, 브라우저 저장 `apps/extension/lib/db.ts`, 항목 md 형식 `packages/shared/src/markdown.ts` · `packages/shared/src/types.ts`, 처리 절차 `apps/extension/lib/templates.ts`, PINProof Archive 읽기 `apps/web/src/` |
 | 값의 정본 | 폴더 · 파일 이름 `apps/extension/lib/fs.ts` 위쪽 상수(`NOTES_DIR` 등)와 `ITEMS_DIR` · `CATEGORIES_FILE`, 기본 카테고리 `DEFAULT_CATEGORY` 와 처리 기록 제목 `RESULT_HEADING`(`packages/shared/src/`), 처리 절차 버전 `WORKFLOW_VERSION`(`apps/extension/lib/templates.ts`), 러너 파일 `packages/shared/src/runner.ts` |
 | 검증 | `apps/extension/tests/markdown.test.ts`, `apps/extension/tests/storage.test.ts`, 하네스가 내보내는 `opfs/.pinproof/` 증거([기능 문서](../features/README.md)) |
 

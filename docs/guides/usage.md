@@ -1,4 +1,4 @@
-# PinProof 사용 안내
+# PINProof 사용 안내
 
 README의 빠른 시작에서 다루지 않는 세부 동작을 모았습니다. 설치와 업데이트는 [설치 · 업데이트](install-update.md), 파일이 어떻게 저장되는지는 [저장 구조](../architecture/storage.md)에 있습니다.
 
@@ -17,8 +17,8 @@ README의 빠른 시작에서 다루지 않는 세부 동작을 모았습니다.
 
 ## 사용법
 
-1. 개발 중인 앱(`http://localhost:포트`)을 열고 툴바의 PinProof 아이콘(또는 `Alt+Shift+B`)으로 사이드 패널을 엽니다.
-   - 스크린샷은 바로 찍힙니다. Chrome 의 `chrome://extensions` 에서 PinProof 의 사이트 액세스를 "클릭 시"로 줄였다면, 아이콘이나 단축키를 눌러야 그 탭에서 스크린샷이 허용됩니다(Chrome 의 `activeTab` 규칙). 이때는 같은 앱 안에서 페이지를 옮겨도 유지되고, 다른 탭이나 다른 주소로 옮기면 한 번 더 누릅니다.
+1. 개발 중인 앱(`http://localhost:포트`)을 열고 툴바의 PINProof 아이콘(또는 `Alt+Shift+B`)으로 사이드 패널을 엽니다.
+   - 스크린샷은 바로 찍힙니다. Chrome 의 `chrome://extensions` 에서 PINProof 의 사이트 액세스를 "클릭 시"로 줄였다면, 아이콘이나 단축키를 눌러야 그 탭에서 스크린샷이 허용됩니다(Chrome 의 `activeTab` 규칙). 이때는 같은 앱 안에서 페이지를 옮겨도 유지되고, 다른 탭이나 다른 주소로 옮기면 한 번 더 누릅니다.
    - 아이콘을 다시 눌러도 패널은 닫히지 않습니다. 패널 오른쪽 위의 **✕**로 닫습니다.
 2. **프로젝트 폴더 연결** → 앱의 저장소 루트 폴더를 고르면 바로 연결하고 아래 파일을 만듭니다(연결 전 티켓에 같은 내용이 그림으로 보임). 예전 이름의 `.bugnotes/`가 있을 때만 옮길지 한 번 묻습니다.
    - `.pinproof/WORKFLOW.md` (공통 처리 절차)
@@ -54,7 +54,7 @@ README의 빠른 시작에서 다루지 않는 세부 동작을 모았습니다.
 
 `https://staging.example.com` 같은 배포 주소에서 화면을 보며 기록하고, 기록은 로컬 프로젝트 폴더에 쌓아 로컬 에이전트가 처리하게 할 수 있습니다. 스토어 배포는 필요 없습니다.
 
-1. 그 주소의 탭에서 패널을 열고 **이 사이트에서 PinProof 켜기** → Chrome 권한 확인에서 허용 → 탭이 새로고침되며 툴바가 뜹니다
+1. 그 주소의 탭에서 패널을 열고 **이 사이트에서 PINProof 켜기** → Chrome 권한 확인에서 허용 → 탭이 새로고침되며 툴바가 뜹니다
 2. **프로젝트 폴더 연결**에서 로컬 저장소를 고릅니다. localhost 와 같은 폴더에 연결해도 되고, 항목 번호와 카테고리 목록은 폴더 기준으로 함께 씁니다
 3. 담은 항목의 md 에는 `env: deployed`가 붙고, 처리 절차(WORKFLOW)는 배포 항목을 이렇게 다룹니다: 소스 위치 대신 화면 글자·selector·API 경로로 코드를 찾고, 배포 버전과 로컬 코드의 차이를 먼저 확인
 4. 끄려면 연결 줄 아래 **직접 켠 사이트입니다 · 끄기**(권한을 회수하고 탭을 새로고침)
@@ -73,10 +73,10 @@ README의 빠른 시작에서 다루지 않는 세부 동작을 모았습니다.
 커맨드는 프로젝트가 아니라 개인 설정(`~/.claude/commands/`)에 둡니다. 팀 저장소에 흔적이 남지 않고, 어느 프로젝트·워크트리에서든 `.pinproof/`가 있으면 동작합니다.
 
 ```bash
-mkdir -p ~/.claude/commands && printf '%s\n' '---' 'description: PinProof 대기 항목 목록 보기(인자 없음) 또는 처리(카테고리 이름 · 항목 번호)' 'argument-hint: "[카테고리 | 번호...]"' '---' '' '`.pinproof/WORKFLOW.md`를 읽고 그 절차를 그대로 따른다. 지금 폴더에 `.pinproof/`가 없으면 `git worktree list` 첫 줄(메인 워크트리)의 `.pinproof/`를 쓰고, 코드 수정은 지금 폴더에서 한다.' '' '인자: $ARGUMENTS' > ~/.claude/commands/pinproof.md
+mkdir -p ~/.claude/commands && printf '%s\n' '---' 'description: PINProof 대기 항목 목록 보기(인자 없음) 또는 처리(카테고리 이름 · 항목 번호)' 'argument-hint: "[카테고리 | 번호...]"' '---' '' '`.pinproof/WORKFLOW.md`를 읽고 그 절차를 그대로 따른다. 지금 폴더에 `.pinproof/`가 없으면 `git worktree list` 첫 줄(메인 워크트리)의 `.pinproof/`를 쓰고, 코드 수정은 지금 폴더에서 한다.' '' '인자: $ARGUMENTS' > ~/.claude/commands/pinproof.md
 ```
 
-예전 버전으로 연결한 프로젝트에는 `.claude/commands/pinproof.md`와 `.gitignore`의 `# PinProof` 블록이 남아 있을 수 있습니다. 익스텐션은 이것들을 지우지 않습니다(팀 파일일 수 있어서). 필요 없으면 직접 지우고 `.git/info/exclude`에 `.pinproof/`를 넣으세요.
+예전 버전으로 연결한 프로젝트에는 `.claude/commands/pinproof.md`와 `.gitignore`의 `# PINProof` 블록이 남아 있을 수 있습니다. 익스텐션은 이것들을 지우지 않습니다(팀 파일일 수 있어서). 필요 없으면 직접 지우고 `.git/info/exclude`에 `.pinproof/`를 넣으세요.
 
 ### Claude Code에 넘기기
 

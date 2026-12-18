@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
+import { BRAND } from '../../packages/shared/src/brand.mjs';
 
 export default defineConfig({
   plugins: [
@@ -16,6 +17,8 @@ export default defineConfig({
     }),
     react(),
     tailwindcss(),
+    // index.html 의 %BRAND% 를 제품 이름으로 바꾼다(정본: packages/shared/src/brand.mjs)
+    { name: 'brand-html', transformIndexHtml: (html) => html.replaceAll('%BRAND%', BRAND) },
   ],
   resolve: {
     alias: {

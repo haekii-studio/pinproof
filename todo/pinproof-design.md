@@ -1,6 +1,6 @@
-# PinProof (구 BugNotes) — 화면 버그 기록 → Claude 전달 크롬 익스텐션
+# PINProof (구 BugNotes) — 화면 버그 기록 → Claude 전달 크롬 익스텐션
 
-> 2026-10-16 이름 변경: BugNotes → **PinProof**. 데이터 폴더 `.bugnotes/` → `.pinproof/`, 커맨드 `/bugnotes` → `/pinproof`. 아래 본문의 옛 이름은 당시 기록이라 그대로 둠.
+> 2026-10-16 이름 변경: BugNotes → **PINProof**. 데이터 폴더 `.bugnotes/` → `.pinproof/`, 커맨드 `/bugnotes` → `/pinproof`. 아래 본문의 옛 이름은 당시 기록이라 그대로 둠.
 
 ## Context
 - 개발 중인 웹(프레임워크 무관, localhost)에서 화면 버그·데이터 정합성 문제를 찾을 때, 지금은 메모장에 자유 텍스트로 적어 Claude Code에 붙여넣음.
@@ -185,7 +185,7 @@
 - **붙여넣기 증거(kind: paste)**: 작성 중 카드의 붙여넣기 칸 ⌘V / 끌어다 놓기 / 패널 전역 ⌘V. 이미지는 폭 1600px 이하 PNG로 `assets/<id>/<문자>.png`, 텍스트는 5000자까지 코드 블록. clipboardRead 권한 없이 paste 이벤트만 사용.
 - **#002 리허설(맥락 없는 에이전트) 결과 반영**: 영역 안에 보이던 글자 기록(`regionTexts`, 비밀번호 칸은 값 없이 표시), WORKFLOW 재처리 규칙(`### <일시> (재처리)`), frontmatter `updated:`, 증거 삭제·이동 시 A부터 다시 매기기, 메모 안내문 `현상/기대/제약`, WORKFLOW에 "기대가 판단 기준, 없으면 문서에서 찾고 어긋나면 사용자에게 묻기".
 - **WORKFLOW 버전 관리 (사용자 선택: 갱신 버튼)**: WORKFLOW.md 첫 줄 `<!-- bugnotes-workflow vN -->`. 프로젝트 파일 버전이 낮으면 패널에 [업데이트] 버튼, 눌러야만 교체(확인 창). 폴더 재연결 시에도 기존 WORKFLOW.md는 덮어쓰지 않음. 프로젝트별 규칙은 `WORKFLOW.local.md`(익스텐션 불간섭).
-- **이름 변경 BugNotes → PinProof (사용자 요청)**: 표시명·package·README·코드 식별자·데이터 폴더 `.pinproof/`·커맨드 `/pinproof`·WORKFLOW 마커 `pinproof-workflow`. 기존 `.bugnotes/`는 폴더 연결 시(확인 목록에 표시) 또는 패널 배너 [옮기기]로 `.pinproof/`에 복사(덮어쓰지 않음, 번호 겹치는 기록은 남기고 알림) → 모두 옮기면 `.bugnotes/`·옛 커맨드 삭제, `.gitignore` 블록 교체. manifest `key`로 확장 ID 고정(`cjhefepniacmcgnhmfheajiiehbbiclo`) — 폴더를 옮겨도 연결·작성 중 기록 유지. 웹스토어 업로드 시 key 제거 필요. 프로젝트 폴더 `~/Documents/Project/bugnotes` → `~/Documents/Project/pinproof`.
+- **이름 변경 BugNotes → PINProof (사용자 요청)**: 표시명·package·README·코드 식별자·데이터 폴더 `.pinproof/`·커맨드 `/pinproof`·WORKFLOW 마커 `pinproof-workflow`. 기존 `.bugnotes/`는 폴더 연결 시(확인 목록에 표시) 또는 패널 배너 [옮기기]로 `.pinproof/`에 복사(덮어쓰지 않음, 번호 겹치는 기록은 남기고 알림) → 모두 옮기면 `.bugnotes/`·옛 커맨드 삭제, `.gitignore` 블록 교체. manifest `key`로 확장 ID 고정(`cjhefepniacmcgnhmfheajiiehbbiclo`) — 폴더를 옮겨도 연결·작성 중 기록 유지. 웹스토어 업로드 시 key 제거 필요. 프로젝트 폴더 `~/Documents/Project/bugnotes` → `~/Documents/Project/pinproof`.
 - **팀 저장소에 흔적 남기지 않기 (사용자 요청, 2026-10-19)**: 폴더 연결·옮기기 때 `.gitignore` 대신 `.git/info/exclude`에 `.pinproof/` 추가(공통 git 디렉터리라 모든 워크트리에 적용, `.pinproof` 줄이 이미 있으면 생략). 프로젝트에 `.claude/commands/pinproof.md`를 만들지 않고 `~/.claude/commands/`에 사용자가 한 번 설치(README). 이유: 팀 `.gitignore`에 `!.claude/commands/**` 같은 반전 규칙이 있으면 exclude로는 커맨드 파일을 숨길 수 없음. `.git`이 파일(워크트리)이면 exclude를 쓰지 않고 확인 목록에 안내. 옛 `.gitignore` 블록·프로젝트 커맨드는 팀 파일일 수 있어 지우지 않음.
 - **Vibe Annotations 스타일 페이지 위 UI (사용자 요청, 2026-10-19)**: 179줄의 "담은 결과는 사이드 패널에만" 결정을 **뒤집음**. 사이드 패널이 열려 있는 동안 페이지 오른쪽 위에 드래그 가능한 플로팅 툴바(요소·텍스트·영역·네트워크·마커 숨기기·기록 칩, 위치는 origin별 `chrome.storage.local`), 고르면 그 자리에 메모 팝오버(Enter 담기·Esc 취소), 담은 증거는 요소 위 테두리에 연두 A·B·C 마커(미분류는 회색 점, hover 메모 툴팁은 위로, 클릭은 편집 팝오버). 패널과 content script는 `chrome.tabs.connect` 포트로 이어 패널이 닫히면 툴바·마커를 거둠. 패널의 모드 버튼은 툴바로 옮기고 증거 카드는 한 줄 목록+펼치기. 화이트 바탕 + 그린·연두만, 다크 모드 제거. 모션은 순간마다 1회(핀 꽂힘·로고 튐·칩 숫자 밀림·목록 클릭 펄스), 계속 도는 것은 모드 중 핀 로고 숨쉬기 하나. 익스텐션 아이콘(그린 핀+연두 원+체크) 추가. 계획·결정 기록: [plan-vibe-style-ui.md](plan-vibe-style-ui.md)
 - **아이콘을 압정으로 (사용자 요청, 2026-10-19)**: 지도 핀(GPS 위치 표시처럼 보임) → 메모를 꽂는 압정. 그린 머리·받침 + 연두 몸통 + 짙은 바늘, 45° 기울임. 익스텐션 아이콘·툴바 로고·패널 로고 모두 같은 모양, 모드 중 숨쉬기는 연두 몸통.

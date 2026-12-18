@@ -1,3 +1,4 @@
+import { BRAND } from '@pinproof/shared';
 import {
   buildSelector,
   elementsInRect,
@@ -188,7 +189,7 @@ class Picker {
           if (!m && e.code !== 'KeyH') return;
           e.preventDefault();
           if (!this.port) {
-            this.toast('PinProof 사이드 패널을 먼저 열어주세요 (Alt+Shift+B)', 'warn');
+            this.toast(`${BRAND} 사이드 패널을 먼저 열어주세요 (Alt+Shift+B)`, 'warn');
             return;
           }
           if (e.code === 'KeyH') this.toggleMarkers();
@@ -635,7 +636,7 @@ class Picker {
     const { dataUrl, error } = await this.shoot(rect);
     if (error && /activeTab|all_urls/.test(error) && !this.screenshotWarned) {
       this.screenshotWarned = true;
-      this.pendingWarning = '스크린샷 없이 담았습니다. 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 누르면 이 탭에서 스크린샷이 켜집니다.';
+      this.pendingWarning = `스크린샷 없이 담았습니다. 툴바의 ${BRAND} 아이콘(Alt+Shift+B)을 한 번 누르면 이 탭에서 스크린샷이 켜집니다.`;
     }
     return dataUrl;
   }
@@ -688,7 +689,7 @@ class Picker {
         this.pendingWarning = null;
       }
     } catch {
-      this.toast('PinProof 사이드 패널을 먼저 열어주세요', 'warn');
+      this.toast(`${BRAND} 사이드 패널을 먼저 열어주세요`, 'warn');
     }
   }
 

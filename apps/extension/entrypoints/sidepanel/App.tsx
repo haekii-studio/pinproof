@@ -1,3 +1,4 @@
+import { BRAND } from '@pinproof/shared';
 import { FormEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { formatSize, padId, pagePath } from '@/lib/markdown';
@@ -5,7 +6,7 @@ import { applyTheme, loadTheme, nextTheme, onThemeChange, THEME_KEY, THEME_LABEL
 import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, progressLines, ProgressLine, RecordSummary, RunnerRequest, SEND_TARGET_LABEL, SEND_TARGETS, SendTarget } from '@/lib/types';
 import { needsNote, REJECT_TYPES, RejectType } from '@/lib/review';
 import { BuildCommit, versionLabel } from '@/lib/version';
-import { ItemView, PinProof, usePinProof } from './usePinProof';
+import { ItemView, PanelModel, usePinProof } from './usePinProof';
 
 /** wxt.config.ts 가 빌드할 때 넣는 값 */
 declare const __BUILD_COMMIT__: BuildCommit;
@@ -52,7 +53,7 @@ export function App() {
               연결한 로컬 프로젝트 폴더에 기록을 쌓습니다.
             </p>
             <button className="btn primary block" onClick={bn.enableSite}>
-              이 사이트에서 PinProof 켜기
+              이 사이트에서 {BRAND} 켜기
             </button>
           </div>
         ) : (
@@ -140,7 +141,7 @@ export function App() {
  * 검수 대기: 에이전트가 완료로 바꿨지만 아직 승인하지 않은 항목. 번호표를 고르면 담을 때 화면이 보이고,
  * [페이지로 이동] 으로 앱 탭에서 지금 화면을 직접 본 뒤 승인(보관) 하거나 반려(대기로) 한다
  */
-function ReviewTicket({ review }: { review: PinProof['review'] }) {
+function ReviewTicket({ review }: { review: PanelModel['review'] }) {
   const { waiting, current, detail, busy } = review;
   const [rejecting, setRejecting] = useState(false);
   const [zoom, setZoom] = useState(false);
@@ -265,7 +266,7 @@ function PanelVersion() {
 }
 
 /** 입력칸 밖에서 ⌘V 하면(패널에 포커스가 있을 때) 바로 증거로 담는다 */
-function PanelPaste({ bn }: { bn: PinProof }) {
+function PanelPaste({ bn }: { bn: PanelModel }) {
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -335,7 +336,7 @@ function ThemeButton({ theme: [pref, cycle] }: { theme: [ThemePref, () => void] 
   );
 }
 
-function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => void] }) {
+function ConnectionBar({ bn, theme }: { bn: PanelModel; theme: [ThemePref, () => void] }) {
   const host = bn.origin!.replace(/^https?:\/\//, '');
   return (
     <section className="conn">
@@ -356,7 +357,7 @@ function ConnectionBar({ bn, theme }: { bn: PinProof; theme: [ThemePref, () => v
       {bn.sitePattern && (
         <p className="site-on muted small">
           직접 켠 사이트입니다 ·{' '}
-          <button className="link" onClick={bn.disableSite} title="이 사이트에서 PinProof 를 끄고 탭을 새로고침합니다">
+          <button className="link" onClick={bn.disableSite} title={`이 사이트에서 ${BRAND} 를 끄고 탭을 새로고침합니다`}>
             끄기
           </button>
         </p>
@@ -430,7 +431,7 @@ function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: numb
  * 연결하면 아랫부분이 제자리로 돌아와 붙고(sealed) 붙은 자리만 연한 선으로 남은 뒤 담기 화면으로 넘어간다.
  * 담기 화면 티켓들의 점선은 이렇게 찢겼다 붙은 자국이라는 이야기다
  */
-function ConnectTicket({ bn, sealed, onSealing }: { bn: PinProof; sealed: boolean; onSealing: (on: boolean) => void }) {
+function ConnectTicket({ bn, sealed, onSealing }: { bn: PanelModel; sealed: boolean; onSealing: (on: boolean) => void }) {
   const [withRunner, setWithRunner] = useState(true);
   const [headRef, head] = useSize<HTMLDivElement>();
   const [bodyRef, body] = useSize<HTMLDivElement>();
@@ -530,7 +531,7 @@ function ConnectTicket({ bn, sealed, onSealing }: { bn: PinProof; sealed: boolea
  * 줄마다 고르기 · 이름 바꾸기(연필) · 삭제(휴지통), 맨 아래 + 새 카테고리. 기본 카테고리는 바꾸거나 지울 수 없다.
  * 이름 바꾸기·새로 만들기는 목록 안에서 그 줄이 입력칸으로 바뀐다.
  */
-function CategoryBar({ bn }: { bn: PinProof }) {
+function CategoryBar({ bn }: { bn: PanelModel }) {
   const [open, setOpen] = useState(false);
   /** 입력 중인 줄: 새 카테고리(add) 또는 이름을 바꿀 카테고리 */
   const [edit, setEdit] = useState<null | { kind: 'add' } | { kind: 'rename'; from: string }>(null);
@@ -683,7 +684,7 @@ function useOneOpen(fresh: number | null, ids: number[]): [number | null, (id: n
 }
 
 /** 이 주소의 대기 항목을 카테고리별로. 담는 중인 카테고리가 맨 위, 나머지는 항목이 있는 것만 */
-function CategoryList({ bn }: { bn: PinProof }) {
+function CategoryList({ bn }: { bn: PanelModel }) {
   const byCat = new Map<string, ItemView[]>();
   for (const v of [...bn.items].sort((a, b) => a.summary.id - b.summary.id)) {
     const list = byCat.get(v.summary.category) ?? [];
@@ -716,7 +717,7 @@ const SEND_HINT: Record<SendTarget, (scope: string, agent: string) => string> = 
 /** 저장하는 동안 꺼 둔 버튼의 안내. 스피너는 style.css 의 [aria-busy] 가 그린다 */
 const SAVING_HINT = '저장하는 중입니다. 끝나면 누를 수 있습니다';
 
-function CategorySection(props: { bn: PinProof; name: string; views: ItemView[]; openId: number | null; toggle: (id: number) => void }) {
+function CategorySection(props: { bn: PanelModel; name: string; views: ItemView[]; openId: number | null; toggle: (id: number) => void }) {
   const { bn, name, views } = props;
   const current = name === bn.category;
   const fresh = views.filter((v) => !v.summary.sent).length;
@@ -798,7 +799,7 @@ function CategorySection(props: { bn: PinProof; name: string; views: ItemView[];
  * 처리 중인 요청의 진행. 실행 로그를 2초마다 다시 읽어 최근 줄을 보여 준다.
  * [터미널에서 열기] 는 같은 진행을 터미널 새 창으로 열고, 거기서 Ctrl+C 로 멈춰 에이전트에게 직접 지시할 수 있다.
  */
-function AgentProgress(props: { bn: PinProof; request: RunnerRequest }) {
+function AgentProgress(props: { bn: PanelModel; request: RunnerRequest }) {
   const { bn, request } = props;
   const read = bn.readRequestLog;
   const [lines, setLines] = useState<ProgressLine[]>([]);
@@ -848,7 +849,7 @@ function AgentProgress(props: { bn: PinProof; request: RunnerRequest }) {
 const PROGRESS_LINES = 30;
 
 /** 클립보드 이미지·텍스트를 ⌘V로 붙여넣거나 파일을 끌어다 놓아 증거로 담는 곳 */
-function PasteZone({ bn }: { bn: PinProof }) {
+function PasteZone({ bn }: { bn: PanelModel }) {
   const [over, setOver] = useState(false);
   return (
     <div
@@ -1016,7 +1017,7 @@ function hostOf(app?: string): string {
  * 항목 한 줄. 머리는 파일 요약으로 늘 그리고, 펼친 내용은 이 브라우저에 편집용 원본이 있을 때만 자세히.
  * mine: 이 주소의 대기 항목(메모·옮기기·복사·삭제) / other: 다른 주소의 대기 항목(읽기 전용) / archived: 보관함(되돌리기·삭제)
  */
-function ItemRow(props: { bn: PinProof; view: ItemView; mode: 'mine' | 'other' | 'archived'; open: boolean; onToggle: () => void }) {
+function ItemRow(props: { bn: PanelModel; view: ItemView; mode: 'mine' | 'other' | 'archived'; open: boolean; onToggle: () => void }) {
   const { bn, mode, open } = props;
   const { summary: s, item } = props.view;
   const ev = item?.evidence ?? null;
@@ -1374,7 +1375,7 @@ const BASIS_LABEL: Record<Basis, string> = { sent: '넘김일', created: '발견
  * 보관함: 카테고리 × 기간을 함께 거르고(교집합) 남은 항목을 날짜별로 묶는다.
  * 기간과 묶음은 같은 기준 날짜(넘김일·발견일)를 쓴다. 필터는 패널이 열려 있는 동안 유지(구역을 접어도)
  */
-function Archive({ bn }: { bn: PinProof }) {
+function Archive({ bn }: { bn: PanelModel }) {
   const [cat, setCat] = useState('');
   const [basis, setBasis] = useState<Basis>('sent');
   const [period, setPeriod] = useState<Period>('all');
@@ -1426,7 +1427,7 @@ type CleanTarget = 'archive' | 'records';
  * 보관함은 카테고리를 여러 개 고를 수 있다(처음엔 모두 켜짐, 끈 것만 빠짐).
  * 바깥 클릭·Esc 로 닫고(Esc 는 버튼으로 포커스), 지우면 닫는다(확인을 취소하면 그대로). 닫으면 기간도 비운다
  */
-function Cleanup({ bn }: { bn: PinProof }) {
+function Cleanup({ bn }: { bn: PanelModel }) {
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<CleanTarget>('archive');
   const [basis, setBasis] = useState<Basis>('sent');
@@ -1576,7 +1577,7 @@ function Cleanup({ bn }: { bn: PinProof }) {
  * 보관함·다른 주소 항목처럼 대기 목록 밖의 항목들. 묶음마다 번호 내림차순, 펼치기는 전체에서 하나만.
  * empty(날짜 없는 묶음의 제목)를 주면 묶음마다 제목을 단다(보관함). 없으면 목록만(다른 주소 항목)
  */
-function ItemGroup(props: { bn: PinProof; groups: DayGroup<ItemView>[]; mode: 'other' | 'archived'; empty?: string }) {
+function ItemGroup(props: { bn: PanelModel; groups: DayGroup<ItemView>[]; mode: 'other' | 'archived'; empty?: string }) {
   const { bn, groups, mode } = props;
   const [openId, toggle] = useOneOpen(
     null,
@@ -1601,7 +1602,7 @@ function ItemGroup(props: { bn: PinProof; groups: DayGroup<ItemView>[]; mode: 'o
 }
 
 /** 카테고리 이전의 기록(이슈 단위). 읽기 전용: 프롬프트 복사 · 보관 · 삭제만. 만든 날짜로 기간을 거르고 날짜별로 묶는다 */
-function OldRecords({ bn }: { bn: PinProof }) {
+function OldRecords({ bn }: { bn: PanelModel }) {
   const [period, setPeriod] = useState<Period>('all');
   const shown = bn.records.filter((r) => inPeriod(dayOf(r.created), period));
   return (
@@ -1638,7 +1639,7 @@ function OldRecords({ bn }: { bn: PinProof }) {
   );
 }
 
-function RecordRow({ r, bn }: { r: RecordSummary; bn: PinProof }) {
+function RecordRow({ r, bn }: { r: RecordSummary; bn: PanelModel }) {
   const other = !!r.app && r.app !== bn.origin;
   return (
     <div className={`rec ${other ? 'other' : ''}`}>

@@ -1,6 +1,7 @@
 // watch: 터미널에서 요청 하나의 진행을 실시간으로 보여 준다(패널의 [터미널에서 열기] 가 새 창으로 켠다).
 // 처리 중에 Ctrl+C 를 누르면 헤드리스 에이전트를 멈추고(handoff), 같은 세션을 대화형으로 열어 사용자가 직접 지시한다.
 // 끝난 요청이면 진행을 다 보여 준 뒤 Enter 로 같은 세션을 이어 연다.
+import { BRAND } from '../../../packages/shared/src/brand.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -119,7 +120,7 @@ export async function watchCommand(root, id, { out = process.stdout, input = pro
   root = path.resolve(root);
   let request = readRequest(root, id);
   if (!request) throw new Error(`요청이 없습니다: ${requestPath(root, id)}`);
-  out.write(`PinProof · ${path.basename(root)} · ${request.category ?? '항목'} (${request.items.join(', ')})\n`);
+  out.write(`${BRAND} · ${path.basename(root)} · ${request.category ?? '항목'} (${request.items.join(', ')})\n`);
 
   let stopping = false;
   const onSigint = () => {

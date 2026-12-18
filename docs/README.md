@@ -1,6 +1,6 @@
-# PinProof 문서
+# PINProof 문서
 
-PinProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 `AGENTS.md` 는 이 목차만 가리킵니다. 하네스(verify-pinproof)와 에이전트 규칙은 이 구조를 근거로 씁니다.
+PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 `AGENTS.md` 는 이 목차만 가리킵니다. 하네스(verify-pinproof)와 에이전트 규칙은 이 구조를 근거로 씁니다.
 
 ## 동작 원리 (`architecture/`)
 
@@ -32,7 +32,8 @@ PinProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 | [사용 안내](guides/usage.md) | 담기 · 카테고리 · 배포 주소 · 넘기기 · 에이전트에 보내기 · 검수 · 보관 |
 | [개발](guides/development.md) | 테스트 · 타입 검사 · E2E · PR 검사, 알려진 제약 |
 | [기여 흐름](guides/contributing.md) | 이슈 · 브랜치 · 커밋 · PR 규칙과 병합까지 |
-| [새 버전 내기](guides/release.md) | 확장프로그램 · 소개 페이지 · PinProof Archive 의 버전 기준과 내는 시점, 태그 순서, 실패했을 때 |
+| [새 버전 내기](guides/release.md) | 확장프로그램 · 소개 페이지 · PINProof Archive 의 버전 기준과 내는 시점, 태그 순서, 실패했을 때 |
+| [제품 이름 바꾸기](guides/rename-brand.md) | 이름 상수와 한 번에 바꾸는 스크립트, 바꾸지 않는 식별자 |
 
 ## 기능 (`features/`)
 

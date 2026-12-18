@@ -7,6 +7,7 @@
  *
  * 사용: npm run build && node tests/e2e/run.mjs [heureumUrl]
  */
+import { BRAND } from '../../../../packages/shared/src/brand.mjs';
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -129,23 +130,23 @@ try {
   panel.on('dialog', countDialog);
   await panel.getByRole('button', { name: '프로젝트 폴더 연결' }).click();
   await panel.locator('.cat.current').waitFor();
-  check((await readOpfs('.pinproof/WORKFLOW.md'))?.includes('# PinProof 처리 절차'), 'WORKFLOW.md 생성');
+  check((await readOpfs('.pinproof/WORKFLOW.md'))?.includes(`# ${BRAND} 처리 절차`), 'WORKFLOW.md 생성');
   panel.off('dialog', countDialog);
   check(connectDialogs === 0, '연결할 때 확인 창 없음');
   check((await readOpfs('.claude/commands/pinproof.md')) === null, '프로젝트에 /pinproof 커맨드를 만들지 않음');
-  const EXCLUDE_AFTER = '# git ls-files --others\n*~\n\n# PinProof\n.pinproof/\n';
+  const EXCLUDE_AFTER = `# git ls-files --others\n*~\n\n# ${BRAND}\n.pinproof/\n`;
   check((await readOpfs('.git/info/exclude')) === EXCLUDE_AFTER, '.git/info/exclude 에 .pinproof/ 만 추가');
   check((await readOpfs('.claude/skills/trace-screen-data/SKILL.md')) === null, '점검 스킬 파일을 만들지 않음');
   check((await readOpfs('.gitignore')) === 'node_modules\n', '팀 .gitignore 는 그대로');
   check((await readOpfs('.pinproof/WORKFLOW.md')).startsWith('<!-- pinproof-workflow v'), 'WORKFLOW.md에 버전 표시');
   check(!(await panel.locator('.wf-update').isVisible()), '최신 버전이면 업데이트 버튼 없음');
   // 옛 버전(버전 표시 없음)으로 바꿔두면 [업데이트] 버튼이 뜨고, 누르면 교체된다
-  await panel.evaluate(async () => {
+  await panel.evaluate(async (brand) => {
     const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('.pinproof');
     const w = await (await d.getFileHandle('WORKFLOW.md')).createWritable();
-    await w.write('# PinProof 처리 절차 (옛 버전)\n');
+    await w.write(`# ${brand} 처리 절차 (옛 버전)\n`);
     await w.close();
-  });
+  }, BRAND);
   await panel.locator('.wf-update').waitFor({ timeout: 8000 });
   panel.once('dialog', (d) => d.accept());
   await panel.locator('.wf-update').getByRole('button', { name: '업데이트' }).click();

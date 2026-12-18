@@ -1,9 +1,11 @@
+import { BRAND } from '@pinproof/shared';
+
 /** WORKFLOW.md 내용이 바뀌면 올린다. 파일 첫 줄의 버전과 비교해 갱신 여부를 정한다 */
-export const WORKFLOW_VERSION = 10;
+export const WORKFLOW_VERSION = 11;
 export const WORKFLOW_MARKER = (v: number) => `<!-- pinproof-workflow v${v} -->`;
 
 export const WORKFLOW_MD = `${WORKFLOW_MARKER(WORKFLOW_VERSION)}
-# PinProof 처리 절차
+# ${BRAND} 처리 절차
 
 이 폴더(\`.pinproof/\`)에는 사용자가 브라우저 화면에서 직접 담은 **항목**이 쌓입니다.
 
@@ -69,7 +71,7 @@ UI·UX 개선 · 대기 2
    - \`수정 위치\`는 고친 코드가 있는 곳을 \`<브랜치> · <커밋 7자리 또는 커밋 전> · <작업 폴더>\` 한 줄로 적습니다. 작업 폴더는 메인 워크트리면 \`메인 워크트리\`, 다른 git 워크트리면 그 절대 경로입니다. 코드를 고치지 않았으면 \`없음\`이라고 적습니다. 사용자는 이 값을 보고 그 코드를 띄운 화면에서 직접 검수합니다.
 
 9. **완료 표시**: 처리가 끝났으면 frontmatter의 \`status: 대기\`를 \`status: 완료\`로 바꿉니다. 끝났다는 것은 수정했거나(확인 요청이면 결과를 보고했고) 사용자에게 물을 것이 남지 않은 상태입니다. 사용자의 답을 기다리거나 재현하지 못했으면 \`대기\`로 두고, 처리 기록에 남은 일을 적습니다.
-10. \`status\` 한 줄과 \`## 처리 기록\` 말고는 \`## 처리 기록\` 위쪽 내용을 고치지 않습니다(익스텐션이 다시 쓰는 영역입니다). 파일을 옮기지도 않습니다. \`완료\` 항목은 사용자가 PinProof 패널에서 담을 때 화면을 보며 그 페이지를 직접 열어 검수합니다. 승인하면 PinProof가 \`items/archive/\`로 옮기고, 반려하면 처리 기록 끝에 이유를 남기고 \`대기\`로 돌립니다.
+10. \`status\` 한 줄과 \`## 처리 기록\` 말고는 \`## 처리 기록\` 위쪽 내용을 고치지 않습니다(익스텐션이 다시 쓰는 영역입니다). 파일을 옮기지도 않습니다. \`완료\` 항목은 사용자가 ${BRAND} 패널에서 담을 때 화면을 보며 그 페이지를 직접 열어 검수합니다. 승인하면 ${BRAND}가 \`items/archive/\`로 옮기고, 반려하면 처리 기록 끝에 이유를 남기고 \`대기\`로 돌립니다.
 11. 여러 항목을 받았으면 항목마다 1~10을 마치고 다음 항목으로 갑니다. 모두 끝나면 항목마다 한 줄씩 결과를 요약합니다(예: \`#013 완료 · 합계에서 삭제된 VM 제외 누락\` / \`#014 대기 · 기대 동작 확인 필요\`). 메인 워크트리가 아닌 곳에서 고쳤으면 요약 끝에 그 브랜치와 폴더를 한 번 더 적어, 사용자가 그 코드를 띄운 뒤 검수하게 합니다.
 
 ## 옛 기록 (\`012-제목.md\`)
@@ -86,7 +88,7 @@ export function workflowVersionOf(text: string): number {
 }
 
 /** .git/info/exclude 에 붙이는 블록. 내 컴퓨터에만 적용되고 모든 워크트리가 함께 쓴다(팀 .gitignore 는 건드리지 않음) */
-export const EXCLUDE_BLOCK = `# PinProof
+export const EXCLUDE_BLOCK = `# ${BRAND}
 .pinproof/
 `;
 

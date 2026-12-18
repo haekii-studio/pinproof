@@ -1,3 +1,4 @@
+import { BRAND } from '@pinproof/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callRunnerHost } from '@/lib/runnerHost';
 import { connectFolder, isSupportedUrl, LEGACY_CONFIRM, routeOf, sitePattern } from '@/lib/connect';
@@ -746,7 +747,7 @@ export function usePinProof() {
         await writeRunnerRequest(h, { ...newRunnerRequest(ids.map(itemFileName), category), state: 'launched', target: sendTarget }).catch(() => {});
         return true;
       }
-      say(`${SEND_TARGET_LABEL[sendTarget]}에서 열지 못했습니다: ${reply ? reply.error : 'PinProof 업데이트를 다시 실행해 주세요'}`, 'warn');
+      say(`${SEND_TARGET_LABEL[sendTarget]}에서 열지 못했습니다: ${reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`}`, 'warn');
       return false;
     },
     [sendTarget, say],
@@ -961,7 +962,7 @@ export function usePinProof() {
     try {
       const reply = await callRunnerHost({ type: 'link', projectId: await ensureProjectId(h), folderName: h.name });
       if (!reply) {
-        say('에이전트를 연결하지 못했습니다. PinProof 업데이트를 다시 실행해 주세요.', 'warn');
+        say(`에이전트를 연결하지 못했습니다. ${BRAND} 업데이트를 다시 실행해 주세요.`, 'warn');
       } else if (!reply.ok) {
         if (!reply.cancelled) say(`에이전트를 연결하지 못했습니다: ${reply.error}`, 'warn');
       } else {
@@ -1136,10 +1137,10 @@ export function usePinProof() {
         return;
       }
       if (app === 'desktop') {
-        say(`Claude 앱에서 열지 못했습니다: ${reply ? reply.error : 'PinProof 업데이트를 다시 실행해 주세요'}`, 'warn');
+        say(`Claude 앱에서 열지 못했습니다: ${reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`}`, 'warn');
         return;
       }
-      const why = reply ? reply.error : 'PinProof 업데이트를 다시 실행해 주세요';
+      const why = reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`;
       if (request.resumeCommand) {
         await navigator.clipboard.writeText(request.resumeCommand);
         say(`터미널을 열지 못해 이어 열기 명령을 복사했습니다(${why}).`, 'warn');
@@ -1305,4 +1306,4 @@ export function usePinProof() {
 /** 보내는 곳을 기억하는 chrome.storage.local 키 */
 const SEND_TARGET_KEY = 'pinproof.sendTarget';
 
-export type PinProof = ReturnType<typeof usePinProof>;
+export type PanelModel = ReturnType<typeof usePinProof>;

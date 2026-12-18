@@ -1,6 +1,6 @@
 name: 주간 경쟁사 리서치
 
-# 매주 금요일 19:00 KST 에 Gemini 로 PinProof 와 비슷한 제품을 조사해 `research` 라벨 이슈로 올린다.
+# 매주 금요일 19:00 KST 에 Gemini 로 PINProof 와 비슷한 제품을 조사해 `research` 라벨 이슈로 올린다.
 # 프롬프트는 .github/research/prompt.md, 호출 코드는 .github/scripts/weekly-research.mjs 에 있다.
 # 필요한 설정: 시크릿 GEMINI_API_KEY. 선택: 저장소 변수 GEMINI_MODEL(모델 이름), RESEARCH_ASSIGNEE(담당자)
 on:

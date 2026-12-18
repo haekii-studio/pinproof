@@ -1,3 +1,4 @@
+import { ARCHIVE_NAME, BRAND } from '@pinproof/shared';
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { HeroPinnedCards } from '@/features/live-demo/ui/HeroPinnedCards';
@@ -35,8 +36,8 @@ const TIMELINE_STEPS = [
   },
   {
     no: '03',
-    title: '완료 확인 후 넓은 PinProof Archive에서 탐색·정리합니다',
-    desc: '처리된 티켓은 담을 때 화면과 지금 화면을 직접 견줘 승인하면 보관되며, PinProof Archive에서 프로젝트별 카테고리 비중, AI 이슈 묶음 기준, 스크린샷을 한눈에 보고 보관·삭제를 관리합니다.',
+    title: `완료 확인 후 넓은 ${ARCHIVE_NAME}에서 탐색·정리합니다`,
+    desc: `처리된 티켓은 담을 때 화면과 지금 화면을 직접 견줘 승인하면 보관되며, ${ARCHIVE_NAME}에서 프로젝트별 카테고리 비중, AI 이슈 묶음 기준, 스크린샷을 한눈에 보고 보관·삭제를 관리합니다.`,
     meta: '.pinproof/items/archive/ · 로컬 폴더 직접 관리',
   },
 ];
@@ -101,7 +102,7 @@ function OnboardingPage() {
               className="pinproof-hero-stagger text-6xl font-extrabold tracking-tighter text-ink sm:text-8xl leading-[0.94]"
               style={{ animationDelay: '90ms' }}
             >
-              PinProof
+              {BRAND}
             </h1>
 
             <p
@@ -119,7 +120,7 @@ function OnboardingPage() {
             >
               <Link to="/archive">
                 <Button variant="solid" size="lg">
-                  <span>PinProof Archive 열기</span>
+                  <span>{ARCHIVE_NAME} 열기</span>
                   <ArrowRightIcon size={15} />
                 </Button>
               </Link>
@@ -209,7 +210,7 @@ function OnboardingPage() {
             단순 캡처가 아닌, AI 에이전트를 위한 증거 툴셋
           </h2>
           <p className="max-w-3xl text-xs leading-relaxed text-ink-soft sm:text-sm">
-            아래 항목을 직접 눌러 PinProof가 수집하는 Markdown 증거 형식과 AI 이슈 묶음 구조를
+            아래 항목을 직접 눌러 {BRAND}가 수집하는 Markdown 증거 형식과 AI 이슈 묶음 구조를
             확인해 보세요.
           </p>
         </div>
@@ -244,7 +245,7 @@ function OnboardingPage() {
             <h2 className="max-w-2xl text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
               사이드 패널에 쌓인 .pinproof/ 기록,
               <br />
-              이제 넓은 PinProof Archive에서 관리하세요
+              이제 넓은 {ARCHIVE_NAME}에서 관리하세요
             </h2>
             <p className="max-w-2xl text-xs leading-relaxed text-ink-soft sm:text-sm [text-wrap:balance]">
               외부 서버 전송 없이 로컬 폴더를 연결해 프로젝트별 카테고리 비중 차트, AI 이슈 묶음 기준,
@@ -253,7 +254,7 @@ function OnboardingPage() {
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Link to="/archive">
                 <Button variant="solid" size="lg">
-                  <span>PinProof Archive 시작하기</span>
+                  <span>{ARCHIVE_NAME} 시작하기</span>
                   <ArrowRightIcon size={15} />
                 </Button>
               </Link>

@@ -1,3 +1,4 @@
+import { ARCHIVE_NAME, BRAND } from '@pinproof/shared';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import {
@@ -97,7 +98,7 @@ function AppShellInner({ children }: AppShellLayoutProps) {
                 <span className="inline-flex size-6 items-center justify-center rounded-[2px] bg-ink text-inverse">
                   <PinIcon size={14} />
                 </span>
-                <span>PinProof</span>
+                <span>{BRAND}</span>
               </Link>
             </div>
 
@@ -123,7 +124,7 @@ function AppShellInner({ children }: AppShellLayoutProps) {
                     : 'text-ink-soft hover:bg-wash hover:text-ink',
                 )}
               >
-                PinProof Archive
+                {ARCHIVE_NAME}
               </Link>
             </nav>
           </div>
@@ -179,7 +180,7 @@ function AppShellInner({ children }: AppShellLayoutProps) {
                   <span className="inline-flex size-6 items-center justify-center rounded-[2px] bg-ink text-inverse">
                     <PinIcon size={14} />
                   </span>
-                  <span>PinProof</span>
+                  <span>{BRAND}</span>
                 </Link>
                 <Button
                   variant="ghost"
@@ -215,7 +216,7 @@ function AppShellInner({ children }: AppShellLayoutProps) {
                       : 'text-ink-soft hover:bg-wash hover:text-ink',
                   )}
                 >
-                  PinProof Archive
+                  {ARCHIVE_NAME}
                 </Link>
               </div>
             </div>
@@ -251,14 +252,14 @@ function AppShellInner({ children }: AppShellLayoutProps) {
         {children}
       </main>
 
-      {/* 하단 푸터 (온보딩 페이지 전용, PinProof Archive는 100% 풀 높이 앱 셸 유지) */}
+      {/* 하단 푸터 (온보딩 페이지 전용, PINProof Archive는 100% 풀 높이 앱 셸 유지) */}
       {!isArchive && (
         <footer className="relative z-10 border-t border-line bg-bg/65 backdrop-blur-sm">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-ink-faint sm:px-6">
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-ink">PinProof</span>
+              <span className="font-semibold text-ink">{BRAND}</span>
               <span>·</span>
-              <span>로컬 퍼스트 Chrome 확장프로그램 &amp; PinProof Archive</span>
+              <span>로컬 퍼스트 Chrome 확장프로그램 &amp; {ARCHIVE_NAME}</span>
             </div>
             <div className="font-mono text-[11px]">
               외부 서버 전송 없음 · .pinproof/ Markdown 기반 · 버전 {ONBOARDING_VERSION}

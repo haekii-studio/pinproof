@@ -1,6 +1,6 @@
-# PinProof 기능 지도
+# PINProof 기능 지도
 
-PinProof 의 사용자 기능마다 기대 동작과 검증 방법을 적은 정본이다. verify-pinproof 하네스로 조작하기 전에 이 색인을 읽고, 맞는 기능 파일을 조작 순서로 쓴다. 헬퍼와 실행 방법은 `.claude/skills/verify-pinproof/SKILL.md`, 여정 스크립트는 `.claude/skills/verify-pinproof/scripts/journeys/` 에 있다. 문서 전체의 목차는 [문서 목차](../README.md)에 있다.
+PINProof 의 사용자 기능마다 기대 동작과 검증 방법을 적은 정본이다. verify-pinproof 하네스로 조작하기 전에 이 색인을 읽고, 맞는 기능 파일을 조작 순서로 쓴다. 헬퍼와 실행 방법은 `.claude/skills/verify-pinproof/SKILL.md`, 여정 스크립트는 `.claude/skills/verify-pinproof/scripts/journeys/` 에 있다. 문서 전체의 목차는 [문서 목차](../README.md)에 있다.
 
 ## 기본 전제
 
