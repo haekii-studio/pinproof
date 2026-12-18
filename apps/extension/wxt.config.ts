@@ -7,6 +7,8 @@ import { readBuildCommit } from './build-commit';
  * 동작 범위를 localhost로 지키기 위해 activeTab을 쓴다: 툴바 아이콘(또는 Alt+Shift+B)을 누르면
  * 그 탭에서 캡처가 허용되고, 같은 origin 안에서 이동해도 유지된다(background 가 클릭을 직접 받아야 허용된다).
  * E2E 테스트(run.mjs)는 아이콘을 누르지 않으므로 PINPROOF_E2E=1 빌드에만 <all_urls>를 추가한다.
+ * 검수 촬영이 다른 주소(워크트리의 개발 서버)로 옮길 때마다 아이콘을 누르지 않도록, 사용자가 패널에서 고르면 <all_urls> 를 선택 권한으로 받는다.
+ * 이 권한으로는 화면 찍기만 하고, 사이트 스크립트는 사용자가 켠 사이트에만 등록한다(background 의 syncSiteScripts).
  */
 const e2e = process.env.PINPROOF_E2E === '1';
 
@@ -34,7 +36,7 @@ export default defineConfig({
     permissions: ['sidePanel', 'storage', 'unlimitedStorage', 'tabs', 'activeTab', 'scripting', 'nativeMessaging'],
     host_permissions: ['http://localhost/*', 'http://127.0.0.1/*', ...(e2e ? ['<all_urls>'] : [])],
     // 배포 주소 등 localhost 가 아닌 사이트는 사용자가 패널에서 [이 사이트에서 켜기]를 눌러 사이트별로 허용한다
-    optional_host_permissions: ['http://*/*', 'https://*/*'],
+    optional_host_permissions: ['http://*/*', 'https://*/*', ...(e2e ? [] : ['<all_urls>'])],
     action: { default_title: 'PinProof 열기 (Alt+Shift+B)' },
     commands: {
       _execute_action: {

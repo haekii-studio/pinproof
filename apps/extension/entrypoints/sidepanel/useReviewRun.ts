@@ -1,5 +1,6 @@
 import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { compareImages } from '@/lib/compare';
+import { ALL_URLS } from '@/lib/connect';
 import * as db from '@/lib/db';
 import type { ReviewShot, ReviewShots } from '@/lib/db';
 import { ensureProjectId, listItems, readGitPlace, readItemFiles, writeAfterShot } from '@/lib/fs';
@@ -324,10 +325,13 @@ export function useReviewRun({ tabId, tabUrl, origin, folder, waiting, say }: Ar
     }
   }, [tabId, tabUrl, origin, folder, openReview, say]);
 
+  /** 다른 주소로 옮겨도 아이콘 없이 찍도록 <all_urls> 를 받는다. 기다리던 촬영은 다음 확인에서 이어진다 */
+  const allowEverywhere = useCallback(() => chrome.permissions.request({ origins: [ALL_URLS] }).catch(() => false), []);
+
   const stop = useCallback(() => {
     stopped.current = true;
     setProgress((p) => p && { ...p, stopping: true });
   }, []);
 
-  return { waiting, progress, shotCount, start, stop, openReview };
+  return { waiting, progress, shotCount, start, stop, openReview, allowEverywhere };
 }

@@ -1,4 +1,4 @@
-import { LOCAL_PATTERNS } from '@/lib/connect';
+import { enabledSites, LOCAL_PATTERNS } from '@/lib/connect';
 import { HIDDEN_TAB, REVIEW_PORT, ReviewPortMessage, ToBackground } from '@/lib/messages';
 
 const SCRIPT_IDS = ['pp-mainworld', 'pp-picker'];
@@ -10,8 +10,8 @@ const SCRIPT_IDS = ['pp-mainworld', 'pp-picker'];
 let syncing: Promise<void> = Promise.resolve();
 function syncSiteScripts() {
   syncing = syncing.then(async () => {
-    const { origins = [] } = await chrome.permissions.getAll();
-    const sites = origins.filter((o) => !LOCAL_PATTERNS.includes(o));
+    // <all_urls> 는 검수 촬영용으로만 받는다. 모든 사이트가 아니라 사용자가 켠 사이트에만 스크립트를 넣는다
+    const sites = await enabledSites();
     const existing = await chrome.scripting.getRegisteredContentScripts({ ids: SCRIPT_IDS });
     if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing.map((s) => s.id) });
     if (sites.length === 0) return;

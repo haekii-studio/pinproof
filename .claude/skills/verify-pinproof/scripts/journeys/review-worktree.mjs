@@ -3,7 +3,8 @@
  * 고친 코드를 띄운 서버 주소에서 찍는지 본다. 설치용 빌드와 같은 권한(activeTab)이라 다른 주소로 옮기면 아이콘을 다시 눌러야 한다.
  * - 메인 워크트리 서버(고치기 전)와 워크트리 서버(고친 뒤)를 각자의 폴더에서 켠다. 러너는 lsof 로 이를 찾는다
  * - 서버가 꺼진 워크트리에서 고친 항목은 찍지 않고 이유를 남긴다
- * 사용: node .claude/skills/verify-pinproof/scripts/journeys/review-worktree.mjs
+ * 사용: node .claude/skills/verify-pinproof/scripts/journeys/review-worktree.mjs [--all-urls]
+ * --all-urls: <all_urls> 를 받은 상태(사용자가 [주소가 바뀌어도 바로 찍기]를 허락함)와 같게, 아이콘 없이 다른 주소에서 바로 찍는지 본다
  */
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { checker, launch } from '../harness.mjs';
 
+const allUrls = process.argv.includes('--all-urls');
 const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pinproof-review-worktree-')));
 process.env.PINPROOF_RUNNER_HOME = path.join(work, 'home');
 process.env.PINPROOF_SEARCH_ROOT = path.join(work, 'search');
@@ -51,7 +53,7 @@ const serve = async (cwd, fixed) => {
 const mainPort = await serve(repo, false);
 const cardPort = await serve(path.join(card), true);
 
-const h = await launch({ name: 'review-worktree', url: `http://localhost:${mainPort}`, start: '/orders', activeTab: true });
+const h = await launch({ name: allUrls ? 'review-worktree-all-urls' : 'review-worktree', url: `http://localhost:${mainPort}`, start: '/orders', activeTab: !allUrls });
 const c = checker(h.log);
 const { app, panel } = h;
 const md = (n) => `.pinproof/items/${String(n).padStart(3, '0')}.md`;
@@ -79,7 +81,7 @@ try {
   await panel.getByLabel('에이전트도 연결').waitFor({ timeout: 10000 });
   await h.connect();
   c.check(await until(async () => (await panel.locator('.notice').allInnerTexts()).some((n) => n.includes('에이전트를 연결했습니다'))), '에이전트 연결');
-  c.check(await h.pressIcon(), '아이콘을 눌러 찍기 권한을 받음');
+  if (!allUrls) c.check(await h.pressIcon(), '아이콘을 눌러 찍기 권한을 받음');
 
   let count = 0;
   for (const [selector, note] of [['#a', '카드 간격'], ['#b', '버튼 색'], ['#c', '서버가 꺼진 워크트리']]) {
@@ -105,15 +107,22 @@ try {
   c.check(asked.includes(`localhost:${cardPort} · fix/card · card: #001 #002`), '확인 창: 고친 코드를 띄운 워크트리 서버 주소에서 찍는다고 알림');
   c.check(asked.includes('서버 없음 · fix/none · none: #003'), '확인 창: 서버가 꺼진 워크트리의 항목은 따로 알림');
 
-  // 다른 주소로 옮기면 아이콘을 눌러 달라고 기다린다
   const wait = panel.locator('.review-wait');
-  c.check(await until(async () => (await wait.count()) === 1), '다른 주소로 옮기면 아이콘을 눌러 달라고 기다림');
-  c.check((await wait.textContent()).includes(`localhost:${cardPort}`), `기다리는 주소가 보임: ${await wait.textContent()}`);
-  await h.snap('wait-icon');
   const opened = h.ctx.waitForEvent('page', { timeout: 60000 });
-  await grant();
+  if (allUrls) {
+    // <all_urls> 가 있으면 기다리지 않고 바로 찍는다
+    const review = await opened;
+    c.check(review.url().includes('review.html') && (await wait.count()) === 0, '<all_urls> 가 있으면 아이콘 없이 다른 주소에서 찍고 검수 탭이 열림');
+  } else {
+    // 다른 주소로 옮기면 아이콘을 눌러 달라고 기다린다
+    c.check(await until(async () => (await wait.count()) === 1), '다른 주소로 옮기면 아이콘을 눌러 달라고 기다림');
+    c.check((await wait.textContent()).includes(`localhost:${cardPort}`), `기다리는 주소가 보임: ${await wait.textContent()}`);
+    c.check((await panel.getByRole('button', { name: '주소가 바뀌어도 바로 찍기' }).count()) === 1, '기다리는 동안 [주소가 바뀌어도 바로 찍기] 가 보임');
+    await h.snap('wait-icon');
+    await grant();
+  }
   const review = await opened;
-  c.check(review.url().includes('review.html'), '아이콘을 누르면 이어서 찍고 검수 탭이 열림');
+  if (!allUrls) c.check(review.url().includes('review.html'), '아이콘을 누르면 이어서 찍고 검수 탭이 열림');
 
   const shots = await panel.evaluate(async (origin) => {
     const db = await new Promise((r) => (indexedDB.open('pinproof').onsuccess = (e) => r(e.target.result)));
@@ -128,10 +137,8 @@ try {
   await review.locator('.judge').waitFor();
   const facts = async () => (await review.locator('.cap-fact, .meta .place').allTextContents()).join(' / ');
   // 바뀜 항목으로 간다
-  for (let i = 0; i < 5 && !(await facts()).includes(`localhost:${cardPort}`); i++) {
-    await review.keyboard.press('ArrowRight');
-    await review.waitForTimeout(200);
-  }
+  await review.locator('.rail-group button', { hasText: '001' }).click();
+  await review.waitForTimeout(300);
   c.check((await facts()).includes(`localhost:${cardPort}`) && (await facts()).includes('fix/card · card'), `검수 탭에 찍은 주소와 수정 위치가 보임: ${await facts()}`);
   await review.screenshot({ path: `${h.evidence}/review-worktree.png` });
 } catch (e) {
