@@ -169,6 +169,10 @@ export interface ReviewShot {
   width?: number;
   /** text 전용: 지금 글자 */
   text?: string;
+  /** 담은 주소와 다른 주소(고친 코드를 띄운 서버)에서 찍었으면 그 origin */
+  at?: string;
+  /** 처리 기록의 수정 위치(브랜치 · 워크트리) */
+  place?: string;
 }
 
 /** 앱별 검수 촬영 결과(항목 번호 → 결과). 한 건을 찍을 때마다 쓰므로, 찍다가 멈추면 남은 항목부터 이을 수 있다 */

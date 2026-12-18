@@ -4,7 +4,7 @@ import type { ReviewShot } from '@/lib/db';
 import { changeItem, ensurePermission, ItemChange, listItems, readItemFiles, undoItemChange } from '@/lib/fs';
 import { appendResult, padId, parseItemDetail, withField, withStatus } from '@/lib/markdown';
 import { REVIEW_CHANNEL } from '@/lib/messages';
-import { capturedWidthOf, itemUidOf, quotedTextOf, reviewKeyOf } from '@/lib/review';
+import { capturedWidthOf, fixPlaceOf, itemUidOf, placeLabel, quotedTextOf, reviewKeyOf } from '@/lib/review';
 import { nowStamp } from '@/lib/stamp';
 import { ItemSummary } from '@/lib/types';
 
@@ -39,6 +39,10 @@ export interface ReviewItem {
   afterWidth?: number;
   /** 텍스트 항목의 전후 글자. after 는 못 찾았으면 없다 */
   phrase?: { before: string; after?: string };
+  /** 처리 기록의 수정 위치(브랜치 · 워크트리) */
+  place?: string;
+  /** 담은 주소와 다른 주소(고친 코드를 띄운 서버)에서 찍었으면 그 origin */
+  at?: string;
   /** 담은 자료(md 본문). 비교할 화면이 없을 때 보여 준다 */
   material: string;
   /** 처리 기록 전문과, 마지막 반려 뒤에 적힌 부분 */
@@ -50,7 +54,8 @@ export interface ReviewItem {
 }
 
 const groupOf = (shot: ReviewShot | undefined): Group => shot?.state ?? 'check';
-const inOrder = (a: ReviewItem, b: ReviewItem) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || a.id - b.id;
+/** 결과 묶음 안에서는 같은 수정 위치끼리 모은다 */
+const inOrder = (a: ReviewItem, b: ReviewItem) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || (a.place ?? '').localeCompare(b.place ?? '') || a.id - b.id;
 
 function recordLines(markdown: string | undefined): string[] {
   return (markdown ?? '').split(/\r?\n/).slice(1).map((line) => line.trim()).filter(Boolean);
@@ -88,6 +93,8 @@ async function loadItem(root: FileSystemDirectoryHandle, summary: ItemSummary, s
     beforeWidth: capturedWidthOf(files.text),
     afterWidth: shot?.width,
     phrase: quote ? { before: quote, after: shot?.text } : undefined,
+    place: shot?.place ?? (fixPlaceOf(files.text) ? placeLabel(fixPlaceOf(files.text)!) : undefined),
+    at: shot?.at,
     material: detail.evidenceMarkdown,
     record,
     latest: latestOf(record),

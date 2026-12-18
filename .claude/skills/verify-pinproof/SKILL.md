@@ -90,6 +90,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 |---|---|
 | `scripts/doctor.mjs` | `node .claude/skills/verify-pinproof/scripts/doctor.mjs` |
 | `scripts/cleanup.mjs` | `node .claude/skills/verify-pinproof/scripts/cleanup.mjs` |
+| `scripts/journeys/review-worktree.mjs` | 실제 git 워크트리와 각자의 개발 서버로, [검수 시작] 이 고친 코드를 띄운 서버 주소에서 찍는지(설치용 빌드 권한 · 아이콘 대기 포함) 확인한다. 검수 촬영이나 러너의 `servers` 를 고치면 돌린다 |
 | `scripts/journeys/review-stale.mjs` | 고친 코드가 다른 브랜치 · 워크트리에 있을 때의 [검수 시작] 확인 창과, 모두 그대로일 때 검수 탭을 열지 않는 동작을 확인한다. 검수 촬영 흐름을 고치면 `review.mjs` 와 함께 돌린다 |
 | `scripts/journeys/permission.mjs` | 설치용 빌드와 같은 권한에서 아이콘 · 스크린샷 · 검수 촬영을 확인한다. 아이콘, 권한, 촬영 코드를 고치면 돌린다 |
 | `scripts/journeys/saving.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs` (exit 0 = 통과) |

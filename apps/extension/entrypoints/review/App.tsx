@@ -190,6 +190,7 @@ function Judge(props: {
         <div className="meta">
           <span className="category" title={summary.category}>{summary.category}</span>
           <span className="path mono" title={summary.page}>{summary.page}</span>
+          {item.place && <span className="place mono" title="수정 위치">{item.place}</span>}
           {group === 'same' && <span>고쳤다는 기록과 달리 담은 자리가 그대로입니다</span>}
           {group === 'check' && item.after && <span title={item.reason}>{item.reason}</span>}
         </div>

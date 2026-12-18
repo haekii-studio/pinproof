@@ -92,6 +92,7 @@ export function Compare({ item, peeking, onPeek }: { item: ReviewItem; peeking: 
           after && item.afterWidth !== undefined && <span className="cap-fact">화면 폭 {resized ? <b>{item.afterWidth}</b> : item.afterWidth}</span>
         )}
         {phrase && resized && <span className="cap-fact">화면 폭 <b>{item.beforeWidth} → {item.afterWidth}</b></span>}
+        {after && item.at && <span className="cap-fact mono" title="고친 코드를 띄운 서버에서 찍었습니다">{item.at.replace(/^https?:\/\//, '')}</span>}
         <div className="cap-tools">
           {both && (
             <button

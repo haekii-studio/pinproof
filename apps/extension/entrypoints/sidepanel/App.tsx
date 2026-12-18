@@ -163,9 +163,16 @@ function ReviewTicket({ review: { waiting, progress, shotCount, start, stop, ope
       </ul>
       {progress ? (
         <>
-          <p className="muted small review-say">
-            <span className="mono">{progress.page}</span> 화면을 찍고 있습니다. 끝날 때까지 앱 탭을 그대로 두세요.
-          </p>
+          {progress.waiting ? (
+            <p className="review-say review-wait" role="alert">
+              <span className="mono review-wait-at">{progress.waiting}</span>
+              이 주소에서 찍으려면 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 눌러 주세요.
+            </p>
+          ) : (
+            <p className="muted small review-say">
+              <span className="mono">{progress.page}</span> 화면을 찍고 있습니다. 끝날 때까지 앱 탭을 그대로 두세요.
+            </p>
+          )}
           <button className="btn block" disabled={progress.stopping} onClick={stop}>
             {progress.stopping ? '멈추는 중' : '중지'}
           </button>

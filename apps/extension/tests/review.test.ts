@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pixelDifference } from '../lib/compare';
 import { findOnly, locateQuote } from '../lib/dom';
 import { appendResult, renderItem } from '../lib/markdown';
-import { capturedWidthOf, fixElsewhere, fixPlaceOf, recaptureTargetOf, reviewKeyOf } from '../lib/review';
+import { capturedWidthOf, fixElsewhere, fixPlaceOf, recaptureTargetOf, reviewKeyOf, shotOrigin, withOrigin } from '../lib/review';
 import type { Item } from '../lib/types';
 
 const TOLERANCE = 12;
@@ -116,5 +116,35 @@ describe('고친 코드의 자리', () => {
     // 연결한 폴더의 git 을 읽지 못하면 폴더만 본다
     expect(fixElsewhere({ branch: 'fix/card', commit: '', folder: '메인 워크트리' }, null)).toBeNull();
     expect(fixElsewhere(null, main)).toBeNull();
+  });
+});
+
+describe('찍을 주소', () => {
+  const card = { branch: 'fix/card', commit: '커밋 전', folder: '/w/app/.claude/worktrees/card' };
+  const worktrees = [
+    { folder: '/w/app', branch: 'main', main: true, servers: [{ port: 5173, dir: 'apps/web' }, { port: 3000, dir: 'apps/api' }] },
+    { folder: '/w/app/.claude/worktrees/card', branch: 'fix/card', main: false, servers: [{ port: 3001, dir: 'apps/api' }, { port: 5174, dir: 'apps/web' }] },
+    { folder: '/w/app/.claude/worktrees/off', branch: 'fix/off', main: false, servers: [] },
+  ];
+  const url = 'http://localhost:5173/orders?x=1#a';
+
+  it('고친 워크트리에서 같은 앱 폴더의 서버 주소로 찍는다', () => {
+    expect(shotOrigin(url, card, worktrees)).toEqual({ origin: 'http://localhost:5174', place: 'fix/card · card' });
+    expect(withOrigin(url, 'http://localhost:5174')).toBe('http://localhost:5174/orders?x=1#a');
+  });
+
+  it('메인 워크트리에서 고쳤거나 정보가 없으면 담은 주소 그대로', () => {
+    expect(shotOrigin(url, { branch: 'main', commit: '1', folder: '메인 워크트리' }, worktrees)).toEqual({ origin: 'http://localhost:5173', place: 'main' });
+    expect(shotOrigin(url, null, worktrees)).toEqual({ origin: 'http://localhost:5173' });
+    expect(shotOrigin(url, card, null)).toEqual({ origin: 'http://localhost:5173' });
+    expect(shotOrigin('https://app.example.com/orders', card, worktrees)).toEqual({ origin: 'https://app.example.com' });
+  });
+
+  it('고친 워크트리에 켜진 서버가 없으면 찍지 않는다', () => {
+    expect(shotOrigin(url, { branch: 'fix/off', commit: '', folder: '/w/app/.claude/worktrees/off/' }, worktrees)).toEqual({ missing: true, place: 'fix/off · off' });
+  });
+
+  it('워크트리가 사라졌으면 담은 주소 그대로', () => {
+    expect(shotOrigin(url, { branch: 'fix/gone', commit: '', folder: '/w/gone' }, worktrees)).toEqual({ origin: 'http://localhost:5173', place: 'fix/gone · gone' });
   });
 });
