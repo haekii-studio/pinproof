@@ -799,10 +799,15 @@ try {
   await panel.locator('.section.records .section-head').click();
 
   // ---------- 배포 주소(localhost 아님): 사이트별로 켠 곳에서도 동작하고 로컬 폴더에 연결 ----------
-  // (E2E 빌드는 <all_urls> 권한이 있어 켜기 버튼의 권한 확인 창 없이 "켜진 사이트"로 취급된다)
+  // <all_urls> 는 화면 찍기에만 쓰므로 처음에는 꺼져 있다. 켜기는 이미 받은 권한이라 Chrome 확인 창 없이 켜진다
   const DEPLOY = 'http://deploy.test:5199';
   await app.goto(`${DEPLOY}/dashboard`);
   await panel.waitForTimeout(800);
+  check(await panel.getByRole('button', { name: '이 사이트에서 PinProof 켜기' }).isVisible(), '<all_urls> 가 있어도 켜지 않은 사이트는 꺼져 있음');
+  check((await app.locator('pinproof-overlay').count()) === 0, '켜지 않은 사이트에는 담기 도구가 들어가지 않음');
+  await panel.getByRole('button', { name: '이 사이트에서 PinProof 켜기' }).click();
+  await app.waitForLoadState('load');
+  await panel.waitForTimeout(1200);
   check(await panel.getByRole('button', { name: '프로젝트 폴더 연결' }).isVisible(), '배포 주소는 따로 폴더를 연결한다(같은 로컬 폴더에 연결 가능)');
   check(await panel.locator('.site-on').isVisible(), '켠 사이트에는 "직접 켠 사이트입니다 · 끄기" 표시');
   await panel.getByRole('button', { name: '프로젝트 폴더 연결' }).click();

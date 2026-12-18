@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { pixelDifference } from '../lib/compare';
 import { findOnly, locateQuote } from '../lib/dom';
 import { appendResult, renderItem } from '../lib/markdown';
-import { capturedWidthOf, recaptureTargetOf, reviewKeyOf } from '../lib/review';
+import { capturedWidthOf, fixElsewhere, fixPlaceOf, recaptureTargetOf, reviewKeyOf, shotOrigin, withOrigin } from '../lib/review';
 import type { Item } from '../lib/types';
 
 const TOLERANCE = 12;
@@ -91,5 +91,60 @@ describe('검수할 항목 읽기', () => {
     const done = appendResult(text, '- 원인: 줄바꿈');
     expect(reviewKeyOf(done.replace('띄어쓰기', '띄어쓰기 확인'))).toBe(reviewKeyOf(done));
     expect(reviewKeyOf(appendResult(done, '- 원인: 다른 이유'))).not.toBe(reviewKeyOf(done));
+  });
+});
+
+describe('고친 코드의 자리', () => {
+  const record = (...lines: string[]) => `---\nstatus: 완료\n---\n본문\n\n## 처리 기록\n\n${lines.join('\n')}\n`;
+  const main = { branch: 'main', commit: 'a'.repeat(40) };
+
+  it('마지막 처리 기록의 수정 위치를 읽는다', () => {
+    const text = record('### 1', '- 수정 위치: old · 1111111 · 메인 워크트리', '### 2 (재처리)', '- 수정 위치: fix/card · 커밋 전 · /w/.claude/worktrees/card');
+    expect(fixPlaceOf(text)).toEqual({ branch: 'fix/card', commit: '커밋 전', folder: '/w/.claude/worktrees/card' });
+  });
+
+  it('적지 않았거나 고치지 않았으면 없다', () => {
+    expect(fixPlaceOf(record('- 원인: x'))).toBeNull();
+    expect(fixPlaceOf(record('- 수정 위치: 없음'))).toBeNull();
+    expect(fixPlaceOf('- 수정 위치: main · 1 · 메인 워크트리')).toBeNull();
+  });
+
+  it('다른 브랜치나 다른 워크트리면 그 자리를 알린다', () => {
+    expect(fixElsewhere({ branch: 'main', commit: '1234567', folder: '메인 워크트리' }, main)).toBeNull();
+    expect(fixElsewhere({ branch: 'fix/card', commit: '1234567', folder: '메인 워크트리' }, main)).toBe('fix/card');
+    expect(fixElsewhere({ branch: 'main', commit: '커밋 전', folder: '/w/wt' }, main)).toBe('main · /w/wt');
+    // 연결한 폴더의 git 을 읽지 못하면 폴더만 본다
+    expect(fixElsewhere({ branch: 'fix/card', commit: '', folder: '메인 워크트리' }, null)).toBeNull();
+    expect(fixElsewhere(null, main)).toBeNull();
+  });
+});
+
+describe('찍을 주소', () => {
+  const card = { branch: 'fix/card', commit: '커밋 전', folder: '/w/app/.claude/worktrees/card' };
+  const worktrees = [
+    { folder: '/w/app', branch: 'main', main: true, servers: [{ port: 5173, dir: 'apps/web' }, { port: 3000, dir: 'apps/api' }] },
+    { folder: '/w/app/.claude/worktrees/card', branch: 'fix/card', main: false, servers: [{ port: 3001, dir: 'apps/api' }, { port: 5174, dir: 'apps/web' }] },
+    { folder: '/w/app/.claude/worktrees/off', branch: 'fix/off', main: false, servers: [] },
+  ];
+  const url = 'http://localhost:5173/orders?x=1#a';
+
+  it('고친 워크트리에서 같은 앱 폴더의 서버 주소로 찍는다', () => {
+    expect(shotOrigin(url, card, worktrees)).toEqual({ origin: 'http://localhost:5174', place: 'fix/card · card' });
+    expect(withOrigin(url, 'http://localhost:5174')).toBe('http://localhost:5174/orders?x=1#a');
+  });
+
+  it('메인 워크트리에서 고쳤거나 정보가 없으면 담은 주소 그대로', () => {
+    expect(shotOrigin(url, { branch: 'main', commit: '1', folder: '메인 워크트리' }, worktrees)).toEqual({ origin: 'http://localhost:5173', place: 'main' });
+    expect(shotOrigin(url, null, worktrees)).toEqual({ origin: 'http://localhost:5173' });
+    expect(shotOrigin(url, card, null)).toEqual({ origin: 'http://localhost:5173' });
+    expect(shotOrigin('https://app.example.com/orders', card, worktrees)).toEqual({ origin: 'https://app.example.com' });
+  });
+
+  it('고친 워크트리에 켜진 서버가 없으면 찍지 않는다', () => {
+    expect(shotOrigin(url, { branch: 'fix/off', commit: '', folder: '/w/app/.claude/worktrees/off/' }, worktrees)).toEqual({ missing: true, place: 'fix/off · off' });
+  });
+
+  it('워크트리가 사라졌으면 담은 주소 그대로', () => {
+    expect(shotOrigin(url, { branch: 'fix/gone', commit: '', folder: '/w/gone' }, worktrees)).toEqual({ origin: 'http://localhost:5173', place: 'fix/gone · gone' });
   });
 });

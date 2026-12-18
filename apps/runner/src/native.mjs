@@ -2,6 +2,7 @@
 // 하는 일은 네 가지뿐이다. (1) hello: 러너가 꺼져 있으면 켜고, 이 프로젝트가 연결되어 있는지 알려 준다.
 // (2) link: 패널이 고른 폴더를 디스크에서 찾아 러너에 연결한다. (3) open: 요청 하나를 터미널 새 창의 watch 로(또는 그 세션을 Claude 앱으로) 연다.
 // (4) launch: 보내는 곳이 터미널 · Claude 앱일 때, 항목 목록으로 만든 프롬프트로 새 대화형 세션을 연다.
+// (5) servers: 검수 촬영 전에, 이 저장소의 워크트리마다 켜져 있는 개발 서버 포트를 알려 준다.
 // 요청 처리는 늘 그렇듯 러너(start)가 .pinproof/ 파일로 한다.
 // 네트워크를 쓰지 않는다.
 import { execFileSync, spawn } from 'node:child_process';
@@ -12,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { EXTENSION_ID, NATIVE_HOST, PROJECT_ID_FILE, RUNNER_DIR, RUNNER_PROTOCOL } from './protocol.mjs';
 import { checkRequest, linkProject, loadConfig, promptFor, runnerHome, VERSION } from './runner.mjs';
 import { RUNNER_PROTOCOL as PROTOCOL } from './protocol.mjs';
+import { findServers } from './servers.mjs';
 import { REQUEST_ID, requestPath } from './watch.mjs';
 
 const NOTES_DIR = '.pinproof';
@@ -272,6 +274,12 @@ export function handle(message, options = {}) {
         (options.openTerminal ?? openTerminal)(writeLaunchScript(found, template.map((a) => a.replaceAll('{prompt}', prompt))));
       }
       return ok({ linked: true, path: found });
+    }
+    case 'servers': {
+      if (!projectId) return { ok: false, error: '프로젝트 표시가 없습니다.' };
+      const found = linkedPath(projectId);
+      if (!found) return { ok: false, error: '에이전트에 연결되지 않은 폴더입니다.' };
+      return ok({ linked: true, path: found, worktrees: (options.findServers ?? findServers)(found) });
     }
     default:
       return { ok: false, error: `모르는 요청입니다: ${message?.type}` };

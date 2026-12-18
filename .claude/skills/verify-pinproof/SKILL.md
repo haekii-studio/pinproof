@@ -90,7 +90,9 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 |---|---|
 | `scripts/doctor.mjs` | `node .claude/skills/verify-pinproof/scripts/doctor.mjs` |
 | `scripts/cleanup.mjs` | `node .claude/skills/verify-pinproof/scripts/cleanup.mjs` |
-| `scripts/journeys/permission.mjs` | 설치용 빌드와 같은 권한에서 아이콘 · 스크린샷 · 검수 촬영을 확인한다. 아이콘, 권한, 촬영 코드를 고치면 돌린다 |
+| `scripts/journeys/review-worktree.mjs` | 실제 git 워크트리와 각자의 개발 서버로, [검수 시작] 이 고친 코드를 띄운 서버 주소에서 찍는지 확인한다. `--on-click` 은 `activeTab` 만 있을 때의 아이콘 대기를 본다. 검수 촬영이나 러너의 `servers` 를 고치면 돌린다 |
+| `scripts/journeys/review-stale.mjs` | 고친 코드가 다른 브랜치 · 워크트리에 있을 때의 [검수 시작] 확인 창과, 모두 그대로일 때 검수 탭을 열지 않는 동작을 확인한다. 검수 촬영 흐름을 고치면 `review.mjs` 와 함께 돌린다 |
+| `scripts/journeys/permission.mjs` | 사이트 액세스를 "클릭 시"로 줄인 권한(`activeTab` 만)에서 아이콘 · 스크린샷 · 검수 촬영을 확인한다. 아이콘, 권한, 촬영 코드를 고치면 돌린다 |
 | `scripts/journeys/saving.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs` (exit 0 = 통과) |
 | `scripts/journeys/_template.mjs` | 복사해서 새 여정을 만든다 |
 | `scripts/harness.mjs` | 여정이 import 하는 라이브러리(`launch` · `checker` · `listProcesses`) |
@@ -115,7 +117,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 |---|---|---|
 | OPFS(`?opfs=1`) | 사용자가 고른 프로젝트 폴더 | 폴더 선택 창, 실제 디스크의 `.pinproof/` · `.claude/skills/`, 예전 `.bugnotes/` 옮기기 확인 창(OPFS 모드는 건너뛴다), 연결 알림의 폴더 이름(OPFS 는 빈 이름이라 `"" 폴더에 연결했습니다` 로 나온다) |
 | 팝업 창으로 연 `sidepanel.html` | Chrome 사이드 패널 | 사이드 패널을 열고 닫는 흐름, 닫을 때 연결이 끊기는 동작 |
-| E2E 빌드의 `<all_urls>` | `activeTab`(툴바 아이콘을 누른 탭만 캡처 허용) | 아이콘을 누른 탭에서만 스크린샷이 되는 권한 흐름. `launch({ activeTab: true })` 로 `<all_urls>` 를 빼고 `pressIcon()` 을 쓰면 확인할 수 있다(`journeys/permission.mjs`) |
+| 빌드의 `<all_urls>`(기본) | 사이트 액세스를 "클릭 시"로 줄인 사용자의 `activeTab`(툴바 아이콘을 누른 탭만 캡처 허용) | 아이콘을 누른 탭에서만 스크린샷이 되는 권한 흐름. `launch({ activeTab: true })` 로 `<all_urls>` 를 빼고 `pressIcon()` 을 쓰면 확인할 수 있다(`journeys/permission.mjs`) |
 | Playwright Chromium(headless) | 사용자의 Chrome | Chrome 정책, 다른 확장과의 충돌 |
 | fixture 페이지 | 개발 중인 실제 앱 | 프레임워크 어댑터(React 컴포넌트 · 소스 위치). `launch({ url })` 로 실제 앱을 쓰면 일부 확인할 수 있다 |
 | `clipboard()` 가로채기 | 실제 클립보드 | 다른 곳에 붙여 넣은 결과 |

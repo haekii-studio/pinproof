@@ -1,12 +1,14 @@
 import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { compareImages } from '@/lib/compare';
+import { ALL_URLS } from '@/lib/connect';
 import * as db from '@/lib/db';
 import type { ReviewShot, ReviewShots } from '@/lib/db';
-import { listItems, readItemFiles, writeAfterShot } from '@/lib/fs';
+import { ensureProjectId, listItems, readGitPlace, readItemFiles, writeAfterShot } from '@/lib/fs';
+import { callRunnerHost } from '@/lib/runnerHost';
 import { HIDDEN_TAB, PingReply, RecapturedShot, RecaptureResult, RecaptureTarget, REVIEW_CHANNEL, REVIEW_PORT, ReviewPortMessage, ToContent } from '@/lib/messages';
-import { pagePath } from '@/lib/markdown';
-import { capturedWidthOf, recaptureTargetOf, reviewKeyOf } from '@/lib/review';
-import { ItemSummary } from '@/lib/types';
+import { padId, pagePath } from '@/lib/markdown';
+import { capturedWidthOf, fixElsewhere, fixPlaceOf, recaptureTargetOf, reviewKeyOf, shotOrigin, withOrigin } from '@/lib/review';
+import { ItemSummary, WorktreeServers } from '@/lib/types';
 
 /** Chrome 은 화면을 1초에 두 번까지만 찍게 한다 */
 const CAPTURE_GAP_MS = 600;
@@ -35,6 +37,13 @@ const NO_PERMISSION = '이 탭을 찍을 권한이 없습니다. 툴바의 PinPr
 const LEFT_TAB = '앱 탭이 보이지 않아 촬영을 멈췄습니다. 앱 탭으로 돌아와 이어서 찍어주세요.';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const hostOf = (origin: string) => origin.replace(/^https?:\/\//, '');
+
+/** 러너에게 워크트리마다 켜진 개발 서버를 묻는다. 러너가 없거나 답이 없으면 null(담은 주소에서 찍는다) */
+async function askServers(root: FileSystemDirectoryHandle): Promise<WorktreeServers[] | null> {
+  const reply = await Promise.race([callRunnerHost({ type: 'servers', projectId: await ensureProjectId(root) }), sleep(8000).then(() => null)]);
+  return reply?.ok && reply.worktrees?.length ? reply.worktrees : null;
+}
 const send = <T,>(tabId: number, msg: ToContent): Promise<T | null> => chrome.tabs.sendMessage(tabId, msg).catch(() => null);
 const noHash = (url: string) => url.split('#')[0];
 
@@ -92,6 +101,8 @@ export interface ReviewProgress {
   /** 지금 찍는 페이지 */
   page: string;
   stopping: boolean;
+  /** 다른 주소로 옮겨 찍기 권한을 기다리는 중이면 그 주소 */
+  waiting?: string;
 }
 
 interface Args {
@@ -157,7 +168,8 @@ export function useReviewRun({ tabId, tabUrl, origin, folder, waiting, say }: Ar
     try {
       const previous = again ? {} : await db.getReviewShots(origin);
       const shots: ReviewShots = {};
-      const targets: { id: number; page: string; text: string; before: Blob; target: RecaptureTarget }[] = [];
+      /** url · at: 찍을 주소와 그 origin(고친 코드를 띄운 서버). place: 고친 코드의 자리 */
+      const targets: { id: number; page: string; text: string; before: Blob; target: RecaptureTarget; url: string; at: string; place?: string }[] = [];
       /** 지난 회차에 찍은 화면이 남아 있을 수 있는 항목 */
       const stale: number[] = [];
       const reviewing = (await listItems(root)).filter((s) => !s.archived && s.status === '완료');
@@ -178,14 +190,56 @@ export function useReviewRun({ tabId, tabUrl, origin, folder, waiting, say }: Ar
         else {
           stale.push(s.id);
           if (reason) shots[s.id] = { key, state: 'check', reason };
-          else targets.push({ id: s.id, page: pagePath(target!.url), text: files.text, before: files.before!, target: target! });
+          else targets.push({ id: s.id, page: pagePath(target!.url), text: files.text, before: files.before!, target: target!, url: target!.url, at: origin });
         }
       }
-      targets.sort((a, b) => a.target.url.localeCompare(b.target.url) || a.id - b.id);
-      const pages = new Set(targets.map((t) => t.target.url)).size;
+      // 고친 코드가 있는 워크트리에서 켜진 개발 서버의 주소로 찍는다. 그 서버가 없으면 찍지 않고 이유를 남긴다
+      const worktrees = targets.length ? await askServers(root).catch(() => null) : null;
+      const missing: { id: number; place: string }[] = [];
+      for (const t of [...targets]) {
+        const plan = shotOrigin(t.target.url, fixPlaceOf(t.text), worktrees);
+        if ('missing' in plan) {
+          missing.push({ id: t.id, place: plan.place });
+          shots[t.id] = { key: reviewKeyOf(t.text), state: 'check', reason: `고친 코드(${plan.place})를 띄운 개발 서버가 켜져 있지 않아 찍지 않았습니다.`, place: plan.place };
+          targets.splice(targets.indexOf(t), 1);
+        } else Object.assign(t, { at: plan.origin, url: withOrigin(t.target.url, plan.origin), place: plan.place });
+      }
+      // 지금 주소에서 찍을 것부터. 다른 주소로 옮기면 찍기 권한을 다시 받아야 한다
+      const away = (t: { at: string }) => Number(t.at !== origin);
+      targets.sort((a, b) => away(a) - away(b) || a.at.localeCompare(b.at) || a.url.localeCompare(b.url) || a.id - b.id);
+      const pages = new Set(targets.map((t) => t.url)).size;
+      if (!targets.length && missing.length) {
+        say(`고친 코드를 띄운 개발 서버가 켜져 있지 않아 찍지 않았습니다: ${[...new Set(missing.map((m) => m.place))].join(', ')}`, 'warn');
+      }
       if (targets.length) {
+        let check = '';
+        if (worktrees) {
+          // 어느 주소에서 무엇을 찍는지. 모두 지금 주소라면 적지 않는다
+          const groups = new Map<string, number[]>();
+          for (const t of targets) groups.set(`${hostOf(t.at)}${t.place ? ` · ${t.place}` : ''}`, [...(groups.get(`${hostOf(t.at)}${t.place ? ` · ${t.place}` : ''}`) ?? []), t.id]);
+          for (const m of missing) groups.set(`서버 없음 · ${m.place}`, [...(groups.get(`서버 없음 · ${m.place}`) ?? []), m.id]);
+          const moves = targets.some((t) => t.at !== origin);
+          // <all_urls> 가 있으면 옮겨도 바로 찍는다. 사이트 액세스를 줄였을 때만 아이콘을 알린다
+          const askIcon = moves && !(await chrome.permissions.contains({ origins: [ALL_URLS] }).catch(() => false));
+          if (moves || missing.length) {
+            const line = ([where, ids]: [string, number[]]) => `${where}: ${ids.slice(0, 6).map((id) => `#${padId(id)}`).join(' ')}${ids.length > 6 ? ` 외 ${ids.length - 6}건` : ''}`;
+            check = `고친 코드를 띄운 서버에서 찍습니다.\n${[...groups].map(line).join('\n')}${askIcon ? '\n다른 주소로 넘어갈 때마다 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 눌러 주세요.' : ''}\n\n`;
+          }
+        } else {
+          // 러너가 없으면 고친 코드의 자리만 맞춰 보게 한다
+          const git = await readGitPlace(root).catch(() => null);
+          const elsewhere = targets
+            .map((t) => ({ id: t.id, where: fixElsewhere(fixPlaceOf(t.text), git) }))
+            .filter((x): x is { id: number; where: string } => !!x.where);
+          check = elsewhere.length
+            ? `고친 코드가 연결한 폴더${git?.branch ? `(${git.branch})` : ''}와 다른 곳에 있습니다.\n${elsewhere
+                .slice(0, 5)
+                .map((x) => `#${padId(x.id)} ${x.where}`)
+                .join('\n')}${elsewhere.length > 5 ? `\n외 ${elsewhere.length - 5}건` : ''}\n앱 탭의 개발 서버가 이 코드를 띄우고 있는지 확인하세요.\n\n`
+            : '';
+        }
         const ok = window.confirm(
-          `수정 후 화면을 찍을까요?\n\n이 탭에서 페이지 ${pages}개를 차례로 열어 항목 ${targets.length}개를 찍고, 지금 페이지로 돌아옵니다. 이 탭에 입력하던 내용은 사라질 수 있습니다.\n\n찍는 동안 다른 탭으로 옮기지 마세요.`,
+          `${check}수정 후 화면을 찍을까요?\n\n이 탭에서 페이지 ${pages}개를 차례로 열어 항목 ${targets.length}개를 찍고, 지금 페이지로 돌아옵니다. 이 탭에 입력하던 내용은 사라질 수 있습니다.\n\n찍는 동안 다른 탭으로 옮기지 마세요.`,
         );
         if (!ok) return;
         const tab = await chrome.tabs.get(tabId);
@@ -205,24 +259,44 @@ export function useReviewRun({ tabId, tabUrl, origin, folder, waiting, say }: Ar
       /** 지금 앱 탭에 열려 있는 주소. 열지 못했으면 ok 가 false */
       let opened = { url: '', ok: false };
       let lastShot = Date.now();
+      /** 찍기 권한을 확인한 origin. 시작할 때 지금 주소에서 확인했다 */
+      let allowed = origin;
+      /** <all_urls> 가 없으면(사이트 액세스를 "클릭 시"로 줄였으면) 다른 주소로 옮길 때 activeTab 이 거둬진다. 사용자가 아이콘을 누를 때까지 기다린다 */
+      const allowCapture = async (at: string, place?: string) => {
+        const { windowId } = await chrome.tabs.get(tabId);
+        for (let asked = false; ; ) {
+          if (stopped.current) throw new Halt('촬영을 멈췄습니다.');
+          const error = await chrome.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 1 }).then(() => null, (e) => String(e));
+          if (!error) break;
+          if (!(haltFor(error) && !error.includes(HIDDEN_TAB))) throw haltFor(error) ?? new Error(error);
+          if (!asked) setProgress((p) => p && { ...p, waiting: `${hostOf(at)}${place ? ` · ${place}` : ''}` });
+          asked = true;
+          await sleep(700);
+        }
+        setProgress((p) => p && { ...p, waiting: undefined });
+        allowed = at;
+        lastShot = Date.now();
+      };
       for (const [i, t] of targets.entries()) {
         if (stopped.current) throw new Halt('촬영을 멈췄습니다.');
         if (!(await chrome.tabs.get(tabId)).active) throw new Halt(LEFT_TAB);
-        if (opened.url !== t.target.url) opened = { url: t.target.url, ok: await openPage(tabId, t.target.url) };
+        if (opened.url !== t.url) opened = { url: t.url, ok: await openPage(tabId, t.url) };
+        if (opened.ok && t.at !== allowed) await allowCapture(t.at, t.place);
         let result: ReviewShot;
-        const fail = (reason: string): ReviewShot => ({ key: reviewKeyOf(t.text), state: 'check', reason });
+        const where = { ...(t.at !== origin ? { at: t.at } : {}), ...(t.place ? { place: t.place } : {}) };
+        const fail = (reason: string): ReviewShot => ({ key: reviewKeyOf(t.text), state: 'check', reason, ...where });
         if (!opened.ok) result = fail(FAIL_REASON.open);
         else {
           await sleep(Math.max(0, lastShot + CAPTURE_GAP_MS - Date.now()));
           const shot = await Promise.race([
-            send<RecaptureResult>(tabId, { type: 'bn:recapture', target: t.target }),
+            send<RecaptureResult>(tabId, { type: 'bn:recapture', target: { ...t.target, url: t.url } }),
             sleep(RECAPTURE_TIMEOUT_MS).then(() => null),
           ]);
           lastShot = Date.now();
           if (!shot) result = fail(FAIL_REASON.silent);
           else if (shot.ok) {
             await writeAfterShot(root, t.id, shot.dataUrl);
-            result = await judge(t.text, t.before, shot, t.target);
+            result = { ...(await judge(t.text, t.before, shot, t.target)), ...where };
           } else if (shot.reason === 'capture') {
             const halt = haltFor(shot.detail ?? '');
             if (halt) throw halt;
@@ -237,7 +311,11 @@ export function useReviewRun({ tabId, tabUrl, origin, folder, waiting, say }: Ar
       }
       port?.disconnect();
       port = null;
-      await openReview(origin);
+      // 찍은 항목이 하나도 바뀌지 않았으면 수정 전 코드를 찍었을 가능성이 크다. 검수 탭을 열지 않고 알린다
+      const taken = targets.map((t) => shots[t.id]).filter((s) => s.state !== 'check');
+      if (taken.length && taken.every((s) => s.state === 'same')) {
+        say(`찍은 ${taken.length}건이 모두 수정 전과 같습니다. 앱 탭이 고친 코드를 띄우는지 확인하고 [화면 다시 찍기]를 눌러 주세요.`, 'warn');
+      } else if (targets.length || !missing.length) await openReview(origin);
     } catch (e) {
       say(e instanceof Halt ? e.message : `촬영 실패: ${String(e)}`, 'warn');
     } finally {

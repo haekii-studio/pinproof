@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callRunnerHost } from '@/lib/runnerHost';
-import { connectFolder, isSupportedUrl, LEGACY_CONFIRM, routeOf, sitePattern } from '@/lib/connect';
+import { connectFolder, enabledSites, isSupportedUrl, LEGACY_CONFIRM, markSite, routeOf, sitePattern } from '@/lib/connect';
 import * as db from '@/lib/db';
 import {
   archiveRecord,
@@ -198,7 +198,8 @@ export function usePinProof() {
       setSiteAllowed(false);
       return;
     }
-    const check = () => chrome.permissions.contains({ origins: [pattern] }).then(setSiteAllowed, () => setSiteAllowed(false));
+    // <all_urls> 가 있어 contains 는 모든 사이트에 참이다. 사용자가 켠 사이트 목록에서 찾는다
+    const check = () => enabledSites().then((sites) => setSiteAllowed(sites.includes(pattern)), () => setSiteAllowed(false));
     check();
     chrome.permissions.onAdded.addListener(check);
     chrome.permissions.onRemoved.addListener(check);
@@ -212,8 +213,10 @@ export function usePinProof() {
   const toggleSite = useCallback(
     async (on: boolean) => {
       if (!pattern || tabId === null) return;
-      const ok = on ? await chrome.permissions.request({ origins: [pattern] }) : await chrome.permissions.remove({ origins: [pattern] });
+      // 끌 때 권한이 <all_urls> 에 들어 있으면 따로 거둘 수 없다. 켠 사이트 목록에서 빼면 스크립트가 빠진다
+      const ok = on ? await chrome.permissions.request({ origins: [pattern] }) : (await chrome.permissions.remove({ origins: [pattern] }).catch(() => false), true);
       if (!ok) return;
+      await markSite(pattern, on);
       setSiteAllowed(on);
       await chrome.runtime.sendMessage({ type: 'bn:sync-sites' }).catch(() => {});
       await chrome.tabs.reload(tabId);

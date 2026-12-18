@@ -100,6 +100,24 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([bytes], { type: mime });
 }
 
+/** 연결한 폴더(git 저장소)에 지금 꺼내 둔 브랜치와 커밋. git 저장소가 아니거나 워크트리 폴더면 null */
+export async function readGitPlace(root: Dir): Promise<{ branch: string | null; commit: string | null } | null> {
+  // .git 이 파일(워크트리 폴더)이면 가리키는 곳을 따라갈 수 없다
+  const git = await getDir(root, ['.git'], false).catch(() => null);
+  const head = git && (await readText(git, 'HEAD').catch(() => null))?.trim();
+  if (!git || !head) return null;
+  const ref = head.match(/^ref: (refs\/heads\/.+)$/)?.[1];
+  if (!ref) return { branch: null, commit: /^[0-9a-f]{40}$/.test(head) ? head : null };
+  const parts = ref.split('/');
+  const dir = await getDir(git, parts.slice(0, -1), false);
+  let commit = dir ? (await readText(dir, parts.at(-1)!))?.trim() ?? null : null;
+  if (!commit) {
+    const packed = (await readText(git, 'packed-refs')) ?? '';
+    commit = packed.split('\n').find((l) => l.endsWith(` ${ref}`))?.split(' ')[0] ?? null;
+  }
+  return { branch: ref.slice('refs/heads/'.length), commit };
+}
+
 export interface SetupPlan {
   workflow: boolean;
   /** .git/info/exclude 에 .pinproof/ 를 추가할지 */
