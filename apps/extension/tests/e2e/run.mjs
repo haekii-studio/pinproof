@@ -1203,7 +1203,8 @@ try {
   check(await ov((h) => h.parentElement.id === 'proof-page-popover'), '모달 내부 팝오버 안에 도구 배치');
   await tool('요소').click();
   check(await app.locator('#proof-page-popover').evaluate((p) => p.matches(':popover-open')), '모달 내부 팝오버에서도 툴바 클릭으로 닫히지 않음');
-  await app.locator('#proof-popover-target').click();
+  // 앞에서 담은 항목의 번호 마커가 버튼 위쪽 가운데를 덮으므로, 마커가 없는 왼쪽 끝을 누른다
+  await app.locator('#proof-popover-target').click({ position: { x: 8, y: 11 } });
   await pop.waitFor();
   await pop.locator('textarea').fill('모달과 팝오버를 함께 열고 작성한 메모');
   await app.waitForTimeout(250);
