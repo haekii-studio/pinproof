@@ -383,7 +383,7 @@ async function itemsDir(root: Dir, archived: boolean, create: boolean): Promise<
 
 /**
  * 항목을 md + 스크린샷으로 쓴다. 처리 기록 섹션은 보존한다.
- * 이미 있는 파일의 status 와 reviewed 는 그대로 둔다(에이전트와 검수 화면이 파일에서 바꾼다. 편집용 원본의 값은 낡았을 수 있다).
+ * 이미 있는 파일의 status 와 reviewed 는 그대로 둔다(에이전트와 패널의 검수가 파일에서 바꾼다. 편집용 원본의 값은 낡았을 수 있다).
  */
 export function writeItem(root: Dir, item: Item, create = false, fields?: ItemEditField[]): Promise<ItemSummary> {
   return serial(async () => {
