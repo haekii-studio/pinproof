@@ -1,5 +1,6 @@
 import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { compareImages } from '@/lib/compare';
+import { ALL_URLS } from '@/lib/connect';
 import * as db from '@/lib/db';
 import type { ReviewShot, ReviewShots } from '@/lib/db';
 import { ensureProjectId, listItems, readGitPlace, readItemFiles, writeAfterShot } from '@/lib/fs';
@@ -218,9 +219,11 @@ export function useReviewRun({ tabId, tabUrl, origin, folder, waiting, say }: Ar
           for (const t of targets) groups.set(`${hostOf(t.at)}${t.place ? ` · ${t.place}` : ''}`, [...(groups.get(`${hostOf(t.at)}${t.place ? ` · ${t.place}` : ''}`) ?? []), t.id]);
           for (const m of missing) groups.set(`서버 없음 · ${m.place}`, [...(groups.get(`서버 없음 · ${m.place}`) ?? []), m.id]);
           const moves = targets.some((t) => t.at !== origin);
+          // <all_urls> 가 있으면 옮겨도 바로 찍는다. 사이트 액세스를 줄였을 때만 아이콘을 알린다
+          const askIcon = moves && !(await chrome.permissions.contains({ origins: [ALL_URLS] }).catch(() => false));
           if (moves || missing.length) {
             const line = ([where, ids]: [string, number[]]) => `${where}: ${ids.slice(0, 6).map((id) => `#${padId(id)}`).join(' ')}${ids.length > 6 ? ` 외 ${ids.length - 6}건` : ''}`;
-            check = `고친 코드를 띄운 서버에서 찍습니다.\n${[...groups].map(line).join('\n')}${moves ? '\n다른 주소로 넘어갈 때마다 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 눌러 주세요.' : ''}\n\n`;
+            check = `고친 코드를 띄운 서버에서 찍습니다.\n${[...groups].map(line).join('\n')}${askIcon ? '\n다른 주소로 넘어갈 때마다 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 눌러 주세요.' : ''}\n\n`;
           }
         } else {
           // 러너가 없으면 고친 코드의 자리만 맞춰 보게 한다

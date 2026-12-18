@@ -106,6 +106,7 @@ try {
   h.log(`확인 창: ${asked.replace(/\n/g, ' ⏎ ')}`);
   c.check(asked.includes(`localhost:${cardPort} · fix/card · card: #001 #002`), '확인 창: 고친 코드를 띄운 워크트리 서버 주소에서 찍는다고 알림');
   c.check(asked.includes('서버 없음 · fix/none · none: #003'), '확인 창: 서버가 꺼진 워크트리의 항목은 따로 알림');
+  c.check(asked.includes('아이콘') === !allUrls, `확인 창: 아이콘 안내는 사이트 액세스를 줄였을 때만 (${allUrls ? '기본' : '클릭 시'})`);
 
   const wait = panel.locator('.review-wait');
   const opened = h.ctx.waitForEvent('page', { timeout: 60000 });
