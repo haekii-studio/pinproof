@@ -197,17 +197,3 @@ test('open app=desktop: 끝난 요청의 세션을 claude --desktop --resume 으
   assert.equal(handle({ type: 'open', projectId: ID, requestId: 'r1', app: 'desktop' }, options).ok, true);
   assert.deepEqual(ran, [{ root: dir, args: ['claude', '--desktop', '--resume', 'S1'] }]);
 });
-
-test('servers: 연결한 프로젝트의 워크트리별 서버 포트를 알려 준다', () => {
-  const dir = project('app');
-  const worktrees = [{ folder: dir, branch: 'main', main: true, servers: [{ port: 5173, dir: '' }] }];
-  const seen = [];
-  const options = { findServers: (root) => (seen.push(root), worktrees) };
-  assert.match(handle({ type: 'servers' }, options).error, /프로젝트 표시/);
-  assert.match(handle({ type: 'servers', projectId: ID }, options).error, /연결되지 않은/);
-  linkProject(dir);
-  const reply = handle({ type: 'servers', projectId: ID }, options);
-  assert.equal(reply.ok, true);
-  assert.deepEqual(reply.worktrees, worktrees);
-  assert.deepEqual(seen, [dir]);
-});

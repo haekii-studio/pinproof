@@ -36,7 +36,7 @@ const TIMELINE_STEPS = [
   {
     no: '03',
     title: '완료 확인 후 넓은 PinProof Archive에서 탐색·정리합니다',
-    desc: '처리된 티켓은 전후 화면을 비교해 승인하면 보관되며, PinProof Archive에서 프로젝트별 카테고리 비중, AI 이슈 묶음 기준, 스크린샷을 한눈에 보고 보관·삭제를 관리합니다.',
+    desc: '처리된 티켓은 담을 때 화면과 지금 화면을 직접 견줘 승인하면 보관되며, PinProof Archive에서 프로젝트별 카테고리 비중, AI 이슈 묶음 기준, 스크린샷을 한눈에 보고 보관·삭제를 관리합니다.',
     meta: '.pinproof/items/archive/ · 로컬 폴더 직접 관리',
   },
 ];

@@ -1,8 +1,9 @@
-import { Fragment, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import { FormEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { formatSize, padId, pagePath } from '@/lib/markdown';
 import { applyTheme, loadTheme, nextTheme, onThemeChange, THEME_KEY, THEME_LABEL, ThemePref } from '@/lib/theme';
 import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, progressLines, ProgressLine, RecordSummary, RunnerRequest, SEND_TARGET_LABEL, SEND_TARGETS, SendTarget } from '@/lib/types';
+import { needsNote, REJECT_TYPES, RejectType } from '@/lib/review';
 import { BuildCommit, versionLabel } from '@/lib/version';
 import { ItemView, PinProof, usePinProof } from './usePinProof';
 
@@ -86,7 +87,7 @@ export function App() {
           ))}
         </section>
       )}
-      {!sealing && (bn.review.progress || (bn.connection === 'granted' && bn.review.waiting.length > 0)) && <ReviewTicket review={bn.review} />}
+      {!sealing && bn.connection === 'granted' && (bn.review.waiting.length > 0 || bn.review.undoable !== null) && <ReviewTicket review={bn.review} />}
       {bn.connection === 'granted' && !sealing && (
         <>
           <CategoryBar bn={bn} />
@@ -136,78 +137,125 @@ export function App() {
 }
 
 /**
- * 검수 대기: 에이전트가 완료로 바꿨지만 아직 승인하지 않은 항목. 번호표 한 장이 항목 하나이고, 찍는 동안에는 찍은 만큼 채워진다.
- * 이미 찍은 항목이 있으면 남은 것부터 이어 찍는다
+ * 검수 대기: 에이전트가 완료로 바꿨지만 아직 승인하지 않은 항목. 번호표를 고르면 담을 때 화면이 보이고,
+ * [페이지로 이동] 으로 앱 탭에서 지금 화면을 직접 본 뒤 승인(보관) 하거나 반려(대기로) 한다
  */
-function ReviewTicket({ review: { waiting, progress, shotCount, start, stop, openReview } }: { review: PinProof['review'] }) {
-  const ids = progress?.ids ?? waiting.map((s) => s.id);
-  const noteOf = (id: number) => waiting.find((s) => s.id === id)?.note || '메모 없음';
-  const rest = waiting.length - shotCount;
+function ReviewTicket({ review }: { review: PinProof['review'] }) {
+  const { waiting, current, detail, busy } = review;
+  const [rejecting, setRejecting] = useState(false);
+  const [zoom, setZoom] = useState(false);
+  useEffect(() => {
+    setRejecting(false);
+    setZoom(false);
+  }, [current]);
   return (
     <section className="cat review-ticket" aria-label="검수 대기">
       <div className="cat-head">
         <h2 className="cat-name">검수 대기</h2>
-        <span className="review-count">{progress ? `${progress.done} / ${ids.length}` : `${waiting.length}건`}</span>
+        <span className="review-count">{waiting.length}건</span>
       </div>
-      <ul
-        className="review-strip"
-        {...(progress
-          ? { role: 'progressbar', 'aria-label': '수정 후 화면 찍기', 'aria-valuemin': 0, 'aria-valuemax': ids.length, 'aria-valuenow': progress.done }
-          : { 'aria-label': '검수할 항목 번호' })}
-      >
-        {ids.map((id, i) => (
-          <li key={id} title={noteOf(id)} className={!progress ? '' : i < progress.done ? 'shot' : i === progress.done ? 'now' : ''}>
-            {padId(id)}
-          </li>
-        ))}
-      </ul>
-      {progress ? (
+      {waiting.length > 0 && (
+        <div className="review-strip" role="group" aria-label="검수할 항목 번호">
+          {waiting.map((s) => (
+            <button key={s.id} title={s.note || '메모 없음'} aria-pressed={s.id === current} className={s.id === current ? 'now' : ''} onClick={() => review.select(s.id)}>
+              {padId(s.id)}
+            </button>
+          ))}
+        </div>
+      )}
+      {detail && (
         <>
-          {progress.waiting ? (
-            <p className="review-say review-wait" role="alert">
-              <span className="mono review-wait-at">{progress.waiting}</span>
-              이 주소에서 찍으려면 툴바의 PinProof 아이콘(Alt+Shift+B)을 한 번 눌러 주세요.
-            </p>
-          ) : (
-            <p className="muted small review-say">
-              <span className="mono">{progress.page}</span> 화면을 찍고 있습니다. 끝날 때까지 앱 탭을 그대로 두세요.
+          <figure className={`review-before ${zoom ? 'zoom' : ''}`} aria-label="담을 때 화면">
+            {detail.before && (
+              <img
+                src={detail.before}
+                alt={`#${padId(detail.id)} 담을 때 화면`}
+                title={zoom ? '작게 보기' : '크게 보기'}
+                onClick={() => setZoom(!zoom)}
+              />
+            )}
+            {detail.quote && <blockquote>{detail.quote}</blockquote>}
+            {!detail.before && !detail.quote && <figcaption className="muted small">담을 때 찍은 화면이 없습니다.</figcaption>}
+          </figure>
+          <p className={`review-note ${detail.summary.note ? '' : 'muted'}`}>{detail.summary.note || '메모 없음'}</p>
+          <p className="review-meta mono">
+            <span title="담은 화면">{detail.summary.page}</span>
+            {detail.place && <span title="수정 위치">{detail.place}</span>}
+          </p>
+          {detail.latest.length > 0 && (
+            <p className="review-record small muted" title={detail.latest.join('\n')}>
+              {detail.latest.map((line) => line.replace(/^- /, '').replaceAll('`', '')).join('  ')}
             </p>
           )}
-          <button className="btn block" disabled={progress.stopping} onClick={stop}>
-            {progress.stopping ? '멈추는 중' : '중지'}
+          <button className="btn block" disabled={!detail.url} onClick={review.open}>
+            페이지로 이동
           </button>
-        </>
-      ) : shotCount === 0 ? (
-        <>
-          <p className="muted small review-say">에이전트가 고쳤다고 표시한 항목입니다. 앱 탭에서 수정 후 화면을 찍은 뒤 검수 탭을 엽니다.</p>
-          <button className="btn primary block" onClick={() => start()}>
-            검수 시작
-          </button>
-        </>
-      ) : rest > 0 ? (
-        <>
-          <p className="muted small review-say">
-            {shotCount}건은 수정 후 화면을 찍었고 {rest}건이 남았습니다.
-          </p>
-          <button className="btn primary block" onClick={() => start()}>
-            남은 {rest}건 찍기
-          </button>
-          <button className="btn block" onClick={() => openReview()}>
-            찍은 화면으로 검수하기
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="muted small review-say">수정 후 화면을 모두 찍었습니다.</p>
-          <button className="btn primary block" onClick={() => openReview()}>
-            검수 이어서 하기
-          </button>
-          <button className="btn block" onClick={() => start(true)}>
-            화면 다시 찍기
-          </button>
+          {rejecting ? (
+            <RejectForm busy={busy} onCancel={() => setRejecting(false)} onSubmit={async (type, note) => (await review.reject(type, note)) && setRejecting(false)} />
+          ) : (
+            <div className="review-acts">
+              <button className="btn" disabled={busy} onClick={() => setRejecting(true)}>
+                반려
+              </button>
+              <button className="btn primary" disabled={busy} onClick={review.approve}>
+                승인
+              </button>
+            </div>
+          )}
         </>
       )}
+      {review.undoable !== null && (
+        <button className="btn ghost review-undo" disabled={busy} onClick={review.undo}>
+          #{padId(review.undoable)} 판정 되돌리기
+        </button>
+      )}
     </section>
+  );
+}
+
+/** 반려 이유: 유형 하나(기타는 메모 필수)와 덧붙일 말 */
+function RejectForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () => void; onSubmit: (type: RejectType, note: string) => void }) {
+  const [type, setType] = useState<RejectType | null>(null);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!type) setError('반려 유형을 하나 고르세요.');
+    else if (needsNote(type) && !note.trim()) setError('기타로 반려할 때는 무엇이 문제인지 적어야 합니다.');
+    else onSubmit(type, note);
+  };
+  return (
+    <form className="review-reject" aria-label="반려 이유" onSubmit={submit}>
+      <fieldset className="review-kinds" aria-label="반려 유형">
+        {REJECT_TYPES.map((name) => (
+          <label key={name} className={type === name ? 'on' : ''}>
+            <input type="radio" name="reject-type" value={name} checked={type === name} onChange={() => (setType(name), setError(''))} />
+            {name}
+          </label>
+        ))}
+      </fieldset>
+      <input
+        className="cat-input"
+        aria-label="반려 메모"
+        autoComplete="off"
+        placeholder={type && needsNote(type) ? '무엇이 문제인지(필수)' : '덧붙일 말(선택)'}
+        value={note}
+        onChange={(e) => (setNote(e.target.value), setError(''))}
+      />
+      {error && (
+        <p className="small review-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="review-acts">
+        <button type="button" className="btn" onClick={onCancel}>
+          취소
+        </button>
+        <button type="submit" className="btn primary" disabled={busy}>
+          반려하기
+        </button>
+      </div>
+    </form>
   );
 }
 

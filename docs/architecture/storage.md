@@ -16,7 +16,7 @@ PinProof 의 기록은 모두 사용자가 연결한 프로젝트 폴더의 `.pi
 │  ├ items/
 │  │  ├ 013.md                      # 항목 1개 = md 1개 (category·status·sent 는 frontmatter)
 │  │  ├ assets/013.png
-│  │  └ archive/                    # 승인해 보관한 항목 (013.md, assets/013.png, assets/013-after.png)
+│  │  └ archive/                    # 승인해 보관한 항목 (013.md, assets/013.png, 예전 버전이 검수 때 찍은 assets/013-after.png)
 │  ├ requests/                     # 에이전트에 보낸 요청 (러너, 아래 참고)
 │  ├ runner/                       # 러너의 연결 표시 · 세션 · 로그 · 프로젝트 표시
 │  ├ 012-대시보드-총합-불일치.md     # 카테고리 이전의 옛 기록 (읽기 전용)

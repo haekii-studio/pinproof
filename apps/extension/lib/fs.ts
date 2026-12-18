@@ -100,24 +100,6 @@ function dataUrlToBlob(dataUrl: string): Blob {
   return new Blob([bytes], { type: mime });
 }
 
-/** 연결한 폴더(git 저장소)에 지금 꺼내 둔 브랜치와 커밋. git 저장소가 아니거나 워크트리 폴더면 null */
-export async function readGitPlace(root: Dir): Promise<{ branch: string | null; commit: string | null } | null> {
-  // .git 이 파일(워크트리 폴더)이면 가리키는 곳을 따라갈 수 없다
-  const git = await getDir(root, ['.git'], false).catch(() => null);
-  const head = git && (await readText(git, 'HEAD').catch(() => null))?.trim();
-  if (!git || !head) return null;
-  const ref = head.match(/^ref: (refs\/heads\/.+)$/)?.[1];
-  if (!ref) return { branch: null, commit: /^[0-9a-f]{40}$/.test(head) ? head : null };
-  const parts = ref.split('/');
-  const dir = await getDir(git, parts.slice(0, -1), false);
-  let commit = dir ? (await readText(dir, parts.at(-1)!))?.trim() ?? null : null;
-  if (!commit) {
-    const packed = (await readText(git, 'packed-refs')) ?? '';
-    commit = packed.split('\n').find((l) => l.endsWith(` ${ref}`))?.split(' ')[0] ?? null;
-  }
-  return { branch: ref.slice('refs/heads/'.length), commit };
-}
-
 export interface SetupPlan {
   workflow: boolean;
   /** .git/info/exclude 에 .pinproof/ 를 추가할지 */
@@ -293,7 +275,7 @@ async function findFileForId(dir: Dir, id: number): Promise<string | null> {
  * NoModificationAllowedError 로 실패하고, 지우기에 성공하면 다른 쪽 쓰기가 깨진다.
  */
 let queue: Promise<unknown> = Promise.resolve();
-/** 패널과 검수 탭은 문서가 달라 queue 를 나눠 갖지 못한다. 같은 확장 안의 문서끼리는 잠금으로 차례를 지킨다 */
+/** 창마다 열린 패널은 문서가 달라 queue 를 나눠 갖지 못한다. 같은 확장 안의 문서끼리는 잠금으로 차례를 지킨다 */
 const FILE_LOCK = 'pinproof-files';
 function serial<T>(task: () => Promise<T>): Promise<T> {
   const run = queue.then(() => (navigator.locks ? (navigator.locks.request(FILE_LOCK, task) as Promise<T>) : task()));
@@ -401,7 +383,7 @@ async function itemsDir(root: Dir, archived: boolean, create: boolean): Promise<
 
 /**
  * 항목을 md + 스크린샷으로 쓴다. 처리 기록 섹션은 보존한다.
- * 이미 있는 파일의 status 와 reviewed 는 그대로 둔다(에이전트와 검수 화면이 파일에서 바꾼다. 편집용 원본의 값은 낡았을 수 있다).
+ * 이미 있는 파일의 status 와 reviewed 는 그대로 둔다(에이전트와 패널의 검수가 파일에서 바꾼다. 편집용 원본의 값은 낡았을 수 있다).
  */
 export function writeItem(root: Dir, item: Item, create = false, fields?: ItemEditField[]): Promise<ItemSummary> {
   return serial(async () => {
@@ -479,7 +461,7 @@ export async function listItems(root: Dir): Promise<ItemSummary[]> {
   return out.sort((a, b) => a.id - b.id);
 }
 
-/** 항목의 그림: 담을 때 찍은 화면과 검수할 때 다시 찍은 화면 */
+/** 항목의 그림: 담을 때 찍은 화면과, 예전 버전이 검수할 때 다시 찍은 화면(있으면 함께 옮기고 지운다) */
 const itemShots = (id: number) => [itemAssetPath(id), itemAfterAssetPath(id)].map((path) => path.slice(ASSETS_DIR.length + 1));
 
 /** md 를 text 로 옮겨 쓰고 그림도 함께 옮긴다. 원래 파일은 새 자리에 모두 쓴 뒤에 지운다 */
@@ -531,30 +513,15 @@ export function deleteItem(root: Dir, id: number, archived: boolean): Promise<vo
 
 // ---------- 검수 ----------
 
-/** 항목 md 전문과 그림. 파일이 없으면 null */
-export async function readItemFiles(root: Dir, id: number): Promise<{ text: string; before: Blob | null; after: Blob | null } | null> {
+/** 항목 md 전문과 담을 때 찍은 화면. 파일이 없으면 null */
+export async function readItemFiles(root: Dir, id: number): Promise<{ text: string; before: Blob | null } | null> {
   const dir = await itemsDir(root, false, false);
   const text = dir && (await readText(dir, itemFileName(id)));
   if (!text) return null;
   const assets = await getDir(dir, [ASSETS_DIR], false);
-  const [before, after] = await Promise.all(
-    itemShots(id).map(async (shot) => (assets && (await exists(assets, shot, 'file')) ? (await assets.getFileHandle(shot)).getFile() : null)),
-  );
-  return { text, before, after };
-}
-
-/** 다시 찍은 화면을 저장한다. null 이면 지난번에 찍은 것을 지운다(옛 화면이 이번 결과로 보이지 않게) */
-export function writeAfterShot(root: Dir, id: number, dataUrl: string | null): Promise<void> {
-  return serial(async () => {
-    const dir = await itemsDir(root, false, false);
-    // 찍는 사이 승인해 보관한 항목이면 주인 없는 그림이 남는다
-    if (!dir || !(await exists(dir, itemFileName(id), 'file'))) return;
-    const shot = itemShots(id)[1];
-    const assets = await getDir(dir, [ASSETS_DIR], dataUrl !== null);
-    if (!assets) return;
-    if (dataUrl !== null) await writeFile(assets, shot, dataUrlToBlob(dataUrl));
-    else if (await exists(assets, shot, 'file')) await assets.removeEntry(shot);
-  });
+  const shot = itemShots(id)[0];
+  const before = assets && (await exists(assets, shot, 'file')) ? await (await assets.getFileHandle(shot)).getFile() : null;
+  return { text, before };
 }
 
 /** 항목 파일 하나를 바꾼 기록. 되돌릴 때 쓴다 */

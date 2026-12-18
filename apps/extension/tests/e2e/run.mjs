@@ -542,29 +542,28 @@ try {
   check(clip.includes('items/001.md') && !clip.includes('items/009.md'), '항목 하나만 프롬프트 복사');
 
   // ---------- 완료 → 검수 대기 → 승인 → 되돌리기 ----------
-  // 촬영과 전후 비교는 .claude/skills/verify-pinproof/scripts/journeys/review.mjs 가 본다. 여기서는 승인과 보관만 본다
+  // 반려 · 되돌리기와 페이지로 이동은 .claude/skills/verify-pinproof/scripts/journeys/review.mjs 가 본다. 여기서는 승인과 보관만 본다
   const waitingTicket = panel.locator('.review-ticket');
-  /** 완료로 바꾼 항목을 검수 탭에서 승인해 보관한다 */
+  /** 완료로 바꾼 항목을 패널의 검수 대기에서 골라 승인해 보관한다 */
   const approve = async (...ids) => {
-    const tab = await ctx.newPage();
-    await tab.goto(`chrome-extension://${extId}/review.html?origin=${encodeURIComponent(new URL(app.url()).origin)}`);
     for (const id of ids) {
-      await tab.locator('.stub', { hasText: String(id).padStart(3, '0') }).click();
-      await tab.getByRole('button', { name: /^승인 / }).click();
-      await tab.locator('.said', { hasText: '승인했습니다' }).waitFor();
-      await tab.locator('.stub.done', { hasText: String(id).padStart(3, '0') }).waitFor();
+      const no = String(id).padStart(3, '0');
+      await waitingTicket.locator('.review-strip button', { hasText: no }).click();
+      await waitingTicket.locator('.review-strip button[aria-pressed="true"]', { hasText: no }).waitFor();
+      await waitingTicket.locator('.review-note').waitFor();
+      await waitingTicket.getByRole('button', { name: '승인', exact: true }).click();
+      await panel.locator('.notice', { hasText: `#${no} 항목을 승인` }).waitFor();
     }
-    await tab.close();
-    await panel.waitForTimeout(600);
+    await panel.waitForTimeout(300);
   };
   await agentEdit('.pinproof/items/003.md', { done: true, append: '\n## 처리 기록\n- 원인: 에이전트가 처리\n' });
   await panel.waitForTimeout(5800); // 목록 주기 갱신(5초)으로 완료 감지
   check((await item(3)).includes('status: 완료') && !(await panel.locator('.section.archive').count()), '에이전트가 status: 완료로 바꿔도 승인하기 전에는 보관하지 않음');
-  check((await waitingTicket.locator('.review-count').textContent()) === '1건' && (await waitingTicket.locator('li').allTextContents()).join() === '003', '완료한 항목이 검수 대기에 개수와 번호로 보임');
+  check((await waitingTicket.locator('.review-count').textContent()) === '1건' && (await waitingTicket.locator('.review-strip button').allTextContents()).join() === '003', '완료한 항목이 검수 대기에 개수와 번호로 보임');
   await approve(3);
   check((await readOpfs('.pinproof/items/003.md')) === null && /^reviewed: \d{4}-/m.test((await readOpfs('.pinproof/items/archive/003.md')) ?? ''), '승인하면 승인한 시각을 남기고 items/archive/ 로 보관');
   check((await readOpfs('.pinproof/items/archive/assets/')) === '003.png', '승인: 스크린샷도 이동');
-  check((await waitingTicket.count()) === 0, '검수할 항목이 없으면 검수 대기 구역이 사라짐');
+  check((await waitingTicket.locator('.review-strip').count()) === 0 && (await waitingTicket.getByRole('button', { name: '#003 판정 되돌리기' }).isVisible()), '검수할 항목이 없으면 번호표와 판정이 빠지고 마지막 판정 되돌리기만 남음');
   check((await rows().count()) === 8, '보관한 항목은 카테고리 목록에서 빠짐');
   const archive = panel.locator('.section.archive');
   await archive.locator('.section-head').click();
@@ -799,15 +798,10 @@ try {
   await panel.locator('.section.records .section-head').click();
 
   // ---------- 배포 주소(localhost 아님): 사이트별로 켠 곳에서도 동작하고 로컬 폴더에 연결 ----------
-  // <all_urls> 는 화면 찍기에만 쓰므로 처음에는 꺼져 있다. 켜기는 이미 받은 권한이라 Chrome 확인 창 없이 켜진다
+  // (E2E 빌드는 <all_urls> 권한이 있어 켜기 버튼의 권한 확인 창 없이 "켜진 사이트"로 취급된다)
   const DEPLOY = 'http://deploy.test:5199';
   await app.goto(`${DEPLOY}/dashboard`);
   await panel.waitForTimeout(800);
-  check(await panel.getByRole('button', { name: '이 사이트에서 PinProof 켜기' }).isVisible(), '<all_urls> 가 있어도 켜지 않은 사이트는 꺼져 있음');
-  check((await app.locator('pinproof-overlay').count()) === 0, '켜지 않은 사이트에는 담기 도구가 들어가지 않음');
-  await panel.getByRole('button', { name: '이 사이트에서 PinProof 켜기' }).click();
-  await app.waitForLoadState('load');
-  await panel.waitForTimeout(1200);
   check(await panel.getByRole('button', { name: '프로젝트 폴더 연결' }).isVisible(), '배포 주소는 따로 폴더를 연결한다(같은 로컬 폴더에 연결 가능)');
   check(await panel.locator('.site-on').isVisible(), '켠 사이트에는 "직접 켠 사이트입니다 · 끄기" 표시');
   await panel.getByRole('button', { name: '프로젝트 폴더 연결' }).click();
@@ -824,7 +818,16 @@ try {
   await app.locator('#node-table').waitFor();
   await app.locator('pinproof-overlay .tb').waitFor({ timeout: 5000 });
   await app.waitForTimeout(500);
-  check(await app.evaluate(() => !String(window.fetch).includes('[native code]')), '배포 주소에도 MAIN world 스크립트가 들어감(요청 수 세기)');
+  const bridged = await app.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const on = (e) => e.data?.key === '__pinproof_bridge__' && e.data.dir === 'res' && e.data.id === 'e2e' && resolve(true);
+        window.addEventListener('message', on);
+        window.postMessage({ key: '__pinproof_bridge__', dir: 'req', id: 'e2e', op: 'component', target: 'none' }, location.origin);
+        setTimeout(() => resolve(false), 1500);
+      }),
+  );
+  check(bridged, '배포 주소에도 MAIN world 스크립트가 들어감(컴포넌트 다리가 답함)');
   await pasteText('배포 응답 메모');
   await rows().nth(1).waitFor({ timeout: 5000 }).catch(() => {});
   check((await current.locator('.ev.paste').count()) === 1, '배포 주소에서도 붙여넣기 항목 담기');

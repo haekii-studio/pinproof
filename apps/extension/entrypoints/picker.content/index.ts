@@ -19,7 +19,6 @@ import {
   OverlayState,
   PANEL_PORT,
   PickMode,
-  PingReply,
   PortToContent,
   TARGET_ATTR,
   ToContent,
@@ -32,7 +31,6 @@ import { Markers } from './markers';
 import { Box, Popover, PopoverHead } from './popover';
 import { OVERLAY_CSS } from './style';
 import { applyTheme, loadTheme, onThemeChange } from '@/lib/theme';
-import { recapture } from './recapture';
 import { Toolbar } from './toolbar';
 import { OverlayLayer } from './layer';
 
@@ -140,9 +138,6 @@ class Picker {
     this.mountUi();
     chrome.runtime.onMessage.addListener((msg: ToContent, _sender, sendResponse) => {
       switch (msg.type) {
-        case 'bn:ping':
-          sendResponse({ mode: this.mode, url: location.href, page: performance.timeOrigin, ready: document.readyState === 'complete' } satisfies PingReply);
-          return;
         case 'bn:start':
           this.start(msg.mode);
           sendResponse({ ok: true });
@@ -154,14 +149,6 @@ class Picker {
         case 'bn:flash':
           sendResponse({ found: this.flash(msg.selector, msg.uid) });
           return;
-        case 'bn:recapture':
-          this.stop();
-          this.popover.close(false);
-          recapture(msg.target, {
-            shoot: (rect) => this.shoot(rect),
-            pendingRequests: async () => (await bridge<number>({ op: 'pending' } as never)) ?? 0,
-          }).then(sendResponse);
-          return true;
       }
     });
 
@@ -604,7 +591,7 @@ class Picker {
     };
   }
 
-  /** 오버레이를 숨기고 보이는 화면을 찍어 rect 주변만 잘라낸다. highlight가 있으면 테두리를 그린다 */
+  /** 오버레이를 숨기고 보이는 화면을 찍어 rect 주변만 잘라내고 테두리를 그린다 */
   private screenshotWarned = false;
 
   private async screenshot(rect: Box): Promise<string | undefined> {
@@ -616,7 +603,7 @@ class Picker {
     return dataUrl;
   }
 
-  private async shoot(rect: Box, highlight = true): Promise<{ dataUrl?: string; error?: string; inner?: Box }> {
+  private async shoot(rect: Box): Promise<{ dataUrl?: string; error?: string }> {
     const prev = this.host.style.display;
     this.host.style.display = 'none';
     await nextFrame();
@@ -642,26 +629,17 @@ class Picker {
     const canvas = new OffscreenCanvas(Math.round(sw * out), Math.round(sh * out));
     const ctx = canvas.getContext('2d')!;
     ctx.drawImage(img, x0 * scale, y0 * scale, sw, sh, 0, 0, canvas.width, canvas.height);
-    if (highlight) {
-      const k = scale * out;
-      // 무채색 두 겹: 바깥 흰 선 위에 검은 선. 밝은·어두운 화면 어디서나 보인다
-      const w = Math.max(2, 2 * k);
-      const r = [(rect.left - x0) * k, (rect.top - y0) * k, rect.width * k, rect.height * k] as const;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = w + 2 * Math.max(1, k);
-      ctx.strokeRect(...r);
-      ctx.strokeStyle = '#111112';
-      ctx.lineWidth = w;
-      ctx.strokeRect(...r);
-    }
-    const at = (v: number) => v * scale * out;
-    const inner = {
-      left: at(Math.max(0, rect.left - x0)),
-      top: at(Math.max(0, rect.top - y0)),
-      width: at(Math.min(x1, rect.left + rect.width) - Math.max(x0, rect.left)),
-      height: at(Math.min(y1, rect.top + rect.height) - Math.max(y0, rect.top)),
-    };
-    return { dataUrl: await blobToDataUrl(await canvas.convertToBlob({ type: 'image/png' })), inner };
+    const k = scale * out;
+    // 무채색 두 겹: 바깥 흰 선 위에 검은 선. 밝은·어두운 화면 어디서나 보인다
+    const w = Math.max(2, 2 * k);
+    const r = [(rect.left - x0) * k, (rect.top - y0) * k, rect.width * k, rect.height * k] as const;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = w + 2 * Math.max(1, k);
+    ctx.strokeRect(...r);
+    ctx.strokeStyle = '#111112';
+    ctx.lineWidth = w;
+    ctx.strokeRect(...r);
+    return { dataUrl: await blobToDataUrl(await canvas.convertToBlob({ type: 'image/png' })) };
   }
 
   /** 패널로 보낸다. 페이지에는 마커(패널이 상태를 돌려줄 때)와 경고만 보인다 */

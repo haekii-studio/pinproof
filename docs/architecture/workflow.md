@@ -4,7 +4,7 @@ PinProof 의 항목 하나는 담기 → 넘기기 → 처리 → 검수 → 판
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | 담기 `apps/extension/entrypoints/picker.content/` · 패널 `apps/extension/entrypoints/sidepanel/usePinProof.ts` · 검수 촬영 `apps/extension/entrypoints/sidepanel/useReviewRun.ts` · 검수 탭 `apps/extension/entrypoints/review/` · 항목 파일 읽고 쓰기 `packages/shared/src/markdown.ts` · 러너 `apps/runner/` |
+| 관련 코드 | 담기 `apps/extension/entrypoints/picker.content/` · 패널 `apps/extension/entrypoints/sidepanel/usePinProof.ts` · 검수 `apps/extension/entrypoints/sidepanel/useReview.ts` · 항목 파일 읽고 쓰기 `packages/shared/src/markdown.ts` · 러너 `apps/runner/` |
 | 값의 정본 | 항목 상태와 frontmatter 이름 `packages/shared/src/types.ts` 의 `ItemStatus` 와 `packages/shared/src/markdown.ts`, 처리 기록 제목 `RESULT_HEADING`(`packages/shared/src/markdown.ts`), 패널의 다시 읽기 주기 `usePinProof.ts` 의 주기 갱신 `setInterval`, 요청 상태 `packages/shared/src/runner.ts` |
 | 검증 | 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/review.mjs`(넘김 표시부터 검수 · 판정까지), `.claude/skills/verify-pinproof/scripts/journeys/agent-link.mjs`(에이전트 연결과 보내기) · E2E `apps/extension/tests/e2e/run.mjs` · `apps/extension/tests/review.test.ts` |
 
@@ -14,7 +14,7 @@ PinProof 의 항목 하나는 담기 → 넘기기 → 처리 → 검수 → 판
 
 | 줄 | 무엇이 있나 |
 | --- | --- |
-| PinProof 확장프로그램 (Chrome) | 사용자가 보는 화면: 페이지 툴바, 사이드 패널, 검수 탭 |
+| PinProof 확장프로그램 (Chrome) | 사용자가 보는 화면: 페이지 툴바, 사이드 패널 |
 | 내 컴퓨터 | 에이전트 연결로 등록한 러너와, 러너나 사용자가 실행하는 에이전트(기본 Claude Code) |
 | `.pinproof/` | 프로젝트 폴더의 파일. 위 두 줄은 이 파일로만 이야기합니다 |
 
@@ -22,11 +22,11 @@ PinProof 의 항목 하나는 담기 → 넘기기 → 처리 → 검수 → 판
 
 | 단계 | 누가 · 어디서 | 하는 일 | 항목 파일에서 바뀌는 것 | 자세히 |
 | --- | --- | --- | --- | --- |
-| 01 담기 | 사용자 · 페이지 툴바 | 화면 요소 선택(요소 · 영역 · 텍스트)에 메모를 붙여 지금 카테고리에 담음 | `items/NNN.md` 생성, `status: 대기`, 수정 전 화면 `assets/NNN-before.png` | [요소 · 텍스트 · 영역 담기](../features/capture-page.md) |
+| 01 담기 | 사용자 · 페이지 툴바 | 화면 요소 선택(요소 · 영역 · 텍스트)에 메모를 붙여 지금 카테고리에 담음 | `items/NNN.md` 생성, `status: 대기`, 담을 때 화면 `assets/NNN.png` | [요소 · 텍스트 · 영역 담기](../features/capture-page.md) |
 | 02 넘기기 | 사용자 · 사이드 패널 | 카테고리의 넘기지 않은 대기 항목을 [프롬프트 복사] 나 보내기로 에이전트에게 넘김 | `sent:` 시각. 보내기면 `requests/<id>.json` 도 생김 | [넘기기, 검수, 보관](../features/handoff-archive.md) |
 | 03 처리 | 에이전트 · 내 컴퓨터 | 항목 md 와 증거를 읽고 코드를 고친 뒤 무엇을 왜 바꿨고 어디(브랜치 · 커밋 · 작업 폴더)에 있는지 남김 | `status: 완료`, 끝에 `## 처리 기록`(`- 수정 위치:` 포함) | [러너](runner.md) |
-| 04 검수 | 사용자 · 사이드 패널 → 검수 탭 | 패널이 완료 항목을 검수 대기에 띄우고, [검수 시작] 으로 담은 자리를 다시 찍어 전후를 비교. 고친 코드가 다른 워크트리에 있으면 그 워크트리의 개발 서버 주소에서 찍고(러너), 모두 그대로면 검수 탭을 열지 않음 | 수정 후 화면 `assets/NNN-after.png` | [넘기기, 검수, 보관](../features/handoff-archive.md) |
-| 05 판정 · 보관 | 사용자 · 검수 탭 | 승인하면 보관함으로, 반려하면 유형과 사유를 적어 대기로 | 승인: `reviewed:` 시각, `items/archive/` 로 이동 · 반려: 처리 기록 끝에 `### 반려`, `sent` 지움, `status: 대기` | [넘기기, 검수, 보관](../features/handoff-archive.md) |
+| 04 검수 | 사용자 · 사이드 패널 | 패널이 완료 항목을 검수 대기에 띄우고, 고른 항목의 담을 때 화면과 수정 위치를 보여 줌. [페이지로 이동] 으로 앱 탭을 그 화면으로 옮겨 사용자가 직접 견줌 | 없음 | [넘기기, 검수, 보관](../features/handoff-archive.md) |
+| 05 판정 · 보관 | 사용자 · 사이드 패널 | 승인하면 보관함으로, 반려하면 유형과 사유를 적어 대기로 | 승인: `reviewed:` 시각, `items/archive/` 로 이동 · 반려: 처리 기록 끝에 `### 반려`, `sent` 지움, `status: 대기` | [넘기기, 검수, 보관](../features/handoff-archive.md) |
 
 보관함에서 [되돌리기] 를 누르면 처리 기록을 남긴 채 대기로 돌아가, 다음 넘기기에서 재처리로 다뤄집니다.
 
@@ -47,7 +47,7 @@ PinProof 의 항목 하나는 담기 → 넘기기 → 처리 → 검수 → 판
 
 반려는 항목을 처음 상태로 되돌리지 않고, 다음 처리에 쓸 사유를 항목 파일에 쌓습니다.
 
-1. 검수 탭에서 반려 유형을 고르고 사유를 적으면, `## 처리 기록` 끝에 `### 반려` 가 붙고 `sent` 가 지워집니다.
+1. 패널의 검수 대기에서 반려 유형을 고르고 사유를 적으면, `## 처리 기록` 끝에 `### 반려` 가 붙고 `sent` 가 지워집니다.
 2. `sent` 가 없으니 패널은 이 항목을 "넘기지 않은 대기 항목" 으로 다시 셉니다. 카테고리의 [프롬프트 (+n)] 복사 버튼이나 보내기에 다시 들어갑니다.
 3. 에이전트는 항목 파일을 읽을 때 앞의 처리 기록과 반려 사유를 함께 보고 다시 고칩니다. 보내기로 넘기면 러너가 앞 요청의 세션을 이어서 실행하므로, 에이전트는 앞에서 한 작업도 기억합니다.
 4. 다시 완료되면 검수 대기로 돌아옵니다.

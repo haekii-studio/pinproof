@@ -24,18 +24,7 @@ const PATTERNS = [
 ];
 
 /** 허용 목록: 외부로 보내지 않는다는 것을 확인한 자리. 새로 넣을 때 이유를 한 줄로 적는다 */
-const ALLOW = [
-  {
-    file: 'apps/extension/lib/pending-requests.ts',
-    pattern: 'XMLHttpRequest',
-    reason: '페이지의 XHR 를 감싸 진행 중인 요청 수만 센다. 직접 보내는 요청은 없다',
-  },
-  {
-    file: 'apps/extension/entrypoints/sidepanel/useReviewRun.ts',
-    pattern: 'fetch',
-    reason: '검수 때 찍은 화면(data URL)을 Blob 으로 바꾼다. 네트워크를 쓰지 않는다',
-  },
-];
+const ALLOW = [];
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {

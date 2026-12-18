@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 // 사용법: node apps/runner/bin/pinproof-runner.mjs <명령>
-import path from 'node:path';
 import { installHost, uninstallHost } from '../src/native.mjs';
-import { findServers } from '../src/servers.mjs';
 import { watchCommand } from '../src/watch.mjs';
 import { acquireLock, configPath, createRunner, linkProject, loadConfig, saveConfig, unlinkProject, VERSION } from '../src/runner.mjs';
 
@@ -16,7 +14,6 @@ const HELP = `PinProof 러너 ${VERSION}
   agent [이름]         요청을 처리할 에이전트를 고른다(설정의 agents 에 있는 이름)
   start                요청을 기다리며 처리한다(Ctrl+C 로 끈다)
   watch <폴더> <요청>   요청 하나의 진행을 보여 준다. 처리 중에 Ctrl+C 를 누르면 멈추고 같은 세션을 대화형으로 연다
-  servers [폴더]       워크트리마다 켜진 개발 서버의 포트(검수 촬영이 쓰는 값)
   install-host         Chrome 에 러너를 등록한다. 패널이 필요할 때 러너를 켜고, 폴더 연결도 패널에서 한다
   uninstall-host       Chrome 등록을 지운다`;
 
@@ -84,11 +81,6 @@ try {
     }
     case 'start':
       await start();
-      break;
-    case 'servers':
-      for (const w of findServers(path.resolve(arg ?? '.'))) {
-        console.log(`${w.main ? '*' : ' '} ${w.branch ?? '(분리된 HEAD)'}  ${w.folder}  ${w.servers.map((s) => `${s.port}${s.dir ? ` (${s.dir})` : ''}`).join(', ') || '서버 없음'}`);
-      }
       break;
     case 'watch':
       process.exitCode = await watchCommand(arg, arg2);

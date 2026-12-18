@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node bin/pinproof-runner.mjs start",
-    "test": "node --test test/runner.test.mjs test/native.test.mjs test/watch.test.mjs test/servers.test.mjs"
+    "test": "node --test test/runner.test.mjs test/native.test.mjs test/watch.test.mjs"
   },
   "engines": {
     "node": ">=22.12"
