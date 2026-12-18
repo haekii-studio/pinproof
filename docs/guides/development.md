@@ -14,7 +14,7 @@ npm run compile                                  # 전체 타입 검사
 npm --workspace=@pinproof/extension run test:e2e # Playwright Chromium에 익스텐션을 올려 끝까지 검증
 ```
 
-E2E는 폴더 선택 창을 자동화할 수 없어 익스텐션 OPFS를 프로젝트 폴더 대신 쓰고(`?opfs=1`), 스크린샷은 모든 빌드에 있는 `<all_urls>` 로 찍습니다. 사이트 액세스를 "클릭 시"로 줄여 아이콘을 눌러야 스크린샷이 허용되는 흐름은 `.claude/skills/verify-pinproof/scripts/journeys/permission.mjs`로 확인합니다.
+E2E는 폴더 선택 창을 자동화할 수 없어 익스텐션 OPFS를 프로젝트 폴더 대신 쓰고(`?opfs=1`), 테스트 빌드에만 `<all_urls>`를 넣어 스크린샷을 허용합니다. 아이콘을 눌러 스크린샷이 허용되는 흐름은 `.claude/skills/verify-pinproof/scripts/journeys/permission.mjs`로 확인합니다.
 
 PR을 올리면 GitHub Actions(`.github/workflows/pr-check.yml`)가 로컬 퍼스트 검사, 문서 검사(`npm run check:docs`), 설치, 타입 검사, 단위 테스트, 빌드를 실행합니다. E2E는 실행하지 않으므로, 화면이나 담기 흐름을 바꿨다면 PR을 올리기 전에 직접 실행합니다.
 

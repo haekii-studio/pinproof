@@ -6,7 +6,7 @@
 | --- | --- |
 | 관련 코드 | 패널 `apps/extension/entrypoints/sidepanel/usePinProof.ts`(러너 확인 · 연결 · 보내기), `apps/extension/lib/runnerHost.ts`, `apps/extension/lib/fs.ts`(러너 절) · Chrome 호스트 `apps/runner/bin/pinproof-native-host.mjs`, `apps/runner/src/native.mjs` · 러너 `apps/runner/bin/pinproof-runner.mjs`, `apps/runner/src/runner.mjs` · 설치 `.claude/skills/update-pinproof/scripts/update-local.mjs` |
 | 값의 정본 | 파일 이름 · 형식 버전 · 주기 · 이름: `apps/runner/src/protocol.mjs` 와 `packages/shared/src/runner.ts`(둘이 같은지 테스트가 확인). 러너의 확인 주기 `POLL_MS` 는 `apps/runner/bin/pinproof-runner.mjs`, 폴더 찾기의 깊이 · 시간 제한 · 건너뛰는 폴더는 `apps/runner/src/native.mjs` 의 `findProject`, 패널의 다시 읽기 주기는 `usePinProof.ts` 의 주기 갱신 `setInterval` |
-| 검증 | `apps/runner/test/runner.test.mjs`(요청 처리), `apps/runner/test/native.test.mjs`(메시지 틀 · 폴더 찾기 · 연결 · 설치), `apps/runner/test/servers.test.mjs`(워크트리별 개발 서버), `apps/extension/tests/runnerProtocol.test.ts`(양쪽 약속 · 확장 ID) · 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/agent-link.mjs` · 기능 [에이전트 연결과 보내기](../features/agent-link.md) |
+| 검증 | `apps/runner/test/runner.test.mjs`(요청 처리), `apps/runner/test/native.test.mjs`(메시지 틀 · 폴더 찾기 · 연결 · 설치), `apps/extension/tests/runnerProtocol.test.ts`(양쪽 약속 · 확장 ID) · 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/agent-link.mjs` · 기능 [에이전트 연결과 보내기](../features/agent-link.md) |
 
 결정 이유와 고려했다가 뺀 방식은 [러너 방식으로 전달](../decisions/runner.md)에 있습니다.
 
@@ -90,15 +90,6 @@
 
 헤드리스 실행을 멈추는 일은 에이전트가 도구를 쓰는 도중일 수 있습니다. 세션 기록은 남아 있어 대화형으로 이어 갈 수 있지만, 쓰다 만 파일이 있는지는 이어 연 세션에서 확인합니다.
 
-## 검수 촬영의 주소
-
-에이전트가 메인 워크트리가 아닌 git 워크트리에서 고치면, 앱 탭의 개발 서버(보통 메인 워크트리)는 고치기 전 코드를 띄웁니다. 패널은 [검수 시작] 때 호스트에 `servers` 를 물어, 고친 코드를 띄운 서버의 주소에서 찍습니다.
-
-- 호스트는 연결한 프로젝트에서 `git worktree list --porcelain` 으로 워크트리를, `lsof -nP -iTCP -sTCP:LISTEN` 으로 TCP 를 듣는 프로세스를, `lsof -d cwd`(없으면 `/proc/<pid>/cwd`)로 그 프로세스의 작업 폴더를 읽어, 워크트리마다 켜진 서버(포트와 워크트리 안의 폴더)를 돌려줍니다(`apps/runner/src/servers.mjs`).
-- 패널은 항목 처리 기록의 `- 수정 위치:` 로 고친 워크트리를 찾고, 담은 주소의 서버와 같은 폴더(예: `apps/web`)에서 켠 그 워크트리의 서버 포트로 주소를 바꿉니다(`apps/extension/lib/review.ts` 의 `shotOrigin`). 그 워크트리에 켜진 서버가 없으면 찍지 않고 이유를 남깁니다.
-- 화면 찍기(`captureVisibleTab`)는 `<all_urls>` 나 `activeTab` 이 있어야 하고, `activeTab` 은 앱 탭이 다른 주소(포트)로 옮기면 거둬집니다. 그래서 확장은 `<all_urls>` 를 기본 권한으로 받아 주소가 바뀌어도 바로 찍습니다. 이 권한은 화면 찍기에만 쓰고, 담기 도구(사이트 스크립트)는 localhost 와 사용자가 켠 사이트에만 등록합니다(`apps/extension/lib/connect.ts` 의 `enabledSites`, `background.ts` 의 `syncSiteScripts`). 사용자가 `chrome://extensions` 에서 사이트 액세스를 "클릭 시"로 줄이면, 패널은 다른 주소로 옮길 때마다 그 주소와 함께 툴바 아이콘을 눌러 달라고 기다렸다가 이어 찍습니다. 지금 주소에서 찍을 항목을 먼저 찍습니다.
-- 러너가 없거나 답하지 않으면 담은 주소에서 찍고, 수정 위치가 연결한 폴더의 브랜치와 다르면 확인 창에 알립니다.
-
 ## 패널과 러너가 처음 만날 때
 
 패널이 열리면 폴더 연결 여부와 관계없이 호스트에 `hello` 를 보냅니다.
@@ -120,7 +111,7 @@
 
 - **요청 글을 믿지 않음**: 누구든 `.pinproof/requests/` 에 파일을 넣을 수 있다고 봅니다. 러너는 요청의 글을 에이전트에게 넘기지 않고, 요청에 적힌 항목 파일 이름(`013.md` 꼴, 실제로 있는 파일만)으로 [프롬프트 복사] 와 같은 문구를 직접 만듭니다. 형식 버전이 다르거나 카테고리 이름에 줄바꿈이 있으면 실행하지 않고 실패로 남깁니다. 요청은 에이전트 실행 명령을 고를 수 없고, 명령은 `~/.pinproof/runner.json` 에서만 옵니다.
 - **부를 수 있는 확장프로그램 제한**: Chrome 등록 파일의 `allowed_origins` 에 PinProof 의 고정 확장 ID 하나만 적습니다(`EXTENSION_ID`, manifest 의 `key` 로 정해짐).
-- **호스트가 받는 값 제한**: 메시지는 `hello` · `link` · `open` · `launch` · `servers` 다섯 가지뿐이고, `projectId` · `requestId` 는 정해진 모양만, `launch` 의 항목은 실제로 있는 `NNN.md` 파일만 받습니다. 프롬프트 글은 받지 않고 호스트가 만듭니다. 폴더는 표시가 같은 곳만 연결합니다. `open` 은 연결한 프로젝트에 있는 요청만 열고, 터미널이 실행하는 것은 러너의 `watch` 하나뿐입니다(에이전트 명령은 `~/.pinproof/runner.json` 에서만 옴). `servers` 는 연결한 프로젝트의 워크트리와 듣는 포트만 읽고 아무것도 실행하거나 바꾸지 않습니다.
+- **호스트가 받는 값 제한**: 메시지는 `hello` · `link` · `open` · `launch` 네 가지뿐이고, `projectId` · `requestId` 는 정해진 모양만, `launch` 의 항목은 실제로 있는 `NNN.md` 파일만 받습니다. 프롬프트 글은 받지 않고 호스트가 만듭니다. 폴더는 표시가 같은 곳만 연결합니다. `open` 은 연결한 프로젝트에 있는 요청만 열고, 터미널이 실행하는 것은 러너의 `watch` 하나뿐입니다(에이전트 명령은 `~/.pinproof/runner.json` 에서만 옴).
 - **네트워크를 쓰지 않음**: 요청 · 상태는 파일로만 주고받습니다. `apps/runner` 도 로컬 퍼스트 검사(`npm run check:local-first`) 대상입니다. 에이전트 자체의 통신은 그 에이전트의 몫입니다.
 - **헤드리스 권한**: 실행 도중에 승인을 물을 수 없어서, Claude Code 는 파일 수정만 미리 허용합니다(`--permission-mode acceptEdits`). 그 밖의 명령은 거절된 채로 진행합니다.
 
@@ -128,7 +119,7 @@
 
 - 러너는 확인 주기마다 연결한 프로젝트의 `requests/` 목록만 읽습니다. 요청이 없으면 하는 일이 거의 없습니다. 상태 파일은 주기보다 드물게(`HEARTBEAT_MS`) 고칩니다.
 - 패널은 원래 하던 주기 갱신(항목 · 카테고리 · 기록 읽기)에 상태 파일 하나와 최근 요청 몇 개 읽기를 더합니다.
-- 호스트는 메시지마다 켜졌다 꺼지는 작은 Node 프로세스입니다. 패널을 열 때, 연결할 때, 터미널을 열 때, 검수 촬영을 시작할 때만 불립니다. `servers` 의 `git` · `lsof` 는 각각 5초 안에 끝나지 않으면 버립니다.
+- 호스트는 메시지마다 켜졌다 꺼지는 작은 Node 프로세스입니다. 패널을 열 때, 연결할 때, 터미널을 열 때만 불립니다.
 - 진행 보기는 펼친 동안만 로그를 2초마다 읽고, 길면 끝부분만 읽습니다(`readRunnerLog`).
 - 폴더 찾기는 처음 연결할 때 한 번이고, 깊이 · 시간 제한과 건너뛰는 폴더로 홈 폴더 전체를 훑지 않습니다.
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callRunnerHost } from '@/lib/runnerHost';
-import { connectFolder, enabledSites, isSupportedUrl, LEGACY_CONFIRM, markSite, routeOf, sitePattern } from '@/lib/connect';
+import { connectFolder, isSupportedUrl, LEGACY_CONFIRM, routeOf, sitePattern } from '@/lib/connect';
 import * as db from '@/lib/db';
 import {
   archiveRecord,
@@ -27,11 +27,11 @@ import {
 } from '@/lib/fs';
 import type { WorkflowStatus } from '@/lib/fs';
 import { copyPrompt, itemFileName, itemsPrompt, padId, pagePath, sameTarget } from '@/lib/markdown';
-import { EvidenceEdit, MarkerInfo, OverlayState, PANEL_PORT, PortToContent, REVIEW_CHANNEL, ToContent, ToPanel } from '@/lib/messages';
+import { EvidenceEdit, MarkerInfo, OverlayState, PANEL_PORT, PortToContent, ToContent, ToPanel } from '@/lib/messages';
 import { evidenceFromTransfer } from '@/lib/paste';
 import { DEFAULT_CATEGORY, Evidence, isRunnerReady, SEND_TARGET_LABEL, SEND_TARGETS, SendTarget, stoppedRequestFor, Item, ItemEditField, ItemSummary, newRunnerRequest, PendingItemSave, RecordSummary, RunnerRequest, RunnerStatus } from '@/lib/types';
 import { nowStamp } from '@/lib/stamp';
-import { useReviewRun } from './useReviewRun';
+import { useReview } from './useReview';
 import { isCategorySaving, isItemSaving, leftoverSaves, useActiveSaves } from './useActiveSaves';
 
 export type Connection = 'none' | 'prompt' | 'granted';
@@ -198,8 +198,7 @@ export function usePinProof() {
       setSiteAllowed(false);
       return;
     }
-    // <all_urls> 가 있어 contains 는 모든 사이트에 참이다. 사용자가 켠 사이트 목록에서 찾는다
-    const check = () => enabledSites().then((sites) => setSiteAllowed(sites.includes(pattern)), () => setSiteAllowed(false));
+    const check = () => chrome.permissions.contains({ origins: [pattern] }).then(setSiteAllowed, () => setSiteAllowed(false));
     check();
     chrome.permissions.onAdded.addListener(check);
     chrome.permissions.onRemoved.addListener(check);
@@ -213,10 +212,8 @@ export function usePinProof() {
   const toggleSite = useCallback(
     async (on: boolean) => {
       if (!pattern || tabId === null) return;
-      // 끌 때 권한이 <all_urls> 에 들어 있으면 따로 거둘 수 없다. 켠 사이트 목록에서 빼면 스크립트가 빠진다
-      const ok = on ? await chrome.permissions.request({ origins: [pattern] }) : (await chrome.permissions.remove({ origins: [pattern] }).catch(() => false), true);
+      const ok = on ? await chrome.permissions.request({ origins: [pattern] }) : await chrome.permissions.remove({ origins: [pattern] });
       if (!ok) return;
-      await markSite(pattern, on);
       setSiteAllowed(on);
       await chrome.runtime.sendMessage({ type: 'bn:sync-sites' }).catch(() => {});
       await chrome.tabs.reload(tabId);
@@ -480,14 +477,17 @@ export function usePinProof() {
     return () => window.clearInterval(t);
   }, [connection, refreshRecords]);
 
-  // 검수 탭에서 승인·반려하면 바로 다시 읽는다
-  useEffect(() => {
-    const channel = new BroadcastChannel(REVIEW_CHANNEL);
-    channel.onmessage = () => refreshRecords();
-    return () => channel.close();
-  }, [refreshRecords]);
-
-  const review = useReviewRun({ tabId, tabUrl, origin, folder: handleRef, waiting: views.reviewing, say });
+  /** 검수: 앱 탭을 담은 화면으로 옮긴다. 이미 그 화면이면 고친 코드가 보이도록 새로 읽는다. 다 뜨면 그 요소를 반짝인다 */
+  const openForReview = useCallback(
+    async (target: { url: string; selector?: string; uid: string }) => {
+      if (tabId === null) return;
+      pendingFlash.current = target.selector ? { url: target.url, selector: target.selector, uid: target.uid } : null;
+      if (target.url === tabUrl) await chrome.tabs.reload(tabId);
+      else await chrome.tabs.update(tabId, { url: target.url });
+    },
+    [tabId, tabUrl],
+  );
+  const review = useReview({ folder: handleRef, waiting: views.reviewing, say, reload: refreshRecords, open: openForReview });
 
   /** 지금 담을 카테고리(앱별로 기억) */
   const setCategory = useCallback(

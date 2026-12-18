@@ -106,17 +106,7 @@ export type RunnerHostMessage =
   /** 요청 하나를 터미널 새 창의 watch 로 연다(진행 보기 · Ctrl+C 로 멈추고 직접 지시). app 이 desktop 이면 그 세션을 Claude 앱에서 이어 연다 */
   | { type: 'open'; projectId: string; requestId: string; app?: 'terminal' | 'desktop' }
   /** 보내는 곳이 터미널 · Claude 앱일 때: 이 항목들로 새 대화형 세션을 연다 */
-  | { type: 'launch'; projectId: string; target: 'terminal' | 'desktop'; items: string[]; category?: string }
-  /** 검수 촬영 전에: 이 저장소의 워크트리마다 켜져 있는 개발 서버 포트 */
-  | { type: 'servers'; projectId: string };
-
-/** 워크트리 하나와 그 안에서 켜진 서버. main 은 메인 워크트리, dir 은 워크트리 안에서 서버를 켠 폴더(예: apps/web) */
-export interface WorktreeServers {
-  folder: string;
-  branch: string | null;
-  main: boolean;
-  servers: { port: number; dir: string }[];
-}
+  | { type: 'launch'; projectId: string; target: 'terminal' | 'desktop'; items: string[]; category?: string };
 
 /** 보내기의 대상. background: 러너가 헤드리스로 처리 · terminal: 터미널의 대화형 Claude · desktop: Claude 앱의 새 세션 */
 export type SendTarget = 'background' | 'terminal' | 'desktop';
@@ -125,5 +115,5 @@ export const SEND_TARGET_LABEL: Record<SendTarget, string> = { background: '백�
 
 /** 러너의 답. linked: 이 프로젝트가 러너에 연결되어 있는지, path: 연결한 폴더 */
 export type RunnerHostReply =
-  | { ok: true; version: string; protocol: number; agent: string; linked: boolean; path?: string; worktrees?: WorktreeServers[] }
+  | { ok: true; version: string; protocol: number; agent: string; linked: boolean; path?: string }
   | { ok: false; error: string; cancelled?: boolean };

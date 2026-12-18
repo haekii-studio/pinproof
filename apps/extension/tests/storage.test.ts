@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeItem, deleteItem, listItems, moveItem, readItemFiles, renameItemCategory, undoItemChange, writeAfterShot, writeItem } from '../lib/fs';
+import { changeItem, deleteItem, listItems, moveItem, readItemFiles, renameItemCategory, undoItemChange, writeItem } from '../lib/fs';
 import { appendResult, withField, withStatus } from '../lib/markdown';
 import type { Item } from '../lib/types';
 
@@ -119,13 +119,14 @@ describe('검수 판정', () => {
     const dir = await itemsDirectory(root);
     const file = await dir.getFileHandle('001.md');
     file.text = `${file.text.replace('status: 대기', 'status: 완료')}\n## 처리 기록\n- 원인: 여백\n`;
-    await writeAfterShot(root.handle(), 1, png);
+    // 예전 버전이 검수할 때 찍어 둔 수정 후 화면도 함께 옮긴다
+    await (await dir.getDirectoryHandle('assets', { create: true })).getFileHandle('001-after.png', { create: true });
     return { root, dir, file, seen: file.text };
   };
   const names = async (dir: Directory) => [...(await dir.getDirectoryHandle('assets', { create: true })).children.keys()].sort().join(',');
   const archiveOf = (dir: Directory) => dir.getDirectoryHandle('archive', { create: true });
 
-  it('승인하면 시각을 남기고 두 화면과 함께 보관하고, 되돌리면 완료 상태의 검수 대기로 돌아온다', async () => {
+  it('승인하면 시각을 남기고 그림과 함께 보관하고, 되돌리면 완료 상태의 검수 대기로 돌아온다', async () => {
     const { root, dir, seen } = await done();
     const change = await changeItem(root.handle(), 1, seen, withField(seen, 'reviewed', '2026-11-02T10:00'), true);
     const archive = await archiveOf(dir);
@@ -185,15 +186,5 @@ describe('md 한 줄 고치기', () => {
   it('처리 기록이 없으면 제목부터 만든다', () => {
     expect(appendResult('본문\n\n', '- 반려')).toBe('본문\n\n## 처리 기록\n\n- 반려\n');
     expect(appendResult('본문\n\n## 처리 기록\n- 가\n', '- 반려')).toBe('본문\n\n## 처리 기록\n- 가\n\n- 반려\n');
-  });
-
-  it('does not leave a retaken screenshot behind for an item approved meanwhile', async () => {
-    const root = new Directory();
-    await writeItem(root.handle(), item(1), true);
-    await moveItem(root.handle(), 1, true);
-    await writeAfterShot(root.handle(), 1, 'data:image/png;base64,QQ==');
-    const dir = await itemsDirectory(root);
-    const assets = dir.children.get('assets') as Directory | undefined;
-    expect(assets?.children.has('001-after.png') ?? false).toBe(false);
   });
 });

@@ -23,27 +23,6 @@ export async function connectFolder(origin: string, root: FileSystemDirectoryHan
 
 /** manifest 에 고정으로 들어 있는 로컬 개발 주소 */
 export const LOCAL_PATTERNS = ['http://localhost/*', 'http://127.0.0.1/*'];
-/** 화면 찍기(captureVisibleTab)에 필요한 권한. 담기 도구를 넣을 사이트와는 따로 다룬다 */
-export const ALL_URLS = '<all_urls>';
-
-/**
- * 사용자가 [이 사이트에서 켜기]로 켠 사이트(origin 패턴). <all_urls> 가 있어 권한만으로는 어느 사이트를 켰는지 알 수 없으므로 따로 기억한다.
- * 예전 버전이 권한으로만 켠 사이트는 권한 목록에 그 패턴이 그대로 있어 함께 센다
- */
-const SITES_KEY = 'pinproof.sites';
-export async function enabledSites(): Promise<string[]> {
-  const stored = ((await chrome.storage.local.get(SITES_KEY))[SITES_KEY] as string[] | undefined) ?? [];
-  const { origins = [] } = await chrome.permissions.getAll();
-  // <all_urls> 는 화면 찍기에만 쓴다. 담기 도구를 넣을 사이트로 세지 않는다
-  const granted = origins.filter((o) => !LOCAL_PATTERNS.includes(o) && o !== ALL_URLS);
-  const covered = await Promise.all(stored.map((o) => chrome.permissions.contains({ origins: [o] }).catch(() => false)));
-  return [...new Set([...granted, ...stored.filter((_, i) => covered[i])])];
-}
-export async function markSite(pattern: string, on: boolean): Promise<void> {
-  const stored = ((await chrome.storage.local.get(SITES_KEY))[SITES_KEY] as string[] | undefined) ?? [];
-  const next = on ? [...new Set([...stored, pattern])] : stored.filter((o) => o !== pattern);
-  await chrome.storage.local.set({ [SITES_KEY]: next });
-}
 
 /** 로컬 개발 주소(localhost·127.0.0.1)인지. 여기서는 따로 켜지 않아도 동작한다 */
 export function isSupportedUrl(url: string | undefined): boolean {

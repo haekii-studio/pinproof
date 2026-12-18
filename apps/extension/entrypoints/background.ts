@@ -1,5 +1,5 @@
-import { enabledSites, LOCAL_PATTERNS } from '@/lib/connect';
-import { HIDDEN_TAB, REVIEW_PORT, ReviewPortMessage, ToBackground } from '@/lib/messages';
+import { LOCAL_PATTERNS } from '@/lib/connect';
+import { HIDDEN_TAB, ToBackground } from '@/lib/messages';
 
 const SCRIPT_IDS = ['pp-mainworld', 'pp-picker'];
 
@@ -10,8 +10,8 @@ const SCRIPT_IDS = ['pp-mainworld', 'pp-picker'];
 let syncing: Promise<void> = Promise.resolve();
 function syncSiteScripts() {
   syncing = syncing.then(async () => {
-    // <all_urls> 는 검수 촬영용으로만 받는다. 모든 사이트가 아니라 사용자가 켠 사이트에만 스크립트를 넣는다
-    const sites = await enabledSites();
+    const { origins = [] } = await chrome.permissions.getAll();
+    const sites = origins.filter((o) => !LOCAL_PATTERNS.includes(o));
     const existing = await chrome.scripting.getRegisteredContentScripts({ ids: SCRIPT_IDS });
     if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: existing.map((s) => s.id) });
     if (sites.length === 0) return;
@@ -33,15 +33,6 @@ export default defineBackground(() => {
   syncSiteScripts();
   chrome.permissions.onAdded.addListener(() => syncSiteScripts());
   chrome.permissions.onRemoved.addListener(() => syncSiteScripts());
-
-  chrome.runtime.onConnect.addListener((port) => {
-    if (port.name !== REVIEW_PORT) return;
-    let home: ReviewPortMessage | null = null;
-    port.onMessage.addListener((msg: ReviewPortMessage) => (home = msg));
-    port.onDisconnect.addListener(() => {
-      if (home) chrome.tabs.update(home.tabId, { url: home.url }).catch(() => {});
-    });
-  });
 
   chrome.runtime.onMessage.addListener((msg: ToBackground, sender, sendResponse) => {
     if (msg?.type === 'bn:sync-sites') {

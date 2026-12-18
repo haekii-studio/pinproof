@@ -109,7 +109,7 @@ export function listProcesses(token) {
  * @param {string} [o.name] 실행 ID 에 붙일 여정 이름
  * @param {string} [o.url] fixture 대신 띄워 둔 실제 앱 주소(예: http://localhost:5173)
  * @param {string} [o.start] 처음 열 경로(기본 /dashboard)
- * @param {boolean} [o.activeTab] true 면 사이트 액세스를 "클릭 시"로 줄인 사용자와 같은 권한으로 올린다(<all_urls> 를 뺀다). pressIcon() 을 부르기 전에는 화면을 찍을 수 없다
+ * @param {boolean} [o.activeTab] true 면 설치용 빌드와 같은 권한으로 올린다(<all_urls> 를 뺀다). pressIcon() 을 부르기 전에는 화면을 찍을 수 없다
  * @param {boolean} [o.build] false 면 다시 빌드하지 않고 지금 .output-e2e 를 복사해 쓴다
  */
 export async function launch({ name = 'run', url, start = '/dashboard', build = true, activeTab = false } = {}) {

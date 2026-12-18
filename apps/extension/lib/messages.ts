@@ -6,55 +6,7 @@ export type PickMode = 'element' | 'text' | 'region';
 export type ToContent =
   | { type: 'bn:start'; mode: PickMode }
   | { type: 'bn:stop' }
-  | { type: 'bn:flash'; selector: string; uid?: string }
-  | { type: 'bn:ping' }
-  | { type: 'bn:recapture'; target: RecaptureTarget };
-
-/** bn:ping 의 답. page 는 문서를 새로 읽을 때마다 달라진다 */
-export interface PingReply {
-  mode: PickMode | null;
-  url: string;
-  page: number;
-  ready: boolean;
-}
-
-/** 검수할 때 다시 찍을 자리 */
-export interface RecaptureTarget {
-  url: string;
-  selector?: string;
-  tag?: string;
-  /** text 전용. 앞뒤 문맥은 편집용 원본에만 있다 */
-  quote?: { exact: string; prefix?: string; suffix?: string };
-  /** 담을 때 요소에 있던 글자. 위치만으로 찾은 요소가 같은 것인지 볼 때 쓴다 */
-  text?: string;
-  viewTop?: number;
-  region?: { rect: { x: number; y: number; width: number; height: number }; anchor: { x: number; y: number }; children: string[] };
-}
-
-/** 다시 찍은 화면. 담을 때와 얼마나 같은 조건인지 함께 알린다 */
-export interface RecapturedShot {
-  ok: true;
-  dataUrl: string;
-  /** 그림 안에서 담은 대상의 자리(화소). 나머지는 둘레 여백이다 */
-  inner: { left: number; top: number; width: number; height: number };
-  viewportWidth: number;
-  /** text 전용: 지금 글자. 못 찾아 감싸던 요소를 찍었으면 없다 */
-  text?: string;
-  /** 담을 때와 화면 안 같은 높이에서 찍었는지. 아니면 창 가장자리에서 잘린 정도가 다를 수 있다 */
-  aligned: boolean;
-  /** 기다리는 동안 화면이 멈췄는지(요청과 애니메이션 포함) */
-  settled: boolean;
-  /** 위치로만 찾았는데 글자가 전혀 겹치지 않아, 다른 요소일 수 있음 */
-  doubtful: boolean;
-}
-
-/**
- * moved: 다른 화면이 열림, missing: 요소가 없음, place: 같은 자리로 스크롤할 수 없음,
- * capture: Chrome 이 촬영을 거절함(detail)
- */
-export type RecaptureResult =
-  | RecapturedShot
-  | { ok: false; reason: 'moved' | 'missing' | 'place' | 'capture'; detail?: string };
+  | { type: 'bn:flash'; selector: string; uid?: string };
 
 /**
  * 사이드 패널 ↔ content script 포트. 패널이 열려 있는 동안만 이어져 있고,
@@ -109,13 +61,6 @@ export type ToPanel =
   | { type: 'bn:hello'; url: string }
   | { type: 'bn:edit'; uid: string; edit: EvidenceEdit };
 
-/** 검수용 화면을 찍는 동안 패널이 background 와 이어 두는 포트. 끊기면(끝남·패널 닫힘) 앱 탭을 원래 주소로 되돌린다 */
-export const REVIEW_PORT = 'pinproof-review-run';
-export type ReviewPortMessage = { tabId: number; url: string };
-
-/** 패널과 검수 탭이 서로 목록을 다시 읽으라고 알리는 BroadcastChannel */
-export const REVIEW_CHANNEL = 'pinproof-review';
-
 /** bn:screenshot 오류: 찍으려는 탭이 지금 보이는 탭이 아님 */
 export const HIDDEN_TAB = 'PINPROOF_HIDDEN_TAB';
 
@@ -128,7 +73,6 @@ export type ToBackground =
 /** isolated world ↔ MAIN world (window.postMessage) */
 export const BRIDGE_KEY = '__pinproof_bridge__';
 export type BridgeRequest =
-  | { key: typeof BRIDGE_KEY; dir: 'req'; id: string; op: 'component'; target: string }
-  | { key: typeof BRIDGE_KEY; dir: 'req'; id: string; op: 'pending' };
+  | { key: typeof BRIDGE_KEY; dir: 'req'; id: string; op: 'component'; target: string };
 export type BridgeResponse = { key: typeof BRIDGE_KEY; dir: 'res'; id: string; data: unknown };
 export const TARGET_ATTR = 'data-pinproof-target';
