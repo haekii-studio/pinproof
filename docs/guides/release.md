@@ -1,28 +1,73 @@
 # 새 버전 내기
 
-`v<버전>` 태그를 올리면 GitHub Actions(`.github/workflows/release.yml`)가 확장프로그램을 빌드하고, `pinproof-<버전>.zip`을 첨부한 [릴리스](https://github.com/haekii-studio/pinproof/releases)를 공개합니다. 공개한 릴리스의 태그와 첨부 파일은 바꿀 수 없습니다.
+PinProof 는 세 가지를 따로 버전 관리합니다. 확장프로그램만 배포 파일(zip)이 있어 GitHub 릴리스를 공개하고, 소개 페이지와 PinProof Archive 는 버전 태그만 올립니다.
 
-Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` 스킬이 아래 순서를 진행하고, 공개하기 전에 확인을 받습니다. "업데이트해줘"라고 요청하면 최신 `main`을 받아 내 빌드만 갱신합니다([설치 · 업데이트](install-update.md)).
+| 대상 | 값의 정본 | 태그 | 결과 |
+| --- | --- | --- | --- |
+| PinProof 확장프로그램 | `apps/extension/package.json` 의 `version` | `v<버전>` | `pinproof-<버전>.zip` 을 첨부한 [릴리스](https://github.com/haekii-studio/pinproof/releases) |
+| 소개 페이지(`/`) | `apps/web/src/shared/config/versions.json` 의 `onboarding` | `onboarding-v<버전>` | 태그만. 푸터에 버전 표시 |
+| PinProof Archive(`/archive`) | `apps/web/src/shared/config/versions.json` 의 `archive` | `archive-v<버전>` | 태그만. 사이드바 아래에 버전 표시 |
+
+`v<버전>` 태그를 올리면 GitHub Actions(`.github/workflows/release.yml`)가 확장프로그램을 빌드하고 릴리스를 공개합니다. 공개한 릴리스의 태그와 첨부 파일은 바꿀 수 없습니다. 웹 태그는 `.github/workflows/web-version.yml` 이 버전과 커밋을 확인하고 빌드만 해 봅니다. README 의 "최신 릴리스" 가 확장프로그램 zip 을 가리켜야 하므로 웹은 릴리스를 만들지 않습니다.
+
+Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` 스킬이 확장프로그램 순서를 진행하고, 공개하기 전에 확인을 받습니다. "업데이트해줘"라고 요청하면 최신 `main`을 받아 내 빌드만 갱신합니다([설치 · 업데이트](install-update.md)).
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | `.github/workflows/release.yml`, `.github/scripts/check-release-tag.sh`, `.claude/skills/update-pinproof/SKILL.md`(B. 새 버전 내기) |
-| 값의 정본 | 버전은 `apps/extension/package.json` 의 `version`(태그 · `package-lock.json` 과 같아야 함), 태그 검사 조건은 `.github/scripts/check-release-tag.sh` |
-| 검증 | 릴리스 워크플로의 태그 검사 · 타입 검사 · 단위 테스트 · 빌드, 공개된 zip 을 설치해 패널 맨 아래 버전 확인 |
+| 관련 코드 | `.github/workflows/release.yml`, `.github/workflows/web-version.yml`, `.github/scripts/check-release-tag.sh`, `.github/scripts/check-web-tag.sh`, `.claude/skills/update-pinproof/SKILL.md`(B. 새 버전 내기) |
+| 값의 정본 | 확장프로그램은 `apps/extension/package.json` 의 `version`(태그 · `package-lock.json` 과 같아야 함), 웹은 `apps/web/src/shared/config/versions.json`, 태그 검사 조건은 두 `check-*-tag.sh` |
+| 검증 | 릴리스 워크플로의 태그 검사 · 타입 검사 · 단위 테스트 · 빌드, 공개된 zip 을 설치해 패널 맨 아래 버전 확인. 웹은 태그 워크플로 통과와 화면의 버전 표시 |
 
 ## 버전을 올리는 기준
 
+셋 모두 같은 표를 쓰되, 그 대상에 닿은 변경만 셉니다. 확장프로그램만 바꿨으면 웹 버전은 그대로 두고, 웹 안에서도 소개 페이지와 PinProof Archive 는 따로 셉니다.
+
 | 변경 | 올리는 자리 | 예 |
 |---|---|---|
-| 확장프로그램에 기능을 추가하거나 동작을 바꿈 | 가운데 | `0.1.0` → `0.2.0` |
-| 확장프로그램의 버그를 고침 | 마지막 | `0.2.0` → `0.2.1` |
-| 웹사이트, 문서, 개발 설정만 바꿈 | 올리지 않음 | |
+| 기능을 추가하거나 동작 · 화면 흐름을 바꿈 | 가운데 | `0.1.0` → `0.2.0` |
+| 버그를 고치거나 문구 · 스타일을 다듬음 | 마지막 | `0.2.0` → `0.2.1` |
+| 문서, 개발 설정, 다른 대상만 바꿈 | 올리지 않음 | |
 
-`packages/shared`를 바꿨다면, 그 변경으로 확장프로그램의 동작이 달라질 때만 위 기준에 따라 올립니다.
+`packages/shared`를 바꿨다면, 그 변경으로 동작이 달라지는 대상만 위 기준에 따라 올립니다.
 
 처리 절차(`WORKFLOW_VERSION`)의 버전은 `apps/extension/lib/templates.ts`에서 따로 관리합니다.
 
-## 순서
+## 언제 내는가
+
+버전 번호는 그 버전을 받는 사람에게 하는 약속입니다. PR 이 몇 개 쌓였는지보다 "이 상태를 남에게 줘도 되는가"로 시점을 정합니다. 내가 쓰는 빌드는 [설치 · 업데이트](install-update.md)대로 커밋 단위로 갱신하므로 릴리스를 기다리지 않습니다.
+
+| 상황 | 할 일 | 이유 |
+| --- | --- | --- |
+| `WORKFLOW_VERSION` 이 오르거나 `.pinproof/` 항목 형식이 바뀜 | 곧바로 확장프로그램 가운데 자리 | 같은 버전 번호인데 에이전트 절차 · 파일이 다르게 동작하면 안 됨 |
+| 사용자가 체감하는 흐름 하나가 완성됨(이슈가 닫히고 하루 이상 써 봄) | 가운데 자리 | PR 마다가 아니라 주제 단위로 묶음 |
+| 일상 사용을 막는 버그(담기 · 보내기 · 검수 · Archive 열람이 안 됨) | 바로 마지막 자리 | 다음 기능까지 기다리게 하지 않음 |
+| 작은 버그 · 다듬기 | 다음 버전에 함께 | 버전이 너무 잦아지지 않게 |
+| 체감되는 변경이 쌓였는데 한 달 넘게 새 버전이 없음 | 가운데 자리 | 배포본과 `main` 이 너무 벌어지지 않게 |
+
+### 1.0.0 을 내는 시점
+
+`0.x` 동안은 가운데 자리를 메이저처럼 씁니다. 1.0.0 은 그 대상의 마일스톤이 닫힐 때 냅니다([로드맵](../../AGENTS.md#로드맵)).
+
+| 대상 | 1.0.0 |
+| --- | --- |
+| 확장프로그램 | 2단계(v2 형식)가 닫힐 때. 그 뒤로 항목 형식을 깨는 변경은 첫 자리를 올림 |
+| 소개 페이지 | 웹 1 이 닫힐 때 |
+| PinProof Archive | 웹 2 가 닫힐 때 |
+
+## 웹 버전 올리기
+
+1. 새 브랜치에서 `apps/web/src/shared/config/versions.json` 의 `onboarding` 이나 `archive` 를 바꿔 PR 을 올리고 `main`에 병합합니다. 웹 기능 PR 에 함께 넣어도 됩니다.
+2. 최신 `main`을 받아 병합된 커밋에 태그를 올립니다.
+
+   ```bash
+   git switch main && git pull
+   git tag archive-v0.2.0
+   git push origin archive-v0.2.0
+   ```
+
+3. Actions 탭에서 "웹 버전 태그" 워크플로가 성공했는지 확인합니다. 실패하면 태그를 지우고(아래 "실패했을 때" 의 명령에서 태그 이름만 바꿈) 고친 커밋에 다시 올립니다.
+
+## 확장프로그램 버전 올리기
 
 아래 명령의 `0.2.0`을 새 버전으로 바꿔 실행합니다.
 

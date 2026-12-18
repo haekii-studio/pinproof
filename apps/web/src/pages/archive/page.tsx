@@ -15,6 +15,7 @@ import { themeLabel } from '@/shared/lib/theme';
 import { Badge } from '@/shared/ui/kit/Badge';
 import { Button } from '@/shared/ui/kit/Button';
 import { TicketCard } from '@/shared/ui/kit/TicketCard';
+import { ARCHIVE_VERSION } from '@/shared/config/version';
 import {
   ArchiveIcon,
   ChartBarIcon,
@@ -241,6 +242,10 @@ function ArchivePage() {
           <span className="font-mono tabular-nums text-ink">
             {pendingCount} / {archivedCount}
           </span>
+        </div>
+        <div className="flex items-center justify-between text-[11px] text-ink-soft">
+          <span>버전</span>
+          <span className="font-mono tabular-nums text-ink-faint">{ARCHIVE_VERSION}</span>
         </div>
       </div>
     </>
