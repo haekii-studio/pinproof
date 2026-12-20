@@ -2,6 +2,7 @@
 // (todo/plan-db-ready-items.md "타입 기준"). 스키마 버전은 PRAGMA user_version 에 둔다.
 
 import { DatabaseSync } from 'node:sqlite';
+import { copyFileSync, existsSync, rmSync } from 'node:fs';
 import { EVENT_TYPES, KINDS, ENVS, VIAS, REJECTION_TYPES } from './fields.mjs';
 
 /** @param {string[]} list */
@@ -59,6 +60,38 @@ export function openDb(path) {
     }
   }
   return createStore(db);
+}
+
+/**
+ * backup 으로 떠 둔 파일을 DB 자리에 되살린다. 서버를 끈 뒤에 쓴다.
+ * 지금 DB 가 있으면 keepPath 에 먼저 떠 두고 지운다.
+ * @param {string} source 되살릴 파일
+ * @param {string} dbPath 서버가 쓰는 DB 경로
+ * @param {string} keepPath 지금 DB 를 떠 둘 경로
+ * @returns {{ count: number, kept: boolean }}
+ */
+export function restoreDb(source, dbPath, keepPath) {
+  const check = new DatabaseSync(source, { readOnly: true });
+  try {
+    const { user_version: version } = /** @type {{ user_version: number }} */ (check.prepare('PRAGMA user_version').get());
+    const table = check.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'events'").get();
+    if (!table || version < 1) throw new Error(`PINProof 서버 DB 가 아닙니다: ${source}`);
+    if (version > SCHEMA_VERSION) throw new Error(`DB 스키마 ${version} 가 이 서버(${SCHEMA_VERSION})보다 새 버전입니다. 서버를 새 버전으로 바꿔 주세요.`);
+  } finally {
+    check.close();
+  }
+  const kept = existsSync(dbPath);
+  if (kept) {
+    const current = openDb(dbPath);
+    current.backup(keepPath);
+    current.close();
+    for (const suffix of ['', '-wal', '-shm']) rmSync(dbPath + suffix, { force: true });
+  }
+  copyFileSync(source, dbPath);
+  const store = openDb(dbPath);
+  const count = store.count();
+  store.close();
+  return { count, kept };
 }
 
 /** @param {DatabaseSync} db */
@@ -186,6 +219,13 @@ function createStore(db) {
     },
     count() {
       return Number(/** @type {{ n: number }} */ (countStmt.get()).n);
+    },
+    /**
+     * 켜 둔 채로 DB 를 한 파일로 떠 둔다. WAL 에 남은 쓰기까지 들어간 온전한 사본이 된다.
+     * @param {string} path 새로 만들 파일. 이미 있으면 실패한다
+     */
+    backup(path) {
+      db.prepare('VACUUM INTO ?').run(path);
     },
     close() {
       db.close();

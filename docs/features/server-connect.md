@@ -6,7 +6,7 @@
 | --- | --- |
 | 관련 코드 | `apps/extension/lib/collect.ts`(사건 만들기 · 설정 · 대기열 · 전송), `apps/extension/entrypoints/sidepanel/useCollect.ts`(연결 · 끄기 · 다시 보내기), `apps/extension/entrypoints/sidepanel/usePinProof.ts`(`markSent` 에서 넘길 때 보냄), `apps/extension/entrypoints/sidepanel/App.tsx`(`ServerConnect`) |
 | 값의 정본 | 보내는 필드: [넘긴 항목의 원문 수집](../decisions/collection.md) 결정 1, 코드는 `apps/extension/lib/collect.ts` 의 `buildHandoffEvent`(서버가 받는 쪽은 `apps/server/src/fields.mjs`). 대기열 상한 · 한 번에 보내는 수: `collect.ts` 의 `MAX_QUEUE` · `BATCH_SIZE`, 다시 보내는 주기: `useCollect.ts` 의 `RETRY_MS`. 저장 키: `collect.ts` 의 `SETTINGS_KEY` · `QUEUE_KEY` |
-| 검증 | `apps/extension/tests/collect.test.ts`, 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/server-connect.mjs`(실제 `apps/server` 를 띄워 MCP 로 확인) |
+| 검증 | `apps/extension/tests/collect.test.ts`, 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/server-connect.mjs`(실제 `apps/server` 를 띄워 MCP 로 확인, `PINPROOF_SERVER_IMAGE=<이미지>` 를 주면 그 Docker 이미지의 컨테이너로 확인) |
 
 서버 쪽 동작은 [PINProof 서버](../architecture/server.md)에 있습니다.
 

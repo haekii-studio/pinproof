@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { openDb, SCHEMA_VERSION } from '../src/db.mjs';
+import { openDb, restoreDb, SCHEMA_VERSION } from '../src/db.mjs';
 import { normalizeEvent } from '../src/fields.mjs';
 import { handoff } from './helpers.mjs';
 
@@ -61,6 +61,48 @@ test('파일 DB 를 다시 열어도 스키마를 그대로 쓰고, 더 새 스�
     raw.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
     raw.close();
     assert.throws(() => openDb(path), /새 버전/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('backup 은 켜 둔 DB 의 사건을 새 파일로 떠 두고, 있는 파일은 덮어쓰지 않는다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pinproof-backup-'));
+  try {
+    const store = openDb(join(dir, 'pinproof.db'));
+    store.insertEvents([stored(), stored()], '2026-12-20T01:00:00.000Z');
+    const file = join(dir, 'copy.db');
+    store.backup(file);
+    assert.throws(() => store.backup(file));
+    store.close();
+    const copy = openDb(file);
+    assert.equal(copy.count(), 2);
+    copy.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('restore 는 떠 둔 파일로 DB 를 바꾸고, 지금 DB 를 먼저 떠 둔다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pinproof-restore-'));
+  try {
+    const dbPath = join(dir, 'pinproof.db');
+    const old = openDb(join(dir, 'old.db'));
+    old.insertEvents([stored(), stored(), stored()], '2026-12-20T01:00:00.000Z');
+    old.backup(join(dir, 'saved.db'));
+    old.close();
+
+    const current = openDb(dbPath);
+    current.insertEvents([stored()], '2026-12-20T02:00:00.000Z');
+    current.close();
+
+    assert.deepEqual(restoreDb(join(dir, 'saved.db'), dbPath, join(dir, 'kept.db')), { count: 3, kept: true });
+    const kept = openDb(join(dir, 'kept.db'));
+    assert.equal(kept.count(), 1);
+    kept.close();
+
+    writeFileSync(join(dir, 'not-db.db'), 'hello');
+    assert.throws(() => restoreDb(join(dir, 'not-db.db'), dbPath, join(dir, 'kept2.db')));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
