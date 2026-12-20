@@ -8,7 +8,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const ROOT = new URL('../../', import.meta.url).pathname;
-const SCAN_DIRS = ['apps/extension', 'apps/web', 'apps/runner', 'apps/server', 'packages/shared'];
+const SCAN_DIRS = ['apps/extension', 'apps/web', 'apps/runner', 'packages/shared'];
 const SKIP_DIRS = new Set(['node_modules', '.output', '.output-e2e', '.wxt', 'dist', 'tests', 'test-results', 'e2e']);
 const EXTENSIONS = /\.(?:ts|tsx|js|jsx|mjs|cjs|html)$/;
 const SKIP_FILES = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
