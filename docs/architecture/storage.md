@@ -31,4 +31,4 @@ PINProof 의 기록은 모두 사용자가 연결한 프로젝트 폴더의 `.pi
 - 항목 번호는 폴더 전체에서 이어집니다(옛 기록 번호 다음부터).
 - 항목의 메모 수정·옮기기는 그 항목을 만든 브라우저·주소에서만 됩니다(편집용 원본을 브라우저 IndexedDB에 둡니다).
 
-러너가 쓰는 `.pinproof/requests/` 와 `.pinproof/runner/` 는 [러너](runner.md)에 있습니다. 항목 md 를 DB 행으로 옮길 수 있는 다음 형식(2단계)은 `todo/plan-db-ready-items.md` 에서 설계 중입니다.
+러너가 쓰는 `.pinproof/requests/` 와 `.pinproof/runner/` 는 [러너](runner.md)에 있습니다. 항목 md 를 DB 행으로 옮길 수 있는 다음 형식(3단계)은 `todo/plan-db-ready-items.md` 에서 설계 중입니다.
