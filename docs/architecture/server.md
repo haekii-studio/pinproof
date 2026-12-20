@@ -1,10 +1,10 @@
 # PINProof 서버: 넘긴 항목의 원문을 받아 쌓고 MCP 로 읽기
 
-PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우는 서버입니다. 확장프로그램이 항목을 넘길 때(프롬프트 복사 · 보내기) 보낸 사건을 받아 SQLite 에 쌓고, AI 에이전트가 읽기 전용 MCP 로 그 원문을 조회합니다. 의존성 없는 Node 스크립트입니다. Docker 이미지(#76)는 뒤에 더합니다.
+PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우는 서버입니다. 확장프로그램이 항목을 넘길 때(프롬프트 복사 · 보내기) 보낸 사건을 받아 SQLite 에 쌓고, AI 에이전트가 읽기 전용 MCP 로 그 원문을 조회합니다. 의존성 없는 Node 스크립트이고, Docker 이미지로 배포합니다. 설치 · 갱신 · 백업 · 옮기기는 [PINProof 서버 설치 · 갱신 · 백업](../guides/server.md)에 있습니다.
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | 실행 `apps/server/bin/pinproof-server.mjs` · HTTP `apps/server/src/server.mjs` · 필드 검사 `apps/server/src/fields.mjs` · DB `apps/server/src/db.mjs` · 설정과 토큰 `apps/server/src/config.mjs` · 요청 제한 `apps/server/src/rate-limit.mjs` · MCP `apps/server/src/mcp.mjs` |
+| 관련 코드 | 실행 `apps/server/bin/pinproof-server.mjs` · HTTP `apps/server/src/server.mjs` · 필드 검사 `apps/server/src/fields.mjs` · DB `apps/server/src/db.mjs` · 설정과 토큰 `apps/server/src/config.mjs` · 요청 제한 `apps/server/src/rate-limit.mjs` · MCP `apps/server/src/mcp.mjs` · 이미지 `apps/server/Dockerfile` · `apps/server/compose.yaml` |
 | 값의 정본 | 받는 필드 · 코드값 · 글자 수 상한 · 한 요청의 사건 수: `apps/server/src/fields.mjs`(무엇을 받을지는 [넘긴 항목의 원문 수집](../decisions/collection.md) 결정 1). 본문 상한 · 요청 제한 기본값: `apps/server/src/server.mjs` 의 `DEFAULT_LIMITS`. 환경 변수와 기본 포트 · 파일 이름: `apps/server/src/config.mjs`. 스키마: `apps/server/src/db.mjs` 의 `MIGRATIONS`. MCP 도구 · 지원 버전 · 한 번에 돌려주는 수: `apps/server/src/mcp.mjs` 의 `TOOLS` · `PROTOCOL_VERSIONS` · `MAX_LIMIT`, 세기 도구로 묶을 수 있는 열: `db.mjs` 의 `GROUP_COLUMNS` |
 | 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수), `apps/server/test/mcp.test.mjs`(도구 · 거르기 · HTTP). `npm test` 에 들어 있음 |
 
@@ -12,13 +12,15 @@ PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우�
 
 ## 실행
 
-Node.js 22.13 이상이 필요합니다(`node:sqlite`). 저장소 루트에서 실행합니다.
+Node.js 22.13 이상이 필요합니다(`node:sqlite`). 저장소 루트에서 실행합니다. Docker 이미지 안에서는 같은 명령을 `docker compose exec server pinproof-server <명령>` 으로 씁니다.
 
 ```bash
 npm run server                         # 서버를 켬. 처음이면 토큰을 만들어 로그에 한 번 보여 줌
 npm run server -- token                # 확장프로그램에 넣을 토큰을 다시 봄
 npm run server -- token --rotate       # 토큰을 새로 만듦(켜 둔 서버는 다시 켜야 바뀜)
 npm run server -- delete-install <id>  # 그 설치 id 로 받은 사건을 모두 지움
+npm run server -- backup [파일]        # 켜 둔 채로 DB 를 한 파일로 떠 둠(기본은 데이터 폴더의 backups/)
+npm run server -- restore <파일>       # 떠 둔 파일을 DB 로 되살림. 서버를 끈 뒤에 씀
 ```
 
 Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번 나옵니다. 동작에는 영향이 없습니다.

@@ -63,6 +63,7 @@ npm run check:docs            # 문서 링크 · 경로 · 틀 검사
 npm run rename:brand -- <새 이름>  # 제품 이름 바꾸기 (--dry-run 으로 먼저 확인)
 npm run runner -- install-host  # 러너를 Chrome 에 등록 (update-pinproof 가 함께 함)
 npm run server                # PINProof 서버 켜기 (처음이면 토큰을 만들어 보여 줌)
+docker build -f apps/server/Dockerfile -t pinproof-server .  # 서버 이미지 빌드 (feature/server, 설치는 docs/guides/server.md)
 ```
 
 ## 프로젝트 규칙

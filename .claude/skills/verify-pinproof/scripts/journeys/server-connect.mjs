@@ -5,6 +5,7 @@
  * 설치용 빌드와 같은 권한(<all_urls> 없음)으로 올리고, 서버는 localhost 가 아닌 주소로 불러
  * 호스트 권한 없이 서버의 CORS 만으로 보내지는지도 본다.
  * 사용: node .claude/skills/verify-pinproof/scripts/journeys/server-connect.mjs
+ * Docker 이미지로 볼 때: PINPROOF_SERVER_IMAGE=<이미지> 를 주면 같은 여정을 그 이미지의 컨테이너(빈 볼륨)로 본다.
  */
 import http from 'node:http';
 import os from 'node:os';
@@ -22,23 +23,36 @@ const lanAddress = Object.values(os.networkInterfaces()).flat().find((i) => i &&
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pinproof-verify-server-'));
 const port = 18000 + Math.floor(Math.random() * 2000);
 const env = { ...process.env, PINPROOF_DATA_DIR: dataDir, PINPROOF_PORT: String(port), PINPROOF_HOST: '0.0.0.0', NODE_NO_WARNINGS: '1' };
-const token = execFileSync(process.execPath, [SERVER_BIN, 'token'], { env, encoding: 'utf8' }).trim();
+const image = process.env.PINPROOF_SERVER_IMAGE;
+const docker = (/** @type {string[]} */ args) => execFileSync('docker', args, { encoding: 'utf8' }).trim();
+const container = `pinproof-verify-${port}`;
+const token = image
+  ? docker(['run', '--rm', '-v', `${container}:/data`, image, 'token'])
+  : execFileSync(process.execPath, [SERVER_BIN, 'token'], { env, encoding: 'utf8' }).trim();
 const host = `http://${lanAddress}:${port}`;
 
 /** @type {import('node:child_process').ChildProcess | null} */
 let server = null;
+let running = false;
 const startServer = async () => {
-  server = spawn(process.execPath, [SERVER_BIN, 'start'], { env, stdio: 'ignore' });
-  for (let i = 0; i < 50; i++) {
+  if (image) docker(['run', '-d', '--rm', '--name', container, '-p', `${port}:8787`, '-v', `${container}:/data`, image]);
+  else server = spawn(process.execPath, [SERVER_BIN, 'start'], { env, stdio: 'ignore' });
+  running = true;
+  for (let i = 0; i < 100; i++) {
     if (await fetch(`${host}/health`).then((r) => r.ok, () => false)) return true;
     await new Promise((r) => setTimeout(r, 100));
   }
   return false;
 };
 const stopServer = async () => {
-  if (!server) return;
-  const done = new Promise((r) => server.once('exit', r));
-  server.kill('SIGTERM');
+  if (!running) return;
+  running = false;
+  if (image) {
+    docker(['stop', container]);
+    return;
+  }
+  const done = new Promise((r) => server?.once('exit', r));
+  server?.kill('SIGTERM');
   await done;
   server = null;
 };
@@ -164,6 +178,11 @@ try {
   await stopServer().catch(() => {});
   app.close();
   fs.rmSync(dataDir, { recursive: true, force: true });
+  if (image) {
+    try {
+      docker(['volume', 'rm', '-f', container]);
+    } catch {}
+  }
 }
 h.log(c.failures ? `${c.failures}개 실패` : '모두 통과');
 process.exitCode = c.failures ? 1 : 0;

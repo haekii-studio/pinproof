@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 사용법: node apps/server/bin/pinproof-server.mjs <명령>. 설정은 환경 변수로 한다(docs/architecture/server.md).
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { BRAND } from '../../../packages/shared/src/brand.mjs';
 import { loadConfig, resolveToken } from '../src/config.mjs';
-import { openDb } from '../src/db.mjs';
+import { openDb, restoreDb } from '../src/db.mjs';
 import { createServer } from '../src/server.mjs';
 
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -13,9 +14,13 @@ const HELP = `${BRAND} 서버 ${VERSION}
 
   start                      사건을 받는 서버를 켠다(기본 명령, Ctrl+C 로 끈다)
   token [--rotate]           확장프로그램에 넣을 토큰을 보여 준다. --rotate 는 새로 만든다(켜 둔 서버는 다시 켜야 바뀜)
-  delete-install <설치 id>   그 설치 id 로 받은 사건을 모두 지운다`;
+  delete-install <설치 id>   그 설치 id 로 받은 사건을 모두 지운다
+  backup [파일]              켜 둔 채로 DB 를 한 파일로 떠 둔다. 파일을 안 적으면 데이터 폴더의 backups/ 에 만든다
+  restore <파일>             backup 으로 떠 둔 파일을 DB 로 되살린다. 서버를 끈 뒤에 쓰고, 지금 DB 는 backups/ 에 남긴다`;
 
 const [command = 'start', arg] = process.argv.slice(2);
+/** 파일 이름에 넣는 UTC 시각, 예: 20261220-120345 */
+const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
 const say = (/** @type {string} */ text) => console.log(`[${new Date().toISOString()}] ${text}`);
 
 function start() {
@@ -77,6 +82,33 @@ function main() {
       const store = openDb(loadConfig().dbPath);
       console.log(`사건 ${store.deleteInstall(arg)}건을 지웠습니다.`);
       store.close();
+      return;
+    }
+    case 'backup': {
+      const config = loadConfig();
+      if (!existsSync(config.dbPath)) throw new Error(`DB 가 없습니다: ${config.dbPath}`);
+      const file = resolve(arg || join(config.dataDir, 'backups', `pinproof-${stamp()}.db`));
+      if (existsSync(file)) throw new Error(`이미 있는 파일입니다: ${file}`);
+      mkdirSync(resolve(file, '..'), { recursive: true });
+      const store = openDb(config.dbPath);
+      try {
+        store.backup(file);
+        console.log(`사건 ${store.count()}건을 떠 두었습니다: ${file}`);
+      } finally {
+        store.close();
+      }
+      return;
+    }
+    case 'restore': {
+      if (!arg) throw new Error('되살릴 파일을 적어 주세요.');
+      const source = resolve(arg);
+      if (!existsSync(source)) throw new Error(`없는 파일입니다: ${source}`);
+      const config = loadConfig();
+      const keepPath = join(config.dataDir, 'backups', `before-restore-${stamp()}.db`);
+      mkdirSync(join(config.dataDir, 'backups'), { recursive: true });
+      const { count, kept } = restoreDb(source, config.dbPath, keepPath);
+      console.log(`사건 ${count}건을 되살렸습니다: ${config.dbPath}`);
+      if (kept) console.log(`이전 DB 는 여기에 남겼습니다: ${keepPath}`);
       return;
     }
     case 'help':
