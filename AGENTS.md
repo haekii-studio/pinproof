@@ -11,7 +11,6 @@
 | `apps/extension` | WXT + React 19 + TypeScript 기반 PINProof Chrome 확장프로그램 |
 | `apps/web` | 소개(온보딩) 페이지와 PINProof Archive (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD) |
 | `apps/runner` | 패널의 [보내기] 를 받아 고른 에이전트를 내 컴퓨터에서 실행하는 러너 (의존성 없는 Node 스크립트, 시제품) |
-| `apps/server` | 넘긴 항목의 원문을 받아 쌓고 에이전트가 MCP 로 읽는 셀프호스팅 PINProof 서버 (의존성 없는 Node 스크립트 + `node:sqlite`, 2단계) |
 | `packages/shared` | `.pinproof/` 도메인 타입, 마크다운 파서·렌더러, 무채색 디자인 토큰(`tokens.css`), `Paperlogy` 폰트 자산 |
 
 ## 문서
@@ -46,6 +45,7 @@
 - **작업 연결**: 로드맵 단계에 속하는 이슈와 PR 은 그 마일스톤에 붙입니다. 릴리스 · CI · 문서 · 의존성 같은 유지보수 작업은 붙이지 않아도 됩니다(검사로 강제하지 않습니다).
 - **단계 순서**: 데이터는 시간이 지나야 쌓이므로 수집(2단계)을 먼저 하고, 형식 정리(3단계)와 분석(4단계)은 뒤에 합니다. 수집은 지금 항목 md 의 `uid` 로 같은 항목의 사건을 잇고, 3단계의 처리 결과 수집도 같은 `uid` 를 씁니다.
 - **로컬 퍼스트**: 확장프로그램 · 웹 · 공용 패키지는 [넘긴 항목의 원문 수집](docs/decisions/collection.md) 이 정한 수집(사용자가 연결한 자기 PINProof 서버로만 보냄) 말고는 외부로 데이터를 보내지 않습니다. `fetch` · `XMLHttpRequest` · `sendBeacon` · `WebSocket` 같은 호출은 `.github/scripts/check-local-first.mjs` 의 허용 목록에 이유와 함께 올려야 PR 검사(`check`)를 통과합니다(`npm run check:local-first`).
+- **서버 작업 브랜치**: PINProof 서버 · 확장프로그램의 수집 연결 · Docker 이미지(2단계 이후)는 `feature/server` 브랜치에서 만들고 그 브랜치로 PR 을 엽니다. 사용자가 합치기로 정하기 전까지 main 은 `.pinproof/` md 로만 쓰는 로컬 전용 상태를 유지하고, 서버 앱과 수집 코드를 main 으로 가져오지 않습니다.
 - **수집을 넣을 때(2단계)**: 기본은 미연결이고, 사용자가 호스트 주소와 토큰을 넣고 전송을 켠 경우에만 그 서버로 보냅니다. 보내는 필드와 보내지 않는 필드(URL 도메인 · 소스 경로 · HTML · 프로젝트 경로, 스크린샷은 3단계의 선택 사항)는 [넘긴 항목의 원문 수집](docs/decisions/collection.md) 을 따르고, 필드를 바꾸면 그 문서부터 고칩니다. 수집을 넣는 PR 에서 README · 웹 FAQ · 아래 "데이터 소유" 규칙의 문구도 함께 고칩니다.
 
 ## 실행과 검증
@@ -62,7 +62,6 @@ npm run check:local-first     # 외부 전송 코드 검사 (허용 목록 밖�
 npm run check:docs            # 문서 링크 · 경로 · 틀 검사
 npm run rename:brand -- <새 이름>  # 제품 이름 바꾸기 (--dry-run 으로 먼저 확인)
 npm run runner -- install-host  # 러너를 Chrome 에 등록 (update-pinproof 가 함께 함)
-npm run server                # PINProof 서버 켜기 (처음이면 토큰을 만들어 보여 줌)
 ```
 
 ## 프로젝트 규칙
