@@ -72,8 +72,86 @@ function createStore(db) {
   const pruneStmt = db.prepare('DELETE FROM events WHERE received_at < ?');
   const countStmt = db.prepare('SELECT COUNT(*) AS n FROM events');
 
+  /**
+   * 거르기 조건을 WHERE 절로 바꾼다. 값은 모두 자리표시자로 넘긴다.
+   * @param {EventFilter} f
+   */
+  function where(f) {
+    /** @type {string[]} */
+    const clauses = [];
+    /** @type {(string | number)[]} */
+    const params = [];
+    if (f.query) {
+      const like = `%${f.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      clauses.push("(memo LIKE ? ESCAPE '\\' OR expected LIKE ? ESCAPE '\\' OR target_text LIKE ? ESCAPE '\\' OR rejection_memo LIKE ? ESCAPE '\\')");
+      params.push(like, like, like, like);
+    }
+    for (const [key, column] of /** @type {const} */ ([
+      ['category', 'category'],
+      ['kind', 'kind'],
+      ['env', 'env'],
+      ['via', 'via'],
+      ['agent', 'agent'],
+      ['installId', 'install_id'],
+    ])) {
+      if (f[key]) {
+        clauses.push(`${column} = ?`);
+        params.push(f[key]);
+      }
+    }
+    if (f.rejectionType === 'none') clauses.push('rejection_type IS NULL');
+    else if (f.rejectionType === 'any') clauses.push('rejection_type IS NOT NULL');
+    else if (f.rejectionType) {
+      clauses.push('rejection_type = ?');
+      params.push(f.rejectionType);
+    }
+    if (f.since) {
+      clauses.push('received_at >= ?');
+      params.push(f.since);
+    }
+    if (f.until) {
+      clauses.push('received_at < ?');
+      params.push(f.until);
+    }
+    return { sql: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+  }
+
   return {
     db,
+    /**
+     * 사건을 새것부터 읽는다.
+     * @param {EventFilter & { limit: number, offset?: number }} f
+     * @returns {{ total: number, events: EventRow[] }}
+     */
+    listEvents(f) {
+      const w = where(f);
+      const total = Number(/** @type {{ n: number }} */ (db.prepare(`SELECT COUNT(*) AS n FROM events ${w.sql}`).get(...w.params)).n);
+      const events = /** @type {EventRow[]} */ (
+        db.prepare(`SELECT * FROM events ${w.sql} ORDER BY received_at DESC, occurred_at DESC, id LIMIT ? OFFSET ?`).all(...w.params, f.limit, f.offset ?? 0)
+      );
+      return { total, events };
+    },
+    /** 항목 하나(uid)의 사건을 넘긴 순서대로 @param {string} uid @returns {EventRow[]} */
+    itemEvents(uid) {
+      return /** @type {EventRow[]} */ (db.prepare('SELECT * FROM events WHERE uid = ? ORDER BY occurred_at, received_at, id').all(uid.toLowerCase()));
+    },
+    /**
+     * 열 하나로 묶어 센다. 많은 것부터
+     * @param {GroupBy} groupBy
+     * @param {EventFilter & { limit: number }} f
+     * @returns {{ value: string | null, count: number, items: number }[]}
+     */
+    countEvents(groupBy, f) {
+      const column = GROUP_COLUMNS[groupBy];
+      const w = where(f);
+      return /** @type {any[]} */ (
+        db
+          .prepare(
+            `SELECT ${column} AS value, COUNT(*) AS count, COUNT(DISTINCT uid) AS items FROM events ${w.sql} GROUP BY value ORDER BY count DESC, value LIMIT ?`,
+          )
+          .all(...w.params, f.limit)
+      ).map((r) => ({ value: r.value, count: Number(r.count), items: Number(r.items) }));
+    },
     /**
      * 사건을 한 트랜잭션으로 넣는다. 이미 있는 사건 id 는 건너뛴다(재시도로 두 번 와도 하나만 남음).
      * @param {import('./fields.mjs').StoredEvent[]} events
@@ -114,5 +192,55 @@ function createStore(db) {
     },
   };
 }
+
+/** countEvents 로 묶을 수 있는 열. day 는 넘긴 시각(사용자 시간대)의 날짜 */
+export const GROUP_COLUMNS = {
+  category: 'category',
+  kind: 'kind',
+  rejection_type: 'rejection_type',
+  env: 'env',
+  via: 'via',
+  agent: 'agent',
+  target_tag: 'target_tag',
+  install_id: 'install_id',
+  day: 'substr(occurred_at, 1, 10)',
+};
+
+/** @typedef {keyof typeof GROUP_COLUMNS} GroupBy */
+
+/**
+ * @typedef {object} EventFilter
+ * @property {string} [query] 메모 · 기대 · 대상 글자 · 반려 메모에 들어 있는 낱말
+ * @property {string} [category]
+ * @property {string} [kind]
+ * @property {string} [env]
+ * @property {string} [via]
+ * @property {string} [agent]
+ * @property {string} [installId]
+ * @property {string} [rejectionType] 반려 유형, 'none'(처음 넘김) 또는 'any'(다시 넘김)
+ * @property {string} [since] 받은 시각이 이 시각 이후
+ * @property {string} [until] 받은 시각이 이 시각 이전
+ */
+
+/**
+ * @typedef {object} EventRow
+ * @property {string} id
+ * @property {string} type
+ * @property {string} uid
+ * @property {string} install_id
+ * @property {string} occurred_at
+ * @property {string} received_at
+ * @property {string} memo
+ * @property {string | null} expected
+ * @property {string} kind
+ * @property {string | null} target_text
+ * @property {string | null} target_tag
+ * @property {string | null} category
+ * @property {string | null} rejection_type
+ * @property {string | null} rejection_memo
+ * @property {string | null} env
+ * @property {string | null} via
+ * @property {string | null} agent
+ */
 
 /** @typedef {ReturnType<typeof openDb>} Store */

@@ -10,7 +10,7 @@ PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 | --- | --- |
 | [항목 하나의 순환](architecture/workflow.md) | 담기 → 넘기기(복사 · 보내기) → 처리 → 검수 → 판정 · 보관의 전체 길과 단계마다 바뀌는 파일, 반려하고 다시 넘기기(그림) |
 | [러너](architecture/runner.md) | 패널의 [보내기] 가 에이전트 실행이 되기까지: 패널 · Chrome 호스트 · 러너의 역할과 수명, 요청 상태, 폴더 찾기, 보안, 성능, 업데이트 |
-| [PINProof 서버](architecture/server.md) | 넘긴 항목의 원문을 받아 쌓는 셀프호스팅 서버: 실행과 환경 변수, 받는 API 와 응답, DB 스키마, 보안 |
+| [PINProof 서버](architecture/server.md) | 넘긴 항목의 원문을 받아 쌓는 셀프호스팅 서버: 실행과 환경 변수, 받는 API 와 응답, 에이전트가 읽는 MCP, DB 스키마, 보안 |
 | [저장 구조](architecture/storage.md) | `.pinproof/` 폴더의 파일과 누가 무엇을 쓰는지 |
 
 ## 결정 (`decisions/`)

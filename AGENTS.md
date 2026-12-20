@@ -11,7 +11,7 @@
 | `apps/extension` | WXT + React 19 + TypeScript 기반 PINProof Chrome 확장프로그램 |
 | `apps/web` | 소개(온보딩) 페이지와 PINProof Archive (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD) |
 | `apps/runner` | 패널의 [보내기] 를 받아 고른 에이전트를 내 컴퓨터에서 실행하는 러너 (의존성 없는 Node 스크립트, 시제품) |
-| `apps/server` | 넘긴 항목의 원문을 받아 쌓는 셀프호스팅 PINProof 서버 (의존성 없는 Node 스크립트 + `node:sqlite`, 2단계) |
+| `apps/server` | 넘긴 항목의 원문을 받아 쌓고 에이전트가 MCP 로 읽는 셀프호스팅 PINProof 서버 (의존성 없는 Node 스크립트 + `node:sqlite`, 2단계) |
 | `packages/shared` | `.pinproof/` 도메인 타입, 마크다운 파서·렌더러, 무채색 디자인 토큰(`tokens.css`), `Paperlogy` 폰트 자산 |
 
 ## 문서

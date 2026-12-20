@@ -6,6 +6,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { normalizeEvent, MAX_EVENTS_PER_REQUEST } from './fields.mjs';
 import { createLimiter } from './rate-limit.mjs';
 import { SCHEMA_VERSION } from './db.mjs';
+import { createMcp, PROTOCOL_VERSIONS } from './mcp.mjs';
+import { BRAND } from '../../../packages/shared/src/brand.mjs';
 
 export const DEFAULT_LIMITS = {
   /** 요청 본문 상한(바이트) */
@@ -34,6 +36,7 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
   const byAddress = createLimiter({ limit: l.requestsPerAddress, windowMs: l.windowMs, now });
   const byInstall = createLimiter({ limit: l.eventsPerInstall, windowMs: l.windowMs, now });
   const tokenHash = sha256(token);
+  const mcp = createMcp({ store, version, name: `${BRAND} 서버` });
 
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   async function handle(req, res) {
@@ -56,6 +59,10 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
       return send(res, 401, { error: 'unauthorized' });
     }
 
+    if (path === '/mcp') {
+      if (req.method !== 'POST') return methodNotAllowed(res, 'POST');
+      return receiveMcp(req, res);
+    }
     if (path === '/v1/events') {
       if (req.method !== 'POST') return methodNotAllowed(res, 'POST');
       return receiveEvents(req, res);
@@ -72,23 +79,48 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
     return send(res, 404, { error: 'not_found' });
   }
 
+  /**
+   * JSON 본문을 읽는다. 형식 · 크기가 틀리면 응답을 보내고 undefined 를 돌려준다.
+   * @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res
+   * @param {unknown} invalidJson JSON 이 아닐 때 보낼 본문
+   */
+  async function readJson(req, res, invalidJson) {
+    const type = String(req.headers['content-type'] ?? '');
+    if (!/^application\/json\b/i.test(type)) return void send(res, 415, { error: 'unsupported_media_type' });
+    const declared = Number(req.headers['content-length'] ?? 0);
+    if (declared > l.maxBodyBytes) return void tooLarge(req, res);
+    const body = await readBody(req, l.maxBodyBytes);
+    if (body === null) return void tooLarge(req, res);
+    try {
+      return { value: /** @type {unknown} */ (JSON.parse(body)) };
+    } catch {
+      return void send(res, 400, invalidJson);
+    }
+  }
+
+  /**
+   * MCP 메시지 하나를 받아 답한다(Streamable HTTP, 상태 없음).
+   * @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res
+   */
+  async function receiveMcp(req, res) {
+    // 브라우저 페이지가 사내 주소의 MCP 를 부르지 못하게 출처가 붙은 요청은 받지 않는다(DNS 리바인딩 막기)
+    if (req.headers.origin) return send(res, 403, { error: 'origin_not_allowed' });
+    const protocol = req.headers['mcp-protocol-version'];
+    if (typeof protocol === 'string' && !PROTOCOL_VERSIONS.includes(protocol)) {
+      return send(res, 400, { error: 'unsupported_protocol_version', supported: PROTOCOL_VERSIONS });
+    }
+    const read = await readJson(req, res, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+    if (!read) return;
+    const reply = mcp.handle(read.value);
+    if (reply === null) return send(res, 202);
+    return send(res, 200, reply);
+  }
+
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   async function receiveEvents(req, res) {
-    const type = String(req.headers['content-type'] ?? '');
-    if (!/^application\/json\b/i.test(type)) return send(res, 415, { error: 'unsupported_media_type' });
-
-    const declared = Number(req.headers['content-length'] ?? 0);
-    if (declared > l.maxBodyBytes) return tooLarge(req, res);
-    const body = await readBody(req, l.maxBodyBytes);
-    if (body === null) return tooLarge(req, res);
-
-    /** @type {unknown} */
-    let parsed;
-    try {
-      parsed = JSON.parse(body);
-    } catch {
-      return send(res, 400, { error: 'invalid_json' });
-    }
+    const read = await readJson(req, res, { error: 'invalid_json' });
+    if (!read) return;
+    const parsed = read.value;
     const events = parsed && typeof parsed === 'object' ? /** @type {{ events?: unknown }} */ (parsed).events : undefined;
     if (!Array.isArray(events)) return send(res, 400, { error: 'invalid_body' });
     if (events.length > MAX_EVENTS_PER_REQUEST) {

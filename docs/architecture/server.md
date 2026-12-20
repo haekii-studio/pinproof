@@ -1,12 +1,12 @@
-# PINProof 서버: 넘긴 항목의 원문을 받아 쌓기
+# PINProof 서버: 넘긴 항목의 원문을 받아 쌓고 MCP 로 읽기
 
-PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우는 서버입니다. 확장프로그램이 항목을 넘길 때(프롬프트 복사 · 보내기) 보낸 사건을 받아 SQLite 에 쌓습니다. 의존성 없는 Node 스크립트이고, 받는 API · DB · 토큰 · 요청 제한까지가 지금 범위입니다. 에이전트가 읽는 MCP(#75)와 Docker 이미지(#76)는 뒤에 더합니다.
+PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우는 서버입니다. 확장프로그램이 항목을 넘길 때(프롬프트 복사 · 보내기) 보낸 사건을 받아 SQLite 에 쌓고, AI 에이전트가 읽기 전용 MCP 로 그 원문을 조회합니다. 의존성 없는 Node 스크립트입니다. Docker 이미지(#76)는 뒤에 더합니다.
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | 실행 `apps/server/bin/pinproof-server.mjs` · HTTP `apps/server/src/server.mjs` · 필드 검사 `apps/server/src/fields.mjs` · DB `apps/server/src/db.mjs` · 설정과 토큰 `apps/server/src/config.mjs` · 요청 제한 `apps/server/src/rate-limit.mjs` |
-| 값의 정본 | 받는 필드 · 코드값 · 글자 수 상한 · 한 요청의 사건 수: `apps/server/src/fields.mjs`(무엇을 받을지는 [넘긴 항목의 원문 수집](../decisions/collection.md) 결정 1). 본문 상한 · 요청 제한 기본값: `apps/server/src/server.mjs` 의 `DEFAULT_LIMITS`. 환경 변수와 기본 포트 · 파일 이름: `apps/server/src/config.mjs`. 스키마: `apps/server/src/db.mjs` 의 `MIGRATIONS` |
-| 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수). `npm test` 에 들어 있음 |
+| 관련 코드 | 실행 `apps/server/bin/pinproof-server.mjs` · HTTP `apps/server/src/server.mjs` · 필드 검사 `apps/server/src/fields.mjs` · DB `apps/server/src/db.mjs` · 설정과 토큰 `apps/server/src/config.mjs` · 요청 제한 `apps/server/src/rate-limit.mjs` · MCP `apps/server/src/mcp.mjs` |
+| 값의 정본 | 받는 필드 · 코드값 · 글자 수 상한 · 한 요청의 사건 수: `apps/server/src/fields.mjs`(무엇을 받을지는 [넘긴 항목의 원문 수집](../decisions/collection.md) 결정 1). 본문 상한 · 요청 제한 기본값: `apps/server/src/server.mjs` 의 `DEFAULT_LIMITS`. 환경 변수와 기본 포트 · 파일 이름: `apps/server/src/config.mjs`. 스키마: `apps/server/src/db.mjs` 의 `MIGRATIONS`. MCP 도구 · 지원 버전 · 한 번에 돌려주는 수: `apps/server/src/mcp.mjs` 의 `TOOLS` · `PROTOCOL_VERSIONS` · `MAX_LIMIT`, 세기 도구로 묶을 수 있는 열: `db.mjs` 의 `GROUP_COLUMNS` |
+| 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수), `apps/server/test/mcp.test.mjs`(도구 · 거르기 · HTTP). `npm test` 에 들어 있음 |
 
 결정 이유와 고려했다가 뺀 방식은 [넘긴 항목의 원문 수집](../decisions/collection.md)에 있습니다.
 
@@ -43,6 +43,7 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 | 경로 | 하는 일 | 응답 |
 | --- | --- | --- |
 | `GET /health` | 살아 있는지, 서버 버전과 스키마 버전 | `{ ok, version, schema }` |
+| `POST /mcp` | 에이전트가 읽는 MCP(아래 "MCP") | JSON-RPC 응답 |
 | `POST /v1/events` | 사건을 받아 쌓음. 본문은 `{ "events": [사건, …] }` | `{ accepted, duplicate, rejected: [{ index, id, reason }] }` |
 | `DELETE /v1/installs/<설치 id>` | 그 설치 id 로 받은 사건을 모두 지움 | `{ deleted }` |
 
@@ -74,6 +75,27 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 - **중복**: 같은 사건 id 는 한 번만 남고 `duplicate` 로 셉니다. 확장프로그램은 응답을 못 받았으면 같은 사건을 그대로 다시 보내면 됩니다.
 - **요청 전체를 거절하는 경우**: 토큰이 틀리면 401, 본문이 JSON 이 아니거나 `events` 배열이 없으면 400, 본문 · 사건 수가 상한을 넘으면 413, `Content-Type` 이 JSON 이 아니면 415, 요청 제한에 걸리면 429 와 `Retry-After`(초). 429 · 5xx 는 나중에 다시 보내면 받습니다.
 - **CORS**: `chrome-extension://` 출처에만 엽니다. 확장프로그램의 서비스 워커는 호스트 권한으로 CORS 없이 부릅니다.
+
+## MCP
+
+에이전트가 쌓인 원문을 직접 조회해 분류 · 패턴을 실험하는 통로입니다([결정 3](../decisions/collection.md)). 읽기 전용 도구만 있어 데이터를 바꾸거나 지울 수 없습니다.
+
+| 도구 | 하는 일 |
+| --- | --- |
+| `list_handoffs` | 넘김 사건의 원문을 새것부터. 낱말(메모 · 기대 · 대상 글자 · 반려 메모), 카테고리, 종류, 반려 유형(처음 · 다시 넘김), 환경, 넘긴 방법, 에이전트, 설치 id, 받은 기간으로 거르고 쪽을 나눔 |
+| `get_item` | 항목 `uid` 하나의 사건을 시간 순서로. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 봄 |
+| `count_handoffs` | 열 하나(카테고리 · 종류 · 반려 유형 · 날짜 등)로 묶어 사건 수와 서로 다른 항목 수를 많은 것부터 셈. 거르기 조건은 목록과 같음 |
+
+Claude Code 에서는 이렇게 연결합니다. `<서버 주소>` 와 `<토큰>` 은 확장프로그램에 넣는 것과 같습니다.
+
+```bash
+claude mcp add --transport http pinproof <서버 주소>/mcp --header "Authorization: Bearer <토큰>"
+```
+
+- **전송**: MCP 의 Streamable HTTP 중 상태 없는 형태만 씁니다. `POST /mcp` 로 JSON-RPC 메시지 하나를 받아 JSON 하나로 답하고, 알림은 202 로 받습니다. SSE 스트림(`GET /mcp`) · 세션 id · 서버가 먼저 보내는 요청은 없습니다.
+- **표준 SDK 를 쓰지 않은 이유**: 도구 셋을 읽기만 하는 데는 JSON-RPC 몇 가지(`initialize` · `tools/list` · `tools/call` · `ping`)면 되고, SDK 를 넣으면 서버의 무의존(폐쇄망 이미지에 패키지를 받지 않음)이 깨집니다. 리소스 · 프롬프트 · 스트리밍이 필요해지면 그때 SDK 로 옮깁니다.
+- **보호**: 받는 API 와 같은 토큰과 요청 제한을 씁니다. 브라우저 페이지가 사내 주소의 MCP 를 부르지 못하게 `Origin` 이 붙은 요청은 403 으로 막습니다(MCP 의 DNS 리바인딩 권고). 도구 인자는 정해진 이름만 받고, 값은 SQL 자리표시자로만 넘깁니다.
+- **틀린 인자**: 도구 결과의 `isError` 와 이유 문장으로 돌려줘 에이전트가 고쳐 다시 부르게 합니다. 모르는 도구 · 메서드는 JSON-RPC 오류입니다.
 
 ## DB
 
