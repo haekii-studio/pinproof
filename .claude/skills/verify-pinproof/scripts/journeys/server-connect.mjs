@@ -1,0 +1,169 @@
+/**
+ * PINProof 서버 연결 여정: 실제 apps/server 를 띄우고, 패널 바닥의 [서버 연결] 로 주소 · 토큰을 넣어 연결한 뒤
+ * 프롬프트를 복사하면 항목의 원문이 서버에 쌓이는지 MCP(list_handoffs)로 확인한다.
+ * 서버가 꺼졌을 때 쌓아 두었다가 다시 보내기, 보내기 끄기, 연결 끊기까지 본다.
+ * 설치용 빌드와 같은 권한(<all_urls> 없음)으로 올리고, 서버는 localhost 가 아닌 주소로 불러
+ * 호스트 권한 없이 서버의 CORS 만으로 보내지는지도 본다.
+ * 사용: node .claude/skills/verify-pinproof/scripts/journeys/server-connect.mjs
+ */
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { checker, launch } from '../harness.mjs';
+
+const ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
+const SERVER_BIN = path.join(ROOT, 'apps/server/bin/pinproof-server.mjs');
+
+// localhost 가 아닌 이 컴퓨터의 주소(확장의 기본 호스트 권한 밖). 없으면 127.0.0.1
+const lanAddress = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address ?? '127.0.0.1';
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pinproof-verify-server-'));
+const port = 18000 + Math.floor(Math.random() * 2000);
+const env = { ...process.env, PINPROOF_DATA_DIR: dataDir, PINPROOF_PORT: String(port), PINPROOF_HOST: '0.0.0.0', NODE_NO_WARNINGS: '1' };
+const token = execFileSync(process.execPath, [SERVER_BIN, 'token'], { env, encoding: 'utf8' }).trim();
+const host = `http://${lanAddress}:${port}`;
+
+/** @type {import('node:child_process').ChildProcess | null} */
+let server = null;
+const startServer = async () => {
+  server = spawn(process.execPath, [SERVER_BIN, 'start'], { env, stdio: 'ignore' });
+  for (let i = 0; i < 50; i++) {
+    if (await fetch(`${host}/health`).then((r) => r.ok, () => false)) return true;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return false;
+};
+const stopServer = async () => {
+  if (!server) return;
+  const done = new Promise((r) => server.once('exit', r));
+  server.kill('SIGTERM');
+  await done;
+  server = null;
+};
+/** 에이전트가 쓰는 길(MCP)로 서버에 쌓인 넘김을 읽는다 */
+const handoffs = async (args = {}) => {
+  const res = await fetch(`${host}/mcp`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_handoffs', arguments: args } }),
+  });
+  return (await res.json()).result.structuredContent;
+};
+
+const app = http.createServer((req, res) => {
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end('<!doctype html><html lang="ko"><title>주문 앱</title><body style="font:16px system-ui;margin:40px"><button id="buy" style="width:90px;white-space:nowrap;overflow:hidden">지금 바로 무료로 시작하기</button><p id="total">합계 12,400원</p></body></html>');
+});
+await new Promise((r) => app.listen(0, '127.0.0.1', r));
+
+const h = await launch({ name: 'server-connect', url: `http://localhost:${app.address().port}`, start: '/orders?id=42', activeTab: true });
+const c = checker(h.log);
+const { panel } = h;
+const until = async (fn, ms = 8000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await panel.waitForTimeout(100)) if (await fn().catch(() => false)) return true;
+  return false;
+};
+const serverBtn = panel.locator('.server-btn');
+const pop = panel.getByRole('dialog', { name: 'PINProof 서버' });
+const copy = () => panel.locator('.cat.current .cat-copy').click();
+const pick = async (selector, note) => {
+  await h.app.keyboard.press('Escape');
+  await h.toolbar.element.click();
+  await h.app.locator(selector).click({ position: { x: 4, y: 4 } });
+  await h.confirmPopover(note);
+  await h.app.keyboard.press('Escape');
+  await h.app.waitForTimeout(600);
+};
+
+try {
+  c.check(await startServer(), `server-start: 실제 PINProof 서버가 ${host} 에서 켜짐`);
+  await h.connect();
+  await pick('#buy', '버튼 글자가 잘림');
+  c.check((await h.waitOpfs('.pinproof/items/001.md', (t) => t.includes('버튼 글자가 잘림'))) !== null, 'capture: 항목을 담음');
+
+  // 미연결이면 복사해도 아무것도 보내지 않는다
+  c.check((await serverBtn.textContent())?.trim() === '서버 연결', 'default-off: 처음에는 미연결');
+  await copy();
+  await panel.waitForTimeout(800);
+  c.check((await handoffs()).total === 0, 'default-off: 연결 전에 복사한 것은 보내지 않음');
+
+  // 연결 창: 보낼 내용 미리보기, 틀린 토큰, http 경고
+  await serverBtn.click();
+  await pop.waitFor();
+  await pop.locator('summary', { hasText: '보내는 내용' }).click();
+  const preview = (await pop.locator('.server-preview pre').textContent()) ?? '';
+  c.check(preview.includes('버튼 글자가 잘림') && !preview.includes('/orders') && !preview.includes('#buy') && !preview.includes('localhost'), 'preview: 미리보기에 메모는 있고 주소 · 선택자는 없음');
+  await pop.getByLabel('서버 주소').fill(host);
+  await pop.getByLabel('토큰').fill('wrong-token-wrong-token-1234');
+  c.check(lanAddress === '127.0.0.1' || (await pop.locator('.cleanup-warn', { hasText: 'http 주소라' }).count()) === 1, 'http-warning: 내 컴퓨터가 아닌 http 주소면 경고');
+  await h.snap('connect-form');
+  await pop.getByRole('button', { name: '연결' }).click();
+  c.check(await until(async () => (await pop.getByRole('alert').textContent())?.includes('토큰이 맞지 않습니다')), 'connect-bad-token: 틀린 토큰은 연결하지 않음');
+
+  await pop.getByLabel('토큰').fill(token);
+  await pop.getByRole('button', { name: '연결' }).click();
+  c.check(await until(async () => (await pop.locator('.server-host').textContent()) === host), 'connect: 맞는 토큰이면 연결되고 주소가 보임');
+  c.check((await serverBtn.getAttribute('data-state')) === 'on', 'connect: 바닥 버튼이 연결 상태');
+  await h.snap('connected');
+  await panel.keyboard.press('Escape');
+
+  // 넘기면 서버에 쌓인다
+  await copy();
+  const sentOk = await until(async () => (await handoffs()).total === 1);
+  if (!sentOk) {
+    h.log(`진단: state=${await serverBtn.getAttribute('data-state')} count=${await panel.locator('.server-count').textContent().catch(() => '-')} notices=${JSON.stringify(await h.notices())}`);
+    h.log(`진단 storage: ${JSON.stringify(await panel.evaluate(() => chrome.storage.local.get(['pinproof.collect', 'pinproof.collectQueue'])))}`.slice(0, 1500));
+  }
+  c.check(sentOk, 'send-copy: 복사하면 서버에 사건 하나가 쌓임');
+  const [first] = (await handoffs()).events;
+  c.check(first?.memo === '버튼 글자가 잘림' && first.via === 'copy' && first.kind === 'element' && first.env === 'local' && first.target?.tag === 'button', `send-copy: 메모 · 넘긴 방법 · 종류 · 대상 (${JSON.stringify(first)?.slice(0, 160)})`);
+  const stored = JSON.stringify(first);
+  c.check(!stored.includes('/orders') && !stored.includes('#buy') && !stored.includes('localhost'), 'send-copy: 주소 · 선택자는 서버에 없음');
+  const md = (await h.readOpfs('.pinproof/items/001.md')) ?? '';
+  c.check(md.includes(`uid: ${first?.uid}`) || md.includes(`uid: "${first?.uid}"`), 'send-copy: 사건의 uid 가 항목 md 의 uid');
+
+  const queueState = await panel.evaluate(() => chrome.storage.local.get('pinproof.collectQueue'));
+  c.check(!queueState['pinproof.collectQueue']?.refused, 'send-copy: 서버가 받지 않은 사건 없음');
+
+  // 서버가 꺼져 있으면 쌓아 두고, 넘기기는 그대로 된다
+  await stopServer();
+  await pick('#total', '합계가 목록과 안 맞음');
+  await copy();
+  c.check(await until(async () => (await panel.locator('.server-count').textContent()) === '1'), 'queue: 서버가 꺼져 있으면 바닥 버튼에 보내지 못한 수');
+  c.check((await h.clipboard()).includes('002.md'), 'queue: 서버가 꺼져도 복사는 됨');
+  c.check((await serverBtn.getAttribute('data-state')) === 'warn', 'queue: 바닥 버튼이 경고 상태');
+  await h.snap('queued');
+  c.check(await startServer(), 'server-restart: 서버를 다시 켬');
+  await serverBtn.click();
+  await pop.getByRole('button', { name: '다시 보내기' }).click();
+  c.check(await until(async () => (await panel.locator('.server-count').count()) === 0), 'retry: [다시 보내기] 로 쌓인 사건을 보냄');
+  c.check(await until(async () => (await handoffs({ query: '합계' })).total === 1), 'retry: 다시 보낸 사건이 서버에 있음');
+
+  // 끄면 그 뒤로는 쌓지도 않는다
+  await pop.getByRole('button', { name: '넘길 때 보내기' }).click();
+  c.check(await until(async () => (await pop.getByRole('button', { name: '넘길 때 보내기' }).getAttribute('aria-pressed')) === 'false'), 'pause: 보내기를 끔');
+  await h.snap('paused');
+  await panel.keyboard.press('Escape');
+  await copy();
+  await panel.waitForTimeout(1000);
+  c.check((await handoffs()).total === 2 && (await panel.locator('.server-count').count()) === 0, 'pause: 끈 뒤에 넘긴 것은 보내지도 쌓지도 않음');
+
+  // 연결 끊기
+  await serverBtn.click();
+  await pop.getByRole('button', { name: '연결 끊기' }).click();
+  c.check(await until(async () => (await serverBtn.textContent())?.trim() === '서버 연결'), 'disconnect: 연결을 끊으면 미연결로');
+  c.check(!((await h.notices()) ?? []).some((n) => n.includes('저장 실패')), 'no-save-failure: 저장 실패 알림 없음');
+  await h.snap('end');
+} catch (e) {
+  c.fail(`예외: ${e.message}`);
+  await h.snap('error').catch(() => {});
+} finally {
+  await h.close();
+  await stopServer().catch(() => {});
+  app.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
+}
+h.log(c.failures ? `${c.failures}개 실패` : '모두 통과');
+process.exitCode = c.failures ? 1 : 0;

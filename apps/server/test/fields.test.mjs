@@ -44,6 +44,10 @@ test('선택 필드는 비워도 된다', () => {
   assert.equal(r.event.via, null);
 });
 
+test('항목 uid 는 확장프로그램이 만드는 형식(36진수 시각-무작위)과 uuid 를 모두 받는다', () => {
+  for (const uid of ['mxvr6cns-b3lmlx', '0f8d7a3a-1111-4222-8333-444455556666']) assert.equal(normalizeEvent(handoff({ uid })).ok, true, uid);
+});
+
 test('id 는 소문자로 맞춘다', () => {
   const r = normalizeEvent(handoff({ id: 'AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE' }));
   assert.equal(r.ok && r.event.id, 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee');
@@ -52,6 +56,7 @@ test('id 는 소문자로 맞춘다', () => {
 for (const [name, overrides, reason] of [
   ['사건 id 가 uuid 가 아님', { id: 'abc' }, 'invalid_id'],
   ['uid 없음', { uid: undefined }, 'invalid_uid'],
+  ['uid 에 다른 글자', { uid: 'a/b c' }, 'invalid_uid'],
   ['설치 id 가 이메일', { installId: 'me@example.com' }, 'invalid_install_id'],
   ['모르는 사건 종류', { type: 'approved' }, 'invalid_type'],
   ['시간대 없는 시각', { at: '2026-12-20T10:42:00' }, 'invalid_at'],

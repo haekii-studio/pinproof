@@ -34,7 +34,7 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 | `PINPROOF_RATE_PER_ADDRESS` · `PINPROOF_RATE_PER_INSTALL` | 1분 동안 주소 하나의 요청 수, 설치 id 하나의 사건 수. 0 이면 제한 없음 |
 | `PINPROOF_TRUST_PROXY` | `1` 이면 앞단 리버스 프록시가 붙인 `X-Forwarded-For` 의 첫 주소로 요청 제한을 셈 |
 
-토큰은 원문과 함께 오가므로, 사내망이라도 https 를 붙인 리버스 프록시 뒤에 두기를 권합니다. http 일 때 확장프로그램이 경고할지는 #73 에서 정합니다.
+토큰은 원문과 함께 오가므로, 사내망이라도 https 를 붙인 리버스 프록시 뒤에 두기를 권합니다. 확장프로그램은 내 컴퓨터가 아닌 http 주소에 연결하면 경고를 보여 줍니다.
 
 ## API
 
@@ -53,7 +53,7 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 {
   "id": "사건 id (uuid, 넘김마다 새로)",
   "type": "handoff",
-  "uid": "항목 md 의 uid",
+  "uid": "항목 md 의 uid (예: mxvr6cns-b3lmlx)",
   "installId": "설치 id (uuid)",
   "at": "2026-12-20T10:42:00+09:00",
   "memo": "메모 원문",
@@ -68,13 +68,13 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 }
 ```
 
-- **필수**: `id` · `uid` · `installId`(uuid), `type`, `at`(시간대가 붙은 ISO 8601), `kind`, `memo`. 나머지는 비워도 됩니다.
+- **필수**: `id` · `installId`(uuid), `uid`(항목 md 의 값, 예: `mxvr6cns-b3lmlx`), `type`, `at`(시간대가 붙은 ISO 8601), `kind`, `memo`. 나머지는 비워도 됩니다.
 - **버리는 필드**: 위에 없는 필드(주소 · HTML · 소스 경로 · 프로젝트 경로 · 스크린샷 등)는 저장하지 않고 버립니다. 요청을 거절하지는 않습니다.
 - **사건 하나가 틀리면**: 그 사건만 `rejected` 에 이유와 함께 돌려주고 나머지는 받습니다. 이유 코드는 `fields.mjs` 의 `normalizeEvent` 가 정합니다. 틀린 사건은 다시 보내도 같으므로 확장프로그램은 재시도하지 않습니다.
 - **글자 수가 상한을 넘으면**: 잘라서 저장하지 않고 받지 않습니다. 원문이 아니게 되기 때문입니다.
 - **중복**: 같은 사건 id 는 한 번만 남고 `duplicate` 로 셉니다. 확장프로그램은 응답을 못 받았으면 같은 사건을 그대로 다시 보내면 됩니다.
 - **요청 전체를 거절하는 경우**: 토큰이 틀리면 401, 본문이 JSON 이 아니거나 `events` 배열이 없으면 400, 본문 · 사건 수가 상한을 넘으면 413, `Content-Type` 이 JSON 이 아니면 415, 요청 제한에 걸리면 429 와 `Retry-After`(초). 429 · 5xx 는 나중에 다시 보내면 받습니다.
-- **CORS**: `chrome-extension://` 출처에만 엽니다. 확장프로그램의 서비스 워커는 호스트 권한으로 CORS 없이 부릅니다.
+- **CORS**: `chrome-extension://` 출처에만 엽니다. 확장프로그램 패널은 서버 주소의 사이트 권한 없이 이 CORS 로 보냅니다([PINProof 서버 연결](../features/server-connect.md)).
 
 ## MCP
 
