@@ -34,7 +34,7 @@ export const MAX_EVENTS_PER_REQUEST = 100;
  * @typedef {object} StoredEvent
  * @property {string} id 사건 id(넘김마다 새로 만듦)
  * @property {string} type
- * @property {string} uid 항목 md 의 uid
+ * @property {string} uid 항목 md 의 uid(uuid 가 아님, 예: mxvr6cns-b3lmlx)
  * @property {string} installId
  * @property {string} at 넘긴 시각
  * @property {string} memo
@@ -51,6 +51,8 @@ export const MAX_EVENTS_PER_REQUEST = 100;
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// 항목 md 의 uid: 지금은 담은 시각(36진수)-무작위(예: mxvr6cns-b3lmlx). 형식이 바뀌어도 받게 글자 · 길이만 본다
+const ITEM_UID = /^[a-z0-9][a-z0-9-]{3,63}$/;
 // 시간대가 붙은 ISO 8601. Z 또는 +09:00 형식
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
 
@@ -65,7 +67,7 @@ export function normalizeEvent(raw) {
 
   const id = lowerUuid(r.id);
   if (!id) return fail('invalid_id');
-  const uid = lowerUuid(r.uid);
+  const uid = typeof r.uid === 'string' && ITEM_UID.test(r.uid.toLowerCase()) ? r.uid.toLowerCase() : null;
   if (!uid) return fail('invalid_uid');
   const installId = lowerUuid(r.installId);
   if (!installId) return fail('invalid_install_id');

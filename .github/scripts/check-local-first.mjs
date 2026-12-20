@@ -15,7 +15,8 @@ const SKIP_FILES = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 
 /** 외부로 데이터를 보낼 수 있는 호출 */
 const PATTERNS = [
-  { name: 'fetch', re: /\bfetch\s*\(/ },
+  // 호출뿐 아니라 값으로 넘기는 것(doFetch = fetch)도 잡는다
+  { name: 'fetch', re: /\bfetch\b(?!-)/ },
   { name: 'XMLHttpRequest', re: /\bXMLHttpRequest\b/ },
   { name: 'sendBeacon', re: /\bsendBeacon\b/ },
   { name: 'WebSocket', re: /\bnew\s+WebSocket\b/ },
@@ -24,7 +25,18 @@ const PATTERNS = [
 ];
 
 /** 허용 목록: 외부로 보내지 않는다는 것을 확인한 자리. 새로 넣을 때 이유를 한 줄로 적는다 */
-const ALLOW = [];
+const ALLOW = [
+  {
+    file: 'apps/extension/lib/sourcemap.ts',
+    pattern: 'fetch',
+    reason: '담는 페이지가 이미 불러온 모듈 파일과 그 소스맵을 같은 주소에서 다시 읽기만 한다(GET). 사용자의 데이터를 보내지 않는다',
+  },
+  {
+    file: 'apps/extension/lib/collect.ts',
+    pattern: 'fetch',
+    reason: '넘긴 항목의 원문을 사용자가 주소와 토큰을 넣어 연결한 자기 PINProof 서버로만 보낸다. 기본은 미연결(docs/decisions/collection.md)',
+  },
+];
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {

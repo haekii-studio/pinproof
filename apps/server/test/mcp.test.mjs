@@ -13,7 +13,7 @@ const stored = (o) => /** @type {any} */ (normalizeEvent(handoff(o))).event;
 /** 반려 뒤 다시 넘긴 항목 하나와 다른 항목 둘을 넣은 DB */
 function seeded() {
   const store = openDb(':memory:');
-  const uid = randomUUID();
+  const uid = `${Date.now().toString(36)}-abc123`;
   store.insertEvents([stored({ uid, memo: '합계가 목록과 안 맞음', at: '2026-12-01T10:00:00+09:00' })], '2026-12-01T01:00:00.000Z');
   store.insertEvents(
     [stored({ uid, memo: '합계가 아직도 안 맞음', at: '2026-12-02T10:00:00+09:00', previousRejection: { type: 'unchanged', memo: '삭제 행이 그대로 더해짐' } })],

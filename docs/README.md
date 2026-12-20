@@ -47,6 +47,7 @@ PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 | [요소 · 텍스트 · 영역 담기](features/capture-page.md) | 페이지 툴바, 팝오버 메모, 번호 마커 |
 | [저장하는 동안의 패널](features/saving.md) | 저장 중 버튼 · 스피너, 저장 대기 상자 |
 | [카테고리](features/categories.md) | 만들기 · 고르기 · 이름 바꾸기 · 삭제, 항목 옮기기 |
+| [PINProof 서버 연결](features/server-connect.md) | 서버 주소 · 토큰으로 연결, 넘길 때 원문 보내기, 쌓아 두고 다시 보내기 |
 | [넘기기, 검수, 보관](features/handoff-archive.md) | 프롬프트 복사와 넘김 표시, 검수, 보관, 되돌리기 |
 | [에이전트 연결과 보내기](features/agent-link.md) | 에이전트 연결, 복사 · 보내기 아이콘, 요청과 처리 알림 |
 

@@ -45,4 +45,5 @@ PINProof 의 사용자 기능마다 기대 동작과 검증 방법을 적은 정
 | [saving.md](./saving.md) | 저장하는 동안 꺼지는 버튼과 스피너, 저장에 실패했거나 끝나지 못한 자료의 저장 대기 상자 | `journeys/saving.mjs` 로 끝까지 돌려 통과함 |
 | [categories.md](./categories.md) | 카테고리 만들기 · 고르기 · 이름 바꾸기 · 삭제, 항목 옮기기 | 아직 없음. run.mjs 의 카테고리 구역에서 통과 |
 | [agent-link.md](./agent-link.md) | 에이전트 연결(러너 등록 · 폴더 연결 · [에이전트 연결]), 복사 · 보내기 아이콘, 요청 파일과 처리 알림 | `journeys/agent-link.mjs` 로 끝까지 돌려 통과함(보내기 뒤 처리는 대역) |
+| [server-connect.md](./server-connect.md) | PINProof 서버 연결(주소 · 토큰 · 보낼 내용 미리보기), 넘길 때 보내기, 쌓아 두고 다시 보내기, 끄기 · 끊기 | `journeys/server-connect.mjs` 로 실제 서버까지 끝까지 돌려 통과함 |
 | [handoff-archive.md](./handoff-archive.md) | 프롬프트 복사와 넘김 표시, 완료 항목의 검수와 보관, 되돌리기 | `review.mjs`(검수). 복사와 되돌리기는 run.mjs 의 프롬프트 · 검수 구역 |

@@ -5,7 +5,7 @@ export function handoff(overrides = {}) {
   return {
     id: randomUUID(),
     type: 'handoff',
-    uid: randomUUID(),
+    uid: `${Date.now().toString(36)}-${randomUUID().slice(0, 6)}`,
     installId: '11111111-2222-4333-8444-555555555555',
     at: '2026-12-20T10:42:00+09:00',
     memo: '합계가 목록과 안 맞음. 삭제한 행이 아직 더해지는 것 같음',

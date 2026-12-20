@@ -7,6 +7,8 @@ import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, prog
 import { needsNote, REJECT_TYPES, RejectType } from '@/lib/review';
 import { BuildCommit, versionLabel } from '@/lib/version';
 import { ItemView, PanelModel, usePinProof } from './usePinProof';
+import { CONNECT_ERROR_TEXT, QUEUE_ERROR_TEXT, type ConnectError } from './useCollect';
+import { isInsecureHost, normalizeHost } from '@/lib/collect';
 
 /** wxt.config.ts 가 빌드할 때 넣는 값 */
 declare const __BUILD_COMMIT__: BuildCommit;
@@ -114,6 +116,8 @@ export function App() {
       )}
       <footer className="panel-end">
         <PanelVersion />
+        <div className="end-actions">
+          <ServerConnect bn={bn} />
         {bn.connection === 'granted' && bn.runnerInstalled && bn.runnerLinked && (
           <span className="chip send-target">
             <select aria-label="보내는 곳" title="[보내기] 로 처리할 곳" value={bn.sendTarget} onChange={(e) => bn.setSendTarget(e.target.value as SendTarget)}>
@@ -131,6 +135,7 @@ export function App() {
             에이전트 연결
           </button>
         )}
+        </div>
       </footer>
       <PanelPaste bn={bn} />
     </div>
@@ -261,6 +266,130 @@ function RejectForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () 
 }
 
 /** 지금 쓰는 빌드를 구분하는 줄. 연결 상태와 관계없이 패널 맨 아래에 둔다 */
+/**
+ * PINProof 서버 연결(docs/decisions/collection.md). 기본은 미연결이고, 주소와 토큰을 넣어 연결하면
+ * 넘길 때 항목의 원문을 그 서버로만 보낸다. 연결하기 전에 지금 항목으로 만든 보낼 내용을 보여 준다
+ */
+function ServerConnect({ bn }: { bn: PanelModel }) {
+  const c = bn.collect;
+  const [open, setOpen] = useState(false);
+  const [host, setHost] = useState('');
+  const [token, setToken] = useState('');
+  const [error, setError] = useState<ConnectError | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = (focusTrigger = false) => {
+    setOpen(false);
+    setError(null);
+    setToken('');
+    if (focusTrigger) trigger.current?.focus();
+  };
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close(true);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const err = await c.connect(host, token);
+    setError(err);
+    if (!err) setToken('');
+  };
+  const disconnect = async () => {
+    if (c.queued && !confirm(`보내지 못한 ${c.queued}건을 버리고 연결을 끊을까요?`)) return;
+    await c.disconnect();
+  };
+  const typed = normalizeHost(host);
+  const insecure = (target: string | null) => !!target && isInsecureHost(target);
+  const preview = open && !c.connected ? bn.collectPreview() : null;
+  const state = !c.connected ? 'off' : !c.enabled ? 'paused' : c.queueError ? 'warn' : 'on';
+
+  return (
+    <div className="server" ref={root}>
+      <button
+        ref={trigger}
+        className="btn ghost server-btn"
+        data-state={state}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={c.connected ? c.host : '넘긴 항목의 원문을 내 PINProof 서버로 보냅니다'}
+        onClick={() => (open ? close() : setOpen(true))}
+      >
+        {c.connected ? '서버' : '서버 연결'}
+        {c.queued > 0 && <span className="server-count">{c.queued}</span>}
+      </button>
+      {open && (
+        <div className="cleanup-pop server-pop" role="dialog" aria-label="PINProof 서버">
+          <div className="cleanup-title">{BRAND} 서버</div>
+          {c.connected ? (
+            <>
+              <code className="server-host">{c.host}</code>
+              {insecure(c.host) && <p className="cleanup-warn">http 주소라 토큰과 원문이 암호화되지 않습니다.</p>}
+              <button className="chip server-toggle" aria-pressed={c.enabled} onClick={() => void c.setEnabled(!c.enabled)}>
+                넘길 때 보내기
+              </button>
+              {c.queued > 0 && (
+                <div className="server-queue">
+                  <p className="cleanup-note">
+                    보내지 못한 {c.queued}건{c.queueError ? ` · ${QUEUE_ERROR_TEXT[c.queueError]}` : ''}
+                  </p>
+                  {c.enabled && (
+                    <button className="btn ghost" onClick={() => void c.flush()}>
+                      다시 보내기
+                    </button>
+                  )}
+                </div>
+              )}
+              {c.refused > 0 && <p className="cleanup-note">서버가 받지 않은 {c.refused}건</p>}
+              <button className="btn ghost" onClick={() => void disconnect()}>
+                연결 끊기
+              </button>
+            </>
+          ) : (
+            <form className="server-form" onSubmit={(e) => void submit(e)}>
+              <input
+                className="cat-input"
+                aria-label="서버 주소"
+                placeholder="http://서버:8787"
+                value={host}
+                autoFocus
+                onChange={(e) => setHost(e.target.value)}
+                spellCheck={false}
+              />
+              <input className="cat-input" aria-label="토큰" placeholder="토큰" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
+              {insecure(typed) && <p className="cleanup-warn">http 주소라 토큰과 원문이 암호화되지 않습니다.</p>}
+              {error && <p className="cleanup-warn" role="alert">{CONNECT_ERROR_TEXT[error]}</p>}
+              {preview && (
+                <details className="server-preview">
+                  <summary>보내는 내용</summary>
+                  <pre>{JSON.stringify(preview, null, 2)}</pre>
+                </details>
+              )}
+              <button className="btn" type="submit" disabled={c.checking || !host.trim() || !token.trim()} aria-busy={c.checking}>
+                연결
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PanelVersion() {
   return <p className="version">버전 {versionLabel(chrome.runtime.getManifest().version, __BUILD_COMMIT__)}</p>;
 }
