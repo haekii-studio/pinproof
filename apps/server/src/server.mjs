@@ -1,0 +1,237 @@
+// PINProof 서버의 HTTP 처리. 확장프로그램이 넘길 때 보낸 사건을 받아 DB 에 쌓는다.
+// 경로와 응답 형식은 docs/architecture/server.md 에 있다.
+
+import { createServer as createHttpServer } from 'node:http';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { normalizeEvent, MAX_EVENTS_PER_REQUEST } from './fields.mjs';
+import { createLimiter } from './rate-limit.mjs';
+import { SCHEMA_VERSION } from './db.mjs';
+
+export const DEFAULT_LIMITS = {
+  /** 요청 본문 상한(바이트) */
+  maxBodyBytes: 1024 * 1024,
+  /** 주소 하나가 창 안에 보낼 수 있는 요청 수 */
+  requestsPerAddress: 120,
+  /** 설치 id 하나가 창 안에 보낼 수 있는 사건 수 */
+  eventsPerInstall: 600,
+  windowMs: 60_000,
+};
+
+/**
+ * @typedef {object} AppOptions
+ * @property {import('./db.mjs').Store} store
+ * @property {string} token
+ * @property {string} version
+ * @property {Partial<typeof DEFAULT_LIMITS>} [limits]
+ * @property {boolean} [trustProxy] 앞에 리버스 프록시가 있으면 X-Forwarded-For 의 첫 주소를 쓴다
+ * @property {() => number} [now]
+ * @property {(line: string) => void} [log]
+ */
+
+/** @param {AppOptions} options */
+export function createApp({ store, token, version, limits = {}, trustProxy = false, now = Date.now, log = () => {} }) {
+  const l = { ...DEFAULT_LIMITS, ...limits };
+  const byAddress = createLimiter({ limit: l.requestsPerAddress, windowMs: l.windowMs, now });
+  const byInstall = createLimiter({ limit: l.eventsPerInstall, windowMs: l.windowMs, now });
+  const tokenHash = sha256(token);
+
+  /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
+  async function handle(req, res) {
+    cors(req, res);
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    if (req.method === 'OPTIONS') return send(res, 204);
+    if (path === '/health' && req.method === 'GET') {
+      return send(res, 200, { ok: true, version, schema: SCHEMA_VERSION });
+    }
+
+    const address = clientAddress(req);
+    const limited = byAddress.check(address);
+    if (!limited.ok) return tooMany(res, limited.retryAfter);
+    byAddress.take(address);
+
+    if (!authorized(req)) {
+      res.setHeader('WWW-Authenticate', 'Bearer');
+      return send(res, 401, { error: 'unauthorized' });
+    }
+
+    if (path === '/v1/events') {
+      if (req.method !== 'POST') return methodNotAllowed(res, 'POST');
+      return receiveEvents(req, res);
+    }
+    const install = /^\/v1\/installs\/([^/]+)$/.exec(path);
+    if (install) {
+      if (req.method !== 'DELETE') return methodNotAllowed(res, 'DELETE');
+      const id = decodeURIComponent(install[1]).toLowerCase();
+      if (!/^[0-9a-f-]{36}$/.test(id)) return send(res, 400, { error: 'invalid_install_id' });
+      const deleted = store.deleteInstall(id);
+      log(`설치 ${id} 의 사건 ${deleted}건을 지웠습니다`);
+      return send(res, 200, { deleted });
+    }
+    return send(res, 404, { error: 'not_found' });
+  }
+
+  /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
+  async function receiveEvents(req, res) {
+    const type = String(req.headers['content-type'] ?? '');
+    if (!/^application\/json\b/i.test(type)) return send(res, 415, { error: 'unsupported_media_type' });
+
+    const declared = Number(req.headers['content-length'] ?? 0);
+    if (declared > l.maxBodyBytes) return tooLarge(req, res);
+    const body = await readBody(req, l.maxBodyBytes);
+    if (body === null) return tooLarge(req, res);
+
+    /** @type {unknown} */
+    let parsed;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return send(res, 400, { error: 'invalid_json' });
+    }
+    const events = parsed && typeof parsed === 'object' ? /** @type {{ events?: unknown }} */ (parsed).events : undefined;
+    if (!Array.isArray(events)) return send(res, 400, { error: 'invalid_body' });
+    if (events.length > MAX_EVENTS_PER_REQUEST) {
+      return send(res, 413, { error: 'too_many_events', max: MAX_EVENTS_PER_REQUEST });
+    }
+
+    /** @type {import('./fields.mjs').StoredEvent[]} */
+    const valid = [];
+    /** @type {{ index: number, id?: string, reason: string }[]} */
+    const rejected = [];
+    events.forEach((raw, index) => {
+      const r = normalizeEvent(raw);
+      if (r.ok) valid.push(r.event);
+      else rejected.push({ index, ...(typeof raw?.id === 'string' ? { id: raw.id } : {}), reason: r.reason });
+    });
+
+    /** @type {Map<string, number>} */
+    const perInstall = new Map();
+    for (const e of valid) perInstall.set(e.installId, (perInstall.get(e.installId) ?? 0) + 1);
+    for (const [id, n] of perInstall) {
+      const r = byInstall.check(id, n);
+      if (!r.ok) return tooMany(res, r.retryAfter);
+    }
+    for (const [id, n] of perInstall) byInstall.take(id, n);
+
+    const { accepted, duplicate } = valid.length
+      ? store.insertEvents(valid, new Date(now()).toISOString())
+      : { accepted: 0, duplicate: 0 };
+    return send(res, 200, { accepted, duplicate, rejected });
+  }
+
+  /** @param {import('node:http').IncomingMessage} req */
+  function authorized(req) {
+    const header = String(req.headers.authorization ?? '');
+    const m = /^Bearer\s+(.+)$/i.exec(header);
+    if (!m) return false;
+    return timingSafeEqual(sha256(m[1].trim()), tokenHash);
+  }
+
+  /** @param {import('node:http').IncomingMessage} req */
+  function clientAddress(req) {
+    if (trustProxy) {
+      const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+      if (forwarded) return forwarded;
+    }
+    return req.socket.remoteAddress ?? 'unknown';
+  }
+
+  /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
+  function tooLarge(req, res) {
+    res.setHeader('Connection', 'close');
+    send(res, 413, { error: 'body_too_large', max: l.maxBodyBytes });
+    req.resume();
+  }
+
+  return handle;
+}
+
+/** @param {AppOptions & { onError?: (err: unknown) => void }} options */
+export function createServer(options) {
+  const handle = createApp(options);
+  const onError = options.onError ?? ((err) => console.error(err));
+  return createHttpServer((req, res) => {
+    handle(req, res).catch((err) => {
+      onError(err);
+      if (!res.headersSent) send(res, 500, { error: 'internal' });
+      else res.end();
+    });
+  });
+}
+
+/**
+ * 본문을 읽는다. 상한을 넘으면 null
+ * @param {import('node:http').IncomingMessage} req
+ * @param {number} max
+ * @returns {Promise<string | null>}
+ */
+function readBody(req, max) {
+  return new Promise((resolve, reject) => {
+    /** @type {Buffer[]} */
+    const chunks = [];
+    let size = 0;
+    let over = false;
+    req.on('data', (/** @type {Buffer} */ chunk) => {
+      if (over) return;
+      size += chunk.length;
+      if (size > max) {
+        over = true;
+        chunks.length = 0;
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(over ? null : Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+/**
+ * 확장프로그램 화면에서 부르는 경우를 위해 chrome-extension 출처만 허용한다.
+ * 서비스 워커는 호스트 권한으로 CORS 없이도 부를 수 있다.
+ * @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res
+ */
+function cors(req, res) {
+  const origin = String(req.headers.origin ?? '');
+  if (!/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) return;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Max-Age', '600');
+}
+
+/** @param {import('node:http').ServerResponse} res @param {number} retryAfter */
+function tooMany(res, retryAfter) {
+  res.setHeader('Retry-After', String(retryAfter));
+  send(res, 429, { error: 'rate_limited', retryAfter });
+}
+
+/** @param {import('node:http').ServerResponse} res @param {string} allow */
+function methodNotAllowed(res, allow) {
+  res.setHeader('Allow', allow);
+  send(res, 405, { error: 'method_not_allowed' });
+}
+
+/** @param {import('node:http').ServerResponse} res @param {number} status @param {unknown} [body] */
+function send(res, status, body) {
+  if (body === undefined) {
+    res.writeHead(status);
+    res.end();
+    return;
+  }
+  const text = JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(text),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(text);
+}
+
+/** @param {string} s */
+function sha256(s) {
+  return createHash('sha256').update(s).digest();
+}

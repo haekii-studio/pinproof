@@ -11,6 +11,7 @@
 | `apps/extension` | WXT + React 19 + TypeScript 기반 PINProof Chrome 확장프로그램 |
 | `apps/web` | 소개(온보딩) 페이지와 PINProof Archive (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD) |
 | `apps/runner` | 패널의 [보내기] 를 받아 고른 에이전트를 내 컴퓨터에서 실행하는 러너 (의존성 없는 Node 스크립트, 시제품) |
+| `apps/server` | 넘긴 항목의 원문을 받아 쌓는 셀프호스팅 PINProof 서버 (의존성 없는 Node 스크립트 + `node:sqlite`, 2단계) |
 | `packages/shared` | `.pinproof/` 도메인 타입, 마크다운 파서·렌더러, 무채색 디자인 토큰(`tokens.css`), `Paperlogy` 폰트 자산 |
 
 ## 문서
@@ -61,6 +62,7 @@ npm run check:local-first     # 외부 전송 코드 검사 (허용 목록 밖�
 npm run check:docs            # 문서 링크 · 경로 · 틀 검사
 npm run rename:brand -- <새 이름>  # 제품 이름 바꾸기 (--dry-run 으로 먼저 확인)
 npm run runner -- install-host  # 러너를 Chrome 에 등록 (update-pinproof 가 함께 함)
+npm run server                # PINProof 서버 켜기 (처음이면 토큰을 만들어 보여 줌)
 ```
 
 ## 프로젝트 규칙
