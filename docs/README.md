@@ -36,6 +36,7 @@ PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 | [기여 흐름](guides/contributing.md) | 이슈 · 브랜치 · 커밋 · PR 규칙과 병합까지 |
 | [새 버전 내기](guides/release.md) | 확장프로그램 · 소개 페이지 · PINProof Archive · PINProof 서버의 버전 기준과 내는 시점, 태그 순서, 실패했을 때 |
 | [PINProof 서버 설치 · 갱신 · 백업](guides/server.md) | Docker 로 서버 띄우기(레지스트리 · 폐쇄망 이미지 파일 · 소스 빌드), 갱신, 백업과 되살리기, 다른 장비로 옮기기 |
+| [PINProof 서버 직접 확인하기](guides/server-manual-test.md) | 사람이 처음부터 끝까지 따라 하는 확인 순서: feature/server 빌드, Docker 로 띄우기, 연결 · 넘기기 · MCP 조회, 꺼짐과 다시 보내기, 백업 · 되살리기 |
 | [제품 이름 바꾸기](guides/rename-brand.md) | 이름 상수와 한 번에 바꾸는 스크립트, 바꾸지 않는 식별자 |
 
 ## 기능 (`features/`)
