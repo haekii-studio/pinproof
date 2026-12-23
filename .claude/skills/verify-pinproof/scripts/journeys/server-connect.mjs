@@ -109,6 +109,14 @@ try {
   await pop.locator('summary', { hasText: '보내는 내용' }).click();
   const preview = (await pop.locator('.server-preview pre').textContent()) ?? '';
   c.check(preview.includes('버튼 글자가 잘림') && !preview.includes('/orders') && !preview.includes('#buy') && !preview.includes('localhost'), 'preview: 미리보기에 메모는 있고 주소 · 선택자는 없음');
+  c.check((await pop.getByLabel('서버 주소').inputValue()) === 'http://localhost:8787', 'default-host: 주소에 내 컴퓨터의 서버가 채워져 있음');
+  await panel.evaluate(() => navigator.clipboard.writeText(''));
+  await pop.getByRole('button', { name: '명령어 복사' }).click();
+  const guide = pop.locator('.server-command');
+  await guide.waitFor();
+  c.check((await h.clipboard()) === 'docker exec pinproof-server-1 pinproof-server token', 'token-command: 토큰을 보는 명령어를 복사');
+  c.check((await guide.textContent())?.includes('docker ps') ?? false, 'token-command: 컨테이너 이름 자리에 넣을 값을 알려 줌');
+  await h.snap('token-command');
   await pop.getByLabel('서버 주소').fill(host);
   await pop.getByLabel('토큰').fill('wrong-token-wrong-token-1234');
   c.check(lanAddress === '127.0.0.1' || (await pop.locator('.cleanup-warn', { hasText: 'http 주소라' }).count()) === 1, 'http-warning: 내 컴퓨터가 아닌 http 주소면 경고');
