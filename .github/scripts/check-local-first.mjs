@@ -36,6 +36,11 @@ const ALLOW = [
     pattern: 'fetch',
     reason: '넘긴 항목의 원문을 사용자가 주소와 토큰을 넣어 연결한 자기 PINProof 서버로만 보낸다. 기본은 미연결(docs/decisions/collection.md)',
   },
+  {
+    file: 'apps/server/src/viewer.html',
+    pattern: 'fetch',
+    reason: 'PINProof 서버의 목록 화면이 자기를 준 그 서버에서 쌓인 사건을 읽기만 한다(GET). CSP connect-src 로 다른 주소를 막는다',
+  },
 ];
 
 function* walk(dir) {

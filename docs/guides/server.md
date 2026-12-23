@@ -41,6 +41,8 @@ Docker 와 Docker Compose(v2.24 이상)가 필요합니다. 서버 장비에 폴
 6. 확장프로그램 패널 아래의 서버 버튼에서 서버 주소(`http://<서버 장비 주소>:8787`)와 토큰을 넣어 연결합니다. 주소가 내 컴퓨터가 아니고 https 가 아니면 경고가 나옵니다. 사내망이라도 https 를 붙인 리버스 프록시 뒤에 두기를 권합니다
 7. 에이전트에 MCP 를 연결합니다. 명령은 [PINProof 서버](../architecture/server.md)의 "MCP" 에 있습니다
 
+쌓인 항목은 브라우저로 서버 주소(`http://<서버 장비 주소>:8787`)를 열고 토큰을 넣으면 표로 봅니다.
+
 상태는 `docker compose ps` 의 `healthy`, 로그는 `docker compose logs server` 로 봅니다.
 
 ### 레지스트리 이미지를 받지 못할 때

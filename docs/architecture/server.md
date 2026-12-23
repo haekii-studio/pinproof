@@ -4,9 +4,9 @@ PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우�
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | 실행 `apps/server/bin/pinproof-server.mjs` · HTTP `apps/server/src/server.mjs` · 필드 검사 `apps/server/src/fields.mjs` · DB `apps/server/src/db.mjs` · 설정과 토큰 `apps/server/src/config.mjs` · 요청 제한 `apps/server/src/rate-limit.mjs` · MCP `apps/server/src/mcp.mjs` · 이미지 `apps/server/Dockerfile` · `apps/server/compose.yaml` |
+| 관련 코드 | 실행 `apps/server/bin/pinproof-server.mjs` · HTTP `apps/server/src/server.mjs` · 필드 검사 `apps/server/src/fields.mjs` · DB `apps/server/src/db.mjs` · 설정과 토큰 `apps/server/src/config.mjs` · 요청 제한 `apps/server/src/rate-limit.mjs` · MCP `apps/server/src/mcp.mjs` · 목록 화면 `apps/server/src/viewer.mjs` · `apps/server/src/viewer.html` · 이미지 `apps/server/Dockerfile` · `apps/server/compose.yaml` |
 | 값의 정본 | 받는 필드 · 코드값 · 글자 수 상한 · 한 요청의 사건 수: `apps/server/src/fields.mjs`(무엇을 받을지는 [넘긴 항목의 원문 수집](../decisions/collection.md) 결정 1). 본문 상한 · 요청 제한 기본값: `apps/server/src/server.mjs` 의 `DEFAULT_LIMITS`. 환경 변수와 기본 포트 · 파일 이름: `apps/server/src/config.mjs`. 스키마: `apps/server/src/db.mjs` 의 `MIGRATIONS`. MCP 도구 · 지원 버전 · 한 번에 돌려주는 수: `apps/server/src/mcp.mjs` 의 `TOOLS` · `PROTOCOL_VERSIONS` · `MAX_LIMIT`, 세기 도구로 묶을 수 있는 열: `db.mjs` 의 `GROUP_COLUMNS` |
-| 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수), `apps/server/test/mcp.test.mjs`(도구 · 거르기 · HTTP). `npm test` 에 들어 있음 |
+| 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답 · 목록 화면), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수), `apps/server/test/mcp.test.mjs`(도구 · 거르기 · HTTP). `npm test` 에 들어 있음 |
 
 결정 이유와 고려했다가 뺀 방식은 [넘긴 항목의 원문 수집](../decisions/collection.md)에 있습니다.
 
@@ -40,12 +40,14 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 
 ## API
 
-`/health` 말고는 모두 `Authorization: Bearer <토큰>` 이 필요합니다. 응답은 JSON 입니다.
+`/health` 와 목록 화면의 파일(`/` · `/fonts/…`) 말고는 모두 `Authorization: Bearer <토큰>` 이 필요합니다. 응답은 목록 화면의 파일을 빼면 JSON 입니다.
 
 | 경로 | 하는 일 | 응답 |
 | --- | --- | --- |
 | `GET /health` | 살아 있는지, 서버 버전과 스키마 버전 | `{ ok, version, schema }` |
 | `POST /mcp` | 에이전트가 읽는 MCP(아래 "MCP") | JSON-RPC 응답 |
+| `GET /` | 쌓인 넘김을 표로 보는 화면(아래 "목록 화면"). 토큰 없이 열리고 데이터는 들어 있지 않음 | HTML |
+| `GET /v1/events` | 목록 화면이 읽는 사건 한 쪽(새것부터). `query` · `category` · `limit` · `offset` 으로 거르고 나눔 | `{ total, offset, events, categories }` |
 | `POST /v1/events` | 사건을 받아 쌓음. 본문은 `{ "events": [사건, …] }` | `{ accepted, duplicate, rejected: [{ index, id, reason }] }` |
 | `DELETE /v1/installs/<설치 id>` | 그 설치 id 로 받은 사건을 모두 지움 | `{ deleted }` |
 
@@ -77,6 +79,14 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 - **중복**: 같은 사건 id 는 한 번만 남고 `duplicate` 로 셉니다. 확장프로그램은 응답을 못 받았으면 같은 사건을 그대로 다시 보내면 됩니다.
 - **요청 전체를 거절하는 경우**: 토큰이 틀리면 401, 본문이 JSON 이 아니거나 `events` 배열이 없으면 400, 본문 · 사건 수가 상한을 넘으면 413, `Content-Type` 이 JSON 이 아니면 415, 요청 제한에 걸리면 429 와 `Retry-After`(초). 429 · 5xx 는 나중에 다시 보내면 받습니다.
 - **CORS**: `chrome-extension://` 출처에만 엽니다. 확장프로그램 패널은 서버 주소의 사이트 권한 없이 이 CORS 로 보냅니다([PINProof 서버 연결](../features/server-connect.md)).
+
+## 목록 화면
+
+브라우저로 서버 주소(예: `http://localhost:8787`)를 열고 토큰을 넣으면 `events` 테이블에 쌓인 넘김이 새것부터 표로 보입니다. 낱말과 카테고리로 거르고, 받은 시각을 누르면 그 줄의 모든 열을 봅니다. 화면이 보이는 동안 새로 온 사건을 스스로 다시 읽습니다.
+
+- **읽기 전용**: 고치거나 지우는 기능은 없습니다. 분류 · 패턴 화면은 [결정 3](../decisions/collection.md)대로 MCP 실험 뒤에 정합니다.
+- **토큰**: 확장프로그램에 넣는 것과 같습니다. 그 탭의 `sessionStorage` 에만 두어 탭을 닫거나 [잠그기] 를 누르면 지워집니다.
+- **파일**: `apps/server/src/viewer.html` 하나와 `packages/shared` 의 디자인 토큰 · 글꼴입니다. 외부 주소를 부르지 않아 폐쇄망에서도 그대로 보이고, CSP 로 다른 주소 호출과 다른 페이지에 끼워 넣기를 막습니다. 받은 글은 HTML 로 해석하지 않고 글자로만 넣습니다.
 
 ## MCP
 
@@ -111,7 +121,7 @@ claude mcp add --transport http pinproof <서버 주소>/mcp --header "Authoriza
 
 | 위험 | 막는 방법 |
 | --- | --- |
-| 토큰 없이 보내거나 읽음 | `/health` 말고는 모두 토큰 확인. 비교는 고정 시간(`timingSafeEqual`) |
+| 토큰 없이 보내거나 읽음 | `/health` 와 데이터가 없는 목록 화면의 파일 말고는 모두 토큰 확인. 비교는 고정 시간(`timingSafeEqual`) |
 | 토큰 맞히기 · 폭주 | 주소별 요청 수 제한(토큰이 틀린 요청도 셈), 설치 id 별 사건 수 제한 |
 | 큰 본문으로 메모리 채우기 | 본문 상한을 넘으면 읽기를 멈추고 413 |
 | 보내지 않기로 한 정보가 쌓임 | 정해진 필드만 골라 저장하고 나머지는 버림 |

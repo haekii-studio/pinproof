@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{BRAND}} 서버</title>
+<style>
+@font-face { font-family: 'Paperlogy'; font-weight: 400; font-display: swap; src: url('/fonts/Paperlogy-4Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Paperlogy'; font-weight: 600; font-display: swap; src: url('/fonts/Paperlogy-6SemiBold.woff2') format('woff2'); }
+{{TOKENS}}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--color-bg); color: var(--color-ink); font: var(--text-body)/1.55 var(--font-sans); }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 40px; }
+h1 { margin: 0; font-size: 18px; font-weight: 600; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+#total { margin-right: auto; color: var(--color-ink-soft); }
+input, select, button { height: 32px; padding: 0 10px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-ink); font: inherit; }
+button { font-weight: 600; cursor: pointer; }
+button:disabled { color: var(--color-ink-faint); cursor: default; }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 1px; }
+#login { display: flex; flex-direction: column; gap: 10px; width: min(320px, 100%); margin: 18vh auto 0; padding: 20px; border: 1px solid var(--color-line); border-radius: var(--radius-paper); background: var(--color-surface); }
+[role="alert"] { margin: 0; font-weight: 600; }
+.wrap { overflow-x: auto; border: 1px solid var(--color-line); border-radius: var(--radius-paper); background: var(--color-surface); }
+table { width: 100%; min-width: 860px; border-collapse: collapse; }
+th, td { padding: 9px 12px; border-bottom: 1px solid var(--color-line); text-align: left; vertical-align: top; }
+tbody tr:last-child > td { border-bottom: 0; }
+th { color: var(--color-ink-soft); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+td { overflow-wrap: anywhere; white-space: pre-wrap; }
+td.tight { white-space: nowrap; }
+td.memo { min-width: 240px; }
+.open { height: auto; padding: 0; border: 0; background: none; font-weight: 400; font-variant-numeric: tabular-nums; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--color-line-strong); }
+tr.detail > td { background: var(--color-wash); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+dt { color: var(--color-ink-soft); font-family: var(--font-mono); font-size: 12px; }
+dd { margin: 0; }
+#empty { padding: 48px 16px; text-align: center; color: var(--color-ink-soft); }
+nav { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <form id="login" hidden>
+    <h1>{{BRAND}} 서버</h1>
+    <input id="token" type="password" aria-label="토큰" placeholder="토큰" autocomplete="off" required>
+    <p id="login-error" role="alert" hidden></p>
+    <button>열기</button>
+  </form>
+  <section id="list" hidden>
+    <header>
+      <h1>{{BRAND}} 서버</h1>
+      <span id="total" aria-live="polite"></span>
+      <input id="query" type="search" aria-label="검색" placeholder="검색">
+      <select id="category" aria-label="카테고리"></select>
+      <button id="logout" type="button">잠그기</button>
+    </header>
+    <p id="error" role="alert" hidden></p>
+    <div class="wrap">
+      <table>
+        <thead><tr><th>받은 시각</th><th>카테고리</th><th>메모</th><th>기대</th><th>대상</th><th>반려</th><th>넘긴 방법</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="empty" hidden></div>
+    </div>
+    <nav id="pages" aria-label="쪽"><button id="prev" type="button">이전</button><span id="page"></span><button id="next" type="button">다음</button></nav>
+  </section>
+</main>
+<script>
+// 쌓인 넘김을 보기만 한다. 같은 서버의 GET /v1/events 를 토큰으로 읽고, 받은 글은 모두 textContent 로만 넣는다.
+const KEY = 'pinproof.token';
+const LIMIT = 50;
+const REFRESH_MS = 5000;
+const VIA = { copy: '프롬프트 복사', background: '백그라운드', terminal: '터미널', desktop: 'Claude 앱' };
+const REJECTION = { unchanged: '그대로임', 'changed-differently': '다르게 바뀜', 'broke-elsewhere': '다른 곳이 깨짐', other: '기타' };
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, className) => {
+  const node = document.createElement(tag);
+  if (text !== undefined && text !== null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+};
+const time = (iso) => new Date(iso).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'medium' });
+let token = sessionStorage.getItem(KEY) ?? '';
+let offset = 0;
+let opened = null; // 펼친 사건 id
+let shown = ''; // 마지막으로 그린 응답. 같으면 다시 그리지 않는다
+let turn = 0; // 늦게 온 앞선 응답을 버린다
+
+function lock(message) {
+  turn++;
+  token = '';
+  shown = '';
+  opened = null;
+  offset = 0;
+  sessionStorage.removeItem(KEY);
+  $('rows').replaceChildren();
+  $('query').value = '';
+  $('category').replaceChildren();
+  $('list').hidden = true;
+  $('login').hidden = false;
+  $('login-error').hidden = !message;
+  $('login-error').textContent = message ?? '';
+  $('token').value = '';
+  $('token').focus();
+}
+
+async function load() {
+  if (!token) return;
+  const mine = ++turn;
+  const params = new URLSearchParams({ limit: String(LIMIT), offset: String(offset) });
+  if ($('query').value.trim()) params.set('query', $('query').value.trim());
+  if ($('category').value) params.set('category', $('category').value);
+  let data;
+  try {
+    const res = await fetch(`/v1/events?${params}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (mine !== turn) return;
+    if (res.status === 401) return lock('토큰이 맞지 않습니다');
+    if (!res.ok) throw new Error(res.status === 429 ? '요청이 많아 잠시 뒤에 다시 읽습니다' : `목록을 읽지 못했습니다 (${res.status})`);
+    data = await res.json();
+    if (mine !== turn) return;
+  } catch (err) {
+    if (mine !== turn) return;
+    $('login').hidden = true;
+    $('list').hidden = false;
+    $('error').hidden = false;
+    $('error').textContent = err instanceof TypeError ? '서버에 닿지 않습니다' : err.message;
+    return;
+  }
+  sessionStorage.setItem(KEY, token);
+  $('login').hidden = true;
+  $('list').hidden = false;
+  $('error').hidden = true;
+  // 사건이 지워져 지금 쪽이 비었으면 마지막 쪽으로
+  if (offset && offset >= data.total) {
+    offset = Math.max(0, Math.ceil(data.total / LIMIT) - 1) * LIMIT;
+    return load();
+  }
+  const text = JSON.stringify(data);
+  if (text === shown) return;
+  shown = text;
+  draw(data);
+}
+
+function draw({ total, events, categories }) {
+  $('total').textContent = `${total.toLocaleString('ko-KR')}건`;
+  const picked = $('category').value;
+  const names = categories.includes(picked) || !picked ? categories : [picked, ...categories];
+  $('category').replaceChildren(new Option('모든 카테고리', ''), ...names.map((name) => new Option(name, name)));
+  $('category').value = picked;
+  const focused = document.activeElement?.dataset?.id;
+  $('rows').replaceChildren(...events.flatMap(row));
+  if (focused) [...document.querySelectorAll('.open')].find((b) => b.dataset.id === focused)?.focus();
+  const filtered = $('query').value.trim() || picked;
+  $('empty').hidden = events.length > 0;
+  $('empty').textContent = filtered ? '맞는 항목이 없습니다' : '아직 넘긴 항목이 없습니다';
+  $('pages').hidden = total <= LIMIT;
+  $('page').textContent = `${offset / LIMIT + 1} / ${Math.max(1, Math.ceil(total / LIMIT))}`;
+  $('prev').disabled = offset === 0;
+  $('next').disabled = offset + LIMIT >= total;
+}
+
+function row(e) {
+  const tr = el('tr');
+  const first = el('td', null, 'tight');
+  const open = el('button', time(e.receivedAt), 'open');
+  open.type = 'button';
+  open.dataset.id = e.id;
+  first.append(open);
+  const rejection = e.previousRejection;
+  tr.append(
+    first,
+    el('td', e.category),
+    el('td', e.memo, 'memo'),
+    el('td', e.expected),
+    el('td', e.target?.text || (e.target?.tag ? `<${e.target.tag}>` : '')),
+    el('td', rejection ? [REJECTION[rejection.type], rejection.memo].filter(Boolean).join('\n') : ''),
+    el('td', [VIA[e.via] ?? e.via, e.agent].filter(Boolean).join('\n'), 'tight'),
+  );
+  const detail = el('tr', null, 'detail');
+  const cell = el('td');
+  cell.colSpan = 7;
+  const dl = el('dl');
+  const columns = {
+    id: e.id, type: e.type, uid: e.uid, install_id: e.installId, occurred_at: e.at, received_at: e.receivedAt,
+    memo: e.memo, expected: e.expected, kind: e.kind, target_text: e.target?.text, target_tag: e.target?.tag, category: e.category,
+    rejection_type: rejection?.type, rejection_memo: rejection?.memo, env: e.env, via: e.via, agent: e.agent,
+  };
+  for (const [name, value] of Object.entries(columns)) dl.append(el('dt', name), el('dd', value ?? 'NULL'));
+  cell.append(dl);
+  detail.append(cell);
+  const show = (on) => {
+    detail.hidden = !on;
+    open.setAttribute('aria-expanded', String(on));
+  };
+  show(opened === e.id);
+  open.onclick = () => {
+    opened = opened === e.id ? null : e.id;
+    for (const other of document.querySelectorAll('tr.detail')) other.hidden = true;
+    for (const other of document.querySelectorAll('.open')) other.setAttribute('aria-expanded', 'false');
+    show(opened === e.id);
+  };
+  return [tr, detail];
+}
+
+$('login').onsubmit = (e) => {
+  e.preventDefault();
+  token = $('token').value.trim();
+  load();
+};
+$('logout').onclick = () => lock();
+let typing;
+$('query').oninput = () => {
+  clearTimeout(typing);
+  typing = setTimeout(() => { offset = 0; load(); }, 250);
+};
+$('category').onchange = () => { offset = 0; load(); };
+$('prev').onclick = () => { offset = Math.max(0, offset - LIMIT); load(); };
+$('next').onclick = () => { offset += LIMIT; load(); };
+setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+if (token) load(); else lock();
+</script>
+</body>
+</html>

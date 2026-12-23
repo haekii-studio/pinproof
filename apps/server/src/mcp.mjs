@@ -10,7 +10,7 @@ export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
 /** 한 번에 돌려주는 사건 수 상한 */
 export const MAX_LIMIT = 100;
-const DEFAULT_LIMIT = 20;
+export const DEFAULT_LIMIT = 20;
 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
 
@@ -192,7 +192,7 @@ function readFilter(args) {
 }
 
 /** DB 한 줄을 에이전트가 읽기 좋은 모양으로 @param {import('./db.mjs').EventRow} r */
-function toEvent(r) {
+export function toEvent(r) {
   return {
     id: r.id,
     type: r.type,

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# PINProof 서버 이미지. 저장소 루트에서 빌드한다(서버가 packages/shared 의 제품 이름 파일을 읽는다).
+# PINProof 서버 이미지. 저장소 루트에서 빌드한다(서버가 packages/shared 의 제품 이름 · 디자인 토큰 · 글꼴을 읽는다).
 #   docker build -f apps/server/Dockerfile -t ghcr.io/haekii-studio/pinproof-server:dev .
 # 설치 · 갱신 · 백업은 docs/guides/server.md, 동작 원리는 docs/architecture/server.md 에 있다.
 
@@ -10,6 +10,8 @@ ARG NODE_VERSION=24
 FROM node:${NODE_VERSION}-alpine AS app
 WORKDIR /app
 COPY packages/shared/src/brand.mjs packages/shared/src/brand.mjs
+COPY packages/shared/tokens.css packages/shared/tokens.css
+COPY packages/shared/fonts/OFL.txt packages/shared/fonts/Paperlogy-4Regular.woff2 packages/shared/fonts/Paperlogy-6SemiBold.woff2 packages/shared/fonts/
 COPY apps/server/package.json apps/server/package.json
 COPY apps/server/bin apps/server/bin
 COPY apps/server/src apps/server/src

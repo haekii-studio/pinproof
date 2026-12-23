@@ -6,7 +6,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { normalizeEvent, MAX_EVENTS_PER_REQUEST } from './fields.mjs';
 import { createLimiter } from './rate-limit.mjs';
 import { SCHEMA_VERSION } from './db.mjs';
-import { createMcp, PROTOCOL_VERSIONS } from './mcp.mjs';
+import { createMcp, toEvent, DEFAULT_LIMIT, MAX_LIMIT, PROTOCOL_VERSIONS } from './mcp.mjs';
+import { loadViewer } from './viewer.mjs';
 import { BRAND } from '../../../packages/shared/src/brand.mjs';
 
 export const DEFAULT_LIMITS = {
@@ -37,6 +38,7 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
   const byInstall = createLimiter({ limit: l.eventsPerInstall, windowMs: l.windowMs, now });
   const tokenHash = sha256(token);
   const mcp = createMcp({ store, version, name: `${BRAND} 서버` });
+  const viewer = loadViewer();
 
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   async function handle(req, res) {
@@ -47,6 +49,13 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
     if (req.method === 'OPTIONS') return send(res, 204);
     if (path === '/health' && req.method === 'GET') {
       return send(res, 200, { ok: true, version, schema: SCHEMA_VERSION });
+    }
+
+    // 목록 화면의 파일. 데이터가 없어 토큰 없이 준다
+    const page = viewer.get(path);
+    if (page && req.method === 'GET') {
+      res.writeHead(200, { ...page.headers, 'Content-Length': page.body.length, 'X-Content-Type-Options': 'nosniff' });
+      return void res.end(page.body);
     }
 
     const address = clientAddress(req);
@@ -64,7 +73,8 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
       return receiveMcp(req, res);
     }
     if (path === '/v1/events') {
-      if (req.method !== 'POST') return methodNotAllowed(res, 'POST');
+      if (req.method === 'GET') return listEvents(url.searchParams, res);
+      if (req.method !== 'POST') return methodNotAllowed(res, 'GET, POST');
       return receiveEvents(req, res);
     }
     const install = /^\/v1\/installs\/([^/]+)$/.exec(path);
@@ -114,6 +124,23 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
     const reply = mcp.handle(read.value);
     if (reply === null) return send(res, 202);
     return send(res, 200, reply);
+  }
+
+  /**
+   * 목록 화면이 읽는 사건 한 쪽(새것부터)과 고를 수 있는 카테고리
+   * @param {URLSearchParams} params @param {import('node:http').ServerResponse} res
+   */
+  function listEvents(params, res) {
+    const limit = Number(params.get('limit') ?? DEFAULT_LIMIT);
+    const offset = Number(params.get('offset') ?? 0);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT || !Number.isSafeInteger(offset) || offset < 0) {
+      return send(res, 400, { error: 'invalid_page', max: MAX_LIMIT });
+    }
+    const query = params.get('query') || undefined;
+    const category = params.get('category') || undefined;
+    const { total, events } = store.listEvents({ query, category, limit, offset });
+    const categories = store.countEvents('category', { limit: MAX_LIMIT }).flatMap((g) => (g.value ? [g.value] : []));
+    return send(res, 200, { total, offset, events: events.map(toEvent), categories });
   }
 
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
