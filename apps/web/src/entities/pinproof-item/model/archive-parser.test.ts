@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { clusterItemsByIssue, parseItemDetail } from '@pinproof/shared';
-import { createSampleProjects } from './sample-projects';
 
 describe('archive item parser & issue clustering', () => {
   it('parses frontmatter, screenshot path, touched files, and issue reason from markdown', () => {
@@ -39,17 +38,26 @@ issue_reason: "카드와 테이블이 서로 다른 반올림 함수를 호출"
     expect(parsed?.touchedFiles).toContain('src/calc.ts');
   });
 
-  it('clusters sample items across human categories under a single AI issue', () => {
-    const projects = createSampleProjects();
-    const allItems = projects.flatMap((p) => p.items);
-    const clusters = clusterItemsByIssue(allItems);
+  it('clusters items across human categories under a single AI issue', () => {
+    const issue = 'ISSUE-104 · 합계 반올림 통일';
+    const parse = (id: number, category: string) =>
+      parseItemDetail(
+        `---\nid: ${id}\ncategory: "${category}"\nstatus: 완료\ncreated: 2026-11-20\nissue: "${issue}"\n---\n`,
+        `0${id}.md`,
+        true,
+        'proj-1',
+        'demo-app',
+      )!;
+    const clusters = clusterItemsByIssue([
+      parse(24, '데이터 정합성'),
+      parse(25, 'UI·UX 개선'),
+      parse(26, '데이터 정합성'),
+    ]);
 
-    const issue104 = clusters.find((c) => c.issueKey.includes('ISSUE-104'));
-    expect(issue104).toBeDefined();
-    expect(issue104?.items.length).toBe(3);
-    expect(issue104?.humanCategories).toEqual(
-      expect.arrayContaining(['데이터 정합성', 'UI·UX 개선']),
-    );
-    expect(issue104?.completionRate).toBe(100);
+    expect(clusters).toHaveLength(1);
+    expect(clusters[0].title).toBe(issue);
+    expect(clusters[0].items.map((i) => i.id)).toEqual([26, 25, 24]);
+    expect(clusters[0].humanCategories).toEqual(['데이터 정합성', 'UI·UX 개선']);
+    expect(clusters[0].completionRate).toBe(100);
   });
 });

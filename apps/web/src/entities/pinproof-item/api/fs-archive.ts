@@ -93,7 +93,6 @@ export async function loadProjectFromHandle(
     return {
       id,
       name,
-      source: 'fs',
       categories: [DEFAULT_CATEGORY],
       items: [],
       lastLoadedAt: Date.now(),
@@ -136,7 +135,6 @@ export async function loadProjectFromHandle(
   return {
     id,
     name,
-    source: 'fs',
     categories,
     items: items.sort((a, b) => b.id - a.id),
     lastLoadedAt: Date.now(),

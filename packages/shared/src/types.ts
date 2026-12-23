@@ -218,7 +218,6 @@ export interface IssueCluster {
 export interface ArchiveProject {
   id: string;
   name: string;
-  source: 'fs' | 'sample';
   categories: string[];
   items: ArchiveItemDetail[];
   lastLoadedAt: number;

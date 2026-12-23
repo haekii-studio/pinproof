@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ArchiveItemDetail, ArchiveProject } from '@pinproof/shared';
 import {
@@ -14,18 +14,19 @@ import {
   supportsDirectoryPicker,
   type StoredProjectHandle,
 } from '@/entities/pinproof-item/model/fs-store';
-import { createSampleProjects } from '@/entities/pinproof-item/model/sample-projects';
 
 const QUERY_KEY = ['pinproof-archive-projects'] as const;
+/** 읽기 전에도 같은 배열을 돌려줘 화면이 다시 계산하지 않게 한다 */
+const NO_PROJECTS: ArchiveProject[] = [];
 
-export function useArchiveProjects() {
+export interface ArchiveNotice {
+  message: string;
+  failed?: boolean;
+}
+
+export function useArchiveProjects(notify: (notice: ArchiveNotice) => void) {
   const queryClient = useQueryClient();
-  const [sampleProjects, setSampleProjects] = useState<ArchiveProject[]>(() =>
-    createSampleProjects(),
-  );
-  const [showSample, setShowSample] = useState(false);
   const [permissionNeeded, setPermissionNeeded] = useState<StoredProjectHandle[]>([]);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const handleMapRef = useRef<Map<string, FileSystemDirectoryHandle>>(new Map());
 
   const fsQuery = useQuery({
@@ -57,23 +58,11 @@ export function useArchiveProjects() {
     },
   });
 
-  useEffect(() => {
-    if (!statusMessage) return;
-    const timer = window.setTimeout(() => setStatusMessage(null), 3200);
-    return () => window.clearTimeout(timer);
-  }, [statusMessage]);
-
-  const fsProjects = fsQuery.data ?? [];
-  const hasConnectedFs = fsProjects.length > 0;
-
-  const projects = useMemo(() => {
-    if (showSample) return [...fsProjects, ...sampleProjects];
-    return fsProjects;
-  }, [fsProjects, sampleProjects, showSample]);
+  const projects = fsQuery.data ?? NO_PROJECTS;
 
   const connectFolder = useCallback(async () => {
     if (!supportsDirectoryPicker()) {
-      setStatusMessage('이 브라우저는 로컬 폴더 선택(File System Access API)을 지원하지 않습니다. Chrome/Edge에서 사용해 주세요.');
+      notify({ message: '폴더 연결은 Chrome 이나 Edge 에서 할 수 있습니다.', failed: true });
       return;
     }
     try {
@@ -92,117 +81,89 @@ export function useArchiveProjects() {
       });
       handleMapRef.current.set(id, handle);
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      setStatusMessage(`"${handle.name}" 폴더를 연결했습니다.`);
+      notify({ message: `"${handle.name}" 폴더를 연결했습니다.` });
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
-      setStatusMessage('폴더를 열지 못했습니다. 읽기/쓰기 권한을 확인해 주세요.');
+      notify({ message: '폴더를 열지 못했습니다. 읽기/쓰기 권한을 확인해 주세요.', failed: true });
     }
-  }, [queryClient]);
+  }, [queryClient, notify]);
 
   const grantStoredPermission = useCallback(
     async (entry: StoredProjectHandle) => {
       const ok = await ensureReadWritePermission(entry.handle, true);
       if (ok) {
         await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-        setStatusMessage(`"${entry.name}" 폴더 권한을 복원했습니다.`);
+        notify({ message: `"${entry.name}" 폴더 권한을 복원했습니다.` });
       }
     },
-    [queryClient],
+    [queryClient, notify],
   );
 
   const disconnectProject = useCallback(
     async (projectId: string) => {
-      if (projectId.startsWith('sample-')) {
-        setSampleProjects((prev) => prev.filter((p) => p.id !== projectId));
-        return;
-      }
       await removeStoredProject(projectId);
       handleMapRef.current.delete(projectId);
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      setStatusMessage('프로젝트 폴더 연결을 해제했습니다.');
+      notify({ message: '프로젝트 폴더 연결을 해제했습니다.' });
     },
-    [queryClient],
+    [queryClient, notify],
+  );
+
+  /** 연결한 폴더의 항목을 하나씩 고친다. 중간에 실패해도 실제 파일 상태를 다시 읽고, 모두 됐는지 돌려준다 */
+  const changeItems = useCallback(
+    async (
+      items: ArchiveItemDetail[],
+      change: (handle: FileSystemDirectoryHandle, item: ArchiveItemDetail) => Promise<void>,
+    ): Promise<boolean> => {
+      try {
+        for (const item of items) {
+          const handle = handleMapRef.current.get(item.projectId);
+          if (handle) await change(handle, item);
+        }
+        return true;
+      } catch {
+        notify({ message: '파일을 고치지 못했습니다. 폴더 권한을 확인해 주세요.', failed: true });
+        return false;
+      } finally {
+        await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      }
+    },
+    [queryClient, notify],
   );
 
   const setItemsArchived = useCallback(
     async (items: ArchiveItemDetail[], toArchived: boolean) => {
-      const fsItems = items.filter((i) => !i.projectId.startsWith('sample-'));
-      const sampleItems = items.filter((i) => i.projectId.startsWith('sample-'));
-
-      for (const item of fsItems) {
-        const handle = handleMapRef.current.get(item.projectId);
-        if (!handle) continue;
-        await moveItemArchiveStateInFs(handle, item, toArchived);
-      }
-
-      if (sampleItems.length > 0) {
-        const keySet = new Set(sampleItems.map((i) => `${i.projectId}::${i.id}`));
-        setSampleProjects((prev) =>
-          prev.map((proj) => ({
-            ...proj,
-            items: proj.items.map((it) =>
-              keySet.has(`${proj.id}::${it.id}`)
-                ? { ...it, archived: toArchived, status: toArchived ? '완료' : '대기' }
-                : it,
-            ),
-          })),
-        );
-      }
-
-      if (fsItems.length > 0) {
-        await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      }
-      setStatusMessage(
-        toArchived
-          ? `${items.length}개 항목을 보관함으로 옮겼습니다.`
-          : `${items.length}개 항목을 대기 상태로 되돌렸습니다.`,
+      const saved = await changeItems(items, (handle, item) =>
+        moveItemArchiveStateInFs(handle, item, toArchived),
       );
+      if (!saved) return;
+      notify({
+        message: toArchived
+          ? `${items.length}개 항목을 보관함으로 옮겼습니다.`
+          : `${items.length}개 항목을 대기로 되돌렸습니다.`,
+      });
     },
-    [queryClient],
+    [changeItems, notify],
   );
 
   const deleteItems = useCallback(
     async (items: ArchiveItemDetail[]) => {
-      const fsItems = items.filter((i) => !i.projectId.startsWith('sample-'));
-      const sampleItems = items.filter((i) => i.projectId.startsWith('sample-'));
-
-      for (const item of fsItems) {
-        const handle = handleMapRef.current.get(item.projectId);
-        if (!handle) continue;
-        await deleteItemInFs(handle, item);
-      }
-
-      if (sampleItems.length > 0) {
-        const keySet = new Set(sampleItems.map((i) => `${i.projectId}::${i.id}`));
-        setSampleProjects((prev) =>
-          prev.map((proj) => ({
-            ...proj,
-            items: proj.items.filter((it) => !keySet.has(`${proj.id}::${it.id}`)),
-          })),
-        );
-      }
-
-      if (fsItems.length > 0) {
-        await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      }
-      setStatusMessage(`${items.length}개 항목을 삭제했습니다.`);
+      const saved = await changeItems(items, deleteItemInFs);
+      if (!saved) return;
+      notify({ message: `${items.length}개 항목을 삭제했습니다.` });
     },
-    [queryClient],
+    [changeItems, notify],
   );
 
   const refresh = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-    setStatusMessage('프로젝트 기록을 새로 읽었습니다.');
-  }, [queryClient]);
+    notify({ message: '프로젝트 기록을 새로 읽었습니다.' });
+  }, [queryClient, notify]);
 
   return {
     projects,
     isLoading: fsQuery.isLoading,
-    hasConnectedFs,
-    showSample,
-    setShowSample,
     permissionNeeded,
-    statusMessage,
     supportsFs: supportsDirectoryPicker(),
     connectFolder,
     grantStoredPermission,

@@ -9,7 +9,7 @@
 | 경로 | 역할 |
 | --- | --- |
 | `apps/extension` | WXT + React 19 + TypeScript 기반 PINProof Chrome 확장프로그램 |
-| `apps/web` | 소개(온보딩) 페이지와 PINProof Archive (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD) |
+| `apps/web` | 소개(온보딩) 페이지와 PINProof Archive (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD, Archive 화면은 Haekii UI) |
 | `apps/runner` | 패널의 [보내기] 를 받아 고른 에이전트를 내 컴퓨터에서 실행하는 러너 (의존성 없는 Node 스크립트, 시제품) |
 | `apps/server` | 넘긴 항목의 원문을 받아 쌓고 에이전트가 MCP 로 읽는 셀프호스팅 PINProof 서버 (의존성 없는 Node 스크립트 + `node:sqlite`, 2단계) |
 | `packages/shared` | `.pinproof/` 도메인 타입, 마크다운 파서·렌더러, 무채색 디자인 토큰(`tokens.css`), `Paperlogy` 폰트 자산 |
@@ -73,7 +73,8 @@ docker build -f apps/server/Dockerfile -t pinproof-server .  # 서버 이미지 
 | UI (글꼴) | `Paperlogy`(오프라인 woff2 포함)를 기본 산세리프 글꼴로 사용 | 확장프로그램과 웹사이트의 브랜드 타이포그래피 일관성 유지 |
 | UI (테마와 색상) | `packages/shared/tokens.css` 기반 무채색 잉크(`--ink-rgb`)·종이(`--paper-rgb`)·면(`--surface-rgb`) 축만 사용 | PINProof의 흑백 티켓 미학과 라이트·다크 대비 원칙 유지 |
 | UI (면과 경계) | 모든 카드·버튼·입력·배지 모서리를 `2px` 티켓 감각으로 통일 | 확장프로그램 사이드 패널의 티켓 UI 정체성 계승 |
+| UI (Archive 구성요소) | PINProof Archive 화면은 `@haekii-studio/ui-react` 로 만들고, 색 · 모서리 · 글꼴은 `apps/web/src/app/theme/archive.css` 의 `pinproof` 테마 한 곳에서 맞춤. 소개 페이지에는 쓰지 않음 | 접근성 동작을 직접 만들지 않으면서 위의 무채색 · 2px · 글꼴 규칙을 지킴 |
 | UI (구성) | 화면은 꼭 필요한 요소만으로 간결하게 구성하고, 사용법은 버튼 · 배치 · 강조 같은 UI 구성요소로 드러나게 함. 사용법을 설명하는 안내 문구나, 화면에서 이미 보이는 상태를 다시 적는 태그는 덧붙이지 않음. 예외는 빈 상태의 한 문장과 되돌릴 수 없는 행동의 확인 문구 | 사용자가 설명 없이 화면만 보고 쓸 수 있어야 하고, 덧붙인 설명은 화면을 무겁게 하며 UI 가 바뀌면 함께 낡음 |
 | UI (모션·배경) | 온보딩 페이지 배경에 불투명(matte/frosted) 질감의 살아 움직이는 무채색 배경 그래픽을 허용 (`prefers-reduced-motion` 존중) | 제품 소개 페이지의 시각적 몰입감과 브랜드 개성 표현 |
 | 구조 (문서) | 문서는 `docs/` 의 네 폴더 가운데 성격에 맞는 곳에 두고 목차와 요약 표를 따름. 숫자 · 이름은 다시 적지 않고 정본 상수 파일을 가리킴. 문서를 옮기면 가리키던 스킬 · 여정 · 워크플로 주석도 함께 고침 | 하네스와 에이전트 규칙이 문서 위치에 기대고, 같은 값이 여러 곳에 적히면 하나만 고쳐져 어긋남 |
-| 구조 (데이터 소유) | `apps/web`은 별도 백엔드 없이 순수 SPA + File System Access API로 로컬 `.pinproof/` 폴더를 직접 읽고 관리 (샘플 데이터 체험 모드 병행). 확장프로그램은 사용자가 주소 · 토큰을 넣어 연결한 자기 PINProof 서버(`apps/server`)로만 넘긴 항목의 원문을 보냄(기본 미연결) | 데이터는 사용자의 컴퓨터와 그 팀이 띄운 서버 밖으로 나가지 않는 PINProof의 로컬 퍼스트 철학 유지 |
+| 구조 (데이터 소유) | `apps/web`은 별도 백엔드 없이 순수 SPA + File System Access API로 로컬 `.pinproof/` 폴더를 직접 읽고 관리. 확장프로그램은 사용자가 주소 · 토큰을 넣어 연결한 자기 PINProof 서버(`apps/server`)로만 넘긴 항목의 원문을 보냄(기본 미연결) | 데이터는 사용자의 컴퓨터와 그 팀이 띄운 서버 밖으로 나가지 않는 PINProof의 로컬 퍼스트 철학 유지 |

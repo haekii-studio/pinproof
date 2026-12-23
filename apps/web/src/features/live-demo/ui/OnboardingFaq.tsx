@@ -18,7 +18,7 @@ const FAQ_ITEMS = [
   },
   {
     q: `${ARCHIVE_NAME}에서 항목을 보관하거나 삭제하면 실제 파일도 바뀌나요?`,
-    a: '네. 브라우저의 File System Access API로 로컬 프로젝트 폴더를 연결하면 items/ 와 items/archive/ 사이의 실제 .md 파일과 스크린샷(.png)을 직접 이동하거나 영구 삭제합니다. 폴더를 연결하지 않았을 때는 샘플 데이터 모드로 안전하게 체험할 수 있습니다.',
+    a: '네. 브라우저의 File System Access API로 로컬 프로젝트 폴더를 연결하면 items/ 와 items/archive/ 사이의 실제 .md 파일과 스크린샷(.png)을 직접 이동하거나 영구 삭제합니다.',
   },
 ];
 
