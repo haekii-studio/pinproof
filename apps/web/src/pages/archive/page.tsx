@@ -7,6 +7,8 @@ import {
   useArchiveProjects,
   type ArchiveNotice,
 } from '@/entities/pinproof-item/model/use-archive-store';
+import { mergeHandoffs } from '@/entities/handoff/model/archive-entry';
+import { useServerHandoffs } from '@/entities/handoff/model/use-server-handoffs';
 import { ArchiveAnalyticsPanel } from '@/features/archive-analytics/ui/ArchiveAnalyticsPanel';
 import { EMPTY_FILTERS, type ItemFilters } from '@/features/archive-explorer/model/filter-items';
 import { ArchiveExplorer } from '@/features/archive-explorer/ui/ArchiveExplorer';
@@ -16,8 +18,9 @@ import {
   ArchiveSidebar,
   type ArchiveView,
 } from '@/features/archive-nav/ui/ArchiveSidebar';
+import { ServerDialog, serverErrorText } from '@/features/server-connect/ui/ServerDialog';
 import { cn } from '@/shared/lib/cn';
-import { FolderPlusIcon, MenuIcon, RefreshIcon } from '@/shared/ui/kit/icon';
+import { FolderPlusIcon, MenuIcon, RefreshIcon, ServerIcon } from '@/shared/ui/kit/icon';
 import { useModal } from '@/shared/ui/kit/use-modal';
 
 export const Route = createFileRoute('/archive/')({
@@ -33,6 +36,7 @@ function ArchivePage() {
   );
   const archive = useArchiveProjects(notify);
   const { projects } = archive;
+  const server = useServerHandoffs();
   const { theme, setTheme } = useArchiveDrawer();
 
   const [view, setView] = useState<ArchiveView>('analytics');
@@ -40,18 +44,26 @@ function ArchivePage() {
   const [filters, setFilters] = useState<ItemFilters>(EMPTY_FILTERS);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [serverOpen, setServerOpen] = useState(false);
   const menuRef = useModal(menuOpen);
 
-  // 고른 프로젝트의 연결이 끊기면 모든 프로젝트로 돌아간다
-  const project =
-    projects.find((p) => p.id === chosenId) ?? (projects.length === 1 ? projects[0] : null);
-  const items = useMemo(
+  const entries = useMemo(
     () =>
-      (project ? [project] : projects)
-        .flatMap((p) => p.items)
-        .sort((a, b) => (b.created || '').localeCompare(a.created || '') || b.id - a.id),
-    [project, projects],
+      mergeHandoffs(
+        projects.flatMap((p) => p.items),
+        server.handoffs,
+      ),
+    [projects, server.handoffs],
   );
+  // 서버에만 있는 항목은 프로젝트를 모르므로 모든 프로젝트에서만 나온다
+  const showAll = projects.length !== 1 || entries.some((e) => !e.local);
+  // 고른 프로젝트의 연결이 끊기면 모든 프로젝트로 돌아간다
+  const project = projects.find((p) => p.id === chosenId) ?? (showAll ? null : projects[0]);
+  const items = useMemo(
+    () => (project ? entries.filter((e) => e.local && e.projectId === project.id) : entries),
+    [project, entries],
+  );
+  const connected = projects.length > 0 || server.host !== null;
 
   const openList = (next: ItemFilters, key: string | null = null) => {
     setFilters(next);
@@ -82,14 +94,37 @@ function ArchivePage() {
         setMenuOpen(false);
       }}
       itemCount={items.length}
+      totalCount={entries.length}
+      showAll={showAll && connected}
       supportsFs={archive.supportsFs}
       onConnectFolder={() => {
         setMenuOpen(false);
         archive.connectFolder();
       }}
+      serverHost={server.host}
+      serverCount={server.isRead ? entries.filter((e) => e.handoffs.length > 0).length : null}
+      onOpenServer={() => {
+        setMenuOpen(false);
+        setServerOpen(true);
+      }}
       theme={theme}
       onChangeTheme={setTheme}
     />
+  );
+
+  const connectFolderButton = (
+    <Button
+      start={<FolderPlusIcon size={15} />}
+      disabled={!archive.supportsFs}
+      onClick={archive.connectFolder}
+    >
+      폴더 연결
+    </Button>
+  );
+  const connectServerButton = (
+    <Button variant="outlined" start={<ServerIcon size={15} />} onClick={() => setServerOpen(true)}>
+      서버 연결
+    </Button>
   );
 
   return (
@@ -126,7 +161,7 @@ function ArchivePage() {
       >
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-bold tracking-tight">
-            {project?.name ?? (projects.length > 0 ? '모든 프로젝트' : ARCHIVE_NAME)}
+            {project?.name ?? (connected ? '모든 프로젝트' : ARCHIVE_NAME)}
           </h1>
           <div className="flex gap-1.5">
             {project && (
@@ -138,12 +173,12 @@ function ArchivePage() {
                 연결 해제
               </Button>
             )}
-            {projects.length > 0 && (
+            {connected && (
               <Button
                 size="s"
                 variant="outlined"
                 start={<RefreshIcon size={13} />}
-                onClick={archive.refresh}
+                onClick={() => Promise.all([server.refresh(), archive.refresh()])}
               >
                 새로 읽기
               </Button>
@@ -158,7 +193,11 @@ function ArchivePage() {
                 <strong>{entry.name}</strong> 폴더를 다시 열려면 권한이 필요합니다.
               </span>
               <span className="flex gap-1.5">
-                <Button size="s" variant="plain" onClick={() => archive.disconnectProject(entry.id)}>
+                <Button
+                  size="s"
+                  variant="plain"
+                  onClick={() => archive.disconnectProject(entry.id)}
+                >
                   연결 해제
                 </Button>
                 <Button size="s" onClick={() => archive.grantStoredPermission(entry)}>
@@ -169,37 +208,69 @@ function ArchivePage() {
           </Callout>
         ))}
 
-        {archive.isLoading ? (
+        {server.error && (
+          <Callout color="danger" size="s" role="alert">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{serverErrorText(server.error)}</span>
+              <Button size="s" variant="plain" onClick={() => setServerOpen(true)}>
+                연결 바꾸기
+              </Button>
+            </div>
+          </Callout>
+        )}
+
+        {archive.isLoading || (server.isLoading && projects.length === 0) ? (
           <div className="flex flex-1 items-center justify-center py-24">
             <Spinner label="불러오는 중" />
           </div>
-        ) : projects.length === 0 ? (
+        ) : !connected ? (
           <EmptyState
             className="min-h-[60dvh]"
-            title="연결된 프로젝트 폴더가 없습니다"
+            title="연결된 폴더나 서버가 없습니다"
             description={
               archive.supportsFs
                 ? '.pinproof/ 가 있는 프로젝트 폴더를 연결하면 기록이 열립니다.'
                 : '폴더 연결은 Chrome 이나 Edge 에서 할 수 있습니다.'
             }
             actions={
-              <Button
-                start={<FolderPlusIcon size={15} />}
-                disabled={!archive.supportsFs}
-                onClick={archive.connectFolder}
-              >
-                폴더 연결
-              </Button>
+              <>
+                {connectFolderButton}
+                {connectServerButton}
+              </>
             }
           />
         ) : items.length === 0 ? (
-          <EmptyState className="min-h-[60dvh]" title="아직 담은 항목이 없습니다" />
+          // 서버를 못 읽었으면 항목이 없는지 알 수 없다
+          !server.error && (
+            <EmptyState className="min-h-[60dvh]" title="아직 담은 항목이 없습니다" />
+          )
         ) : view === 'analytics' ? (
-          <ArchiveAnalyticsPanel items={items} showProject={!project} onOpenList={openList} />
+          <ArchiveAnalyticsPanel
+            items={items}
+            showProject={!project}
+            showDb={server.host !== null}
+            onOpenList={openList}
+          />
         ) : (
           <ArchiveExplorer
             items={items}
             showProject={!project}
+            notConnected={{
+              local: projects.length === 0 && (
+                <EmptyState
+                  className="flex-1"
+                  title="연결된 폴더가 없습니다"
+                  actions={connectFolderButton}
+                />
+              ),
+              db: server.host === null && (
+                <EmptyState
+                  className="flex-1"
+                  title="연결된 서버가 없습니다"
+                  actions={connectServerButton}
+                />
+              ),
+            }}
             filters={filters}
             onChangeFilters={setFilters}
             selectedKey={selectedKey}
@@ -208,6 +279,14 @@ function ArchivePage() {
           />
         )}
       </main>
+
+      <ServerDialog
+        open={serverOpen}
+        host={server.host}
+        onConnect={server.connect}
+        onDisconnect={server.disconnect}
+        onClose={() => setServerOpen(false)}
+      />
     </div>
   );
 }

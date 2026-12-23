@@ -8,15 +8,9 @@ import {
   TextField,
   useToast,
 } from '@haekii-studio/ui-react';
-import {
-  KIND_LABEL,
-  issueTitle,
-  itemsPrompt,
-  padId,
-  type ArchiveItemDetail,
-  type EvidenceKind,
-} from '@pinproof/shared';
-import { useMemo, useState } from 'react';
+import { KIND_LABEL, issueTitle, itemsPrompt, type EvidenceKind } from '@pinproof/shared';
+import { useMemo, useState, type ReactNode } from 'react';
+import type { ArchiveEntry } from '@/entities/handoff/model/archive-entry';
 import { cn } from '@/shared/lib/cn';
 import {
   ArchiveIcon,
@@ -31,23 +25,33 @@ import {
   EMPTY_FILTERS,
   filterItems,
   itemCompositeKey,
+  itemLabel,
   kindOf,
   type ItemFilters,
+  type SourceFilter,
   type StatusFilter,
 } from '../model/filter-items';
 import { ItemActionDialog, type ItemAction } from './ItemActionDialog';
 import { ItemDetail } from './ItemDetail';
 
-const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+const SOURCE_OPTIONS: { value: SourceFilter; label: string }[] = [
   { value: 'all', label: '전체' },
+  { value: 'local', label: '로컬' },
+  { value: 'db', label: 'DB' },
+];
+
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: '모든 상태' },
   { value: 'pending', label: '대기' },
   { value: 'archived', label: '보관함' },
   { value: 'with-shot', label: '스크린샷' },
 ];
 
 export interface ArchiveExplorerProps {
-  items: ArchiveItemDetail[];
+  items: ArchiveEntry[];
   showProject: boolean;
+  /** 연결하지 않은 출처를 골랐을 때 목록 대신 보일 것 */
+  notConnected: Partial<Record<SourceFilter, ReactNode>>;
   filters: ItemFilters;
   onChangeFilters: (filters: ItemFilters) => void;
   selectedKey: string | null;
@@ -58,6 +62,7 @@ export interface ArchiveExplorerProps {
 export function ArchiveExplorer({
   items,
   showProject,
+  notConnected,
   filters,
   onChangeFilters,
   selectedKey,
@@ -78,7 +83,9 @@ export function ArchiveExplorer({
   // 넓은 화면은 목록 옆이 비지 않게 첫 항목을 보여 주고, 좁은 화면은 고른 뒤에만 상세로 바꾼다
   const active = picked ?? visible[0];
 
-  const checked = visible.filter((i) => checkedKeys.has(itemCompositeKey(i)));
+  // 서버에만 있는 항목은 읽기만 되므로 고를 수 없다
+  const selectable = visible.filter((i) => i.local);
+  const checked = selectable.filter((i) => checkedKeys.has(itemCompositeKey(i)));
   const checkedPending = checked.filter((i) => !i.archived);
   const checkedArchived = checked.filter((i) => i.archived);
 
@@ -91,7 +98,7 @@ export function ArchiveExplorer({
       return next;
     });
 
-  const copyPrompt = async (item: ArchiveItemDetail) => {
+  const copyPrompt = async (item: ArchiveEntry) => {
     try {
       await navigator.clipboard.writeText(itemsPrompt([item.fileName], item.category));
       toast.show({ title: '프롬프트를 복사했습니다.' });
@@ -144,6 +151,14 @@ export function ArchiveExplorer({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl
+            label="출처"
+            size="s"
+            fit="content"
+            options={SOURCE_OPTIONS}
+            value={filters.source}
+            onValueChange={(source) => patch({ source: source as SourceFilter })}
+          />
+          <SegmentedControl
             label="상태"
             size="s"
             fit="content"
@@ -176,7 +191,9 @@ export function ArchiveExplorer({
         </div>
       </div>
 
-      {visible.length === 0 || !active ? (
+      {notConnected[filters.source] ? (
+        notConnected[filters.source]
+      ) : visible.length === 0 || !active ? (
         <EmptyState
           role="status"
           className="flex-1"
@@ -200,13 +217,14 @@ export function ArchiveExplorer({
                 <Checkbox
                   size="s"
                   aria-label="보이는 항목 모두 선택"
-                  checked={checked.length === visible.length}
-                  indeterminate={checked.length > 0 && checked.length < visible.length}
+                  disabled={selectable.length === 0}
+                  checked={checked.length > 0 && checked.length === selectable.length}
+                  indeterminate={checked.length > 0 && checked.length < selectable.length}
                   onChange={() =>
                     setCheckedKeys(
-                      checked.length === visible.length
+                      checked.length === selectable.length
                         ? new Set()
-                        : new Set(visible.map(itemCompositeKey)),
+                        : new Set(selectable.map(itemCompositeKey)),
                     )
                   }
                 />
@@ -244,7 +262,10 @@ export function ArchiveExplorer({
                 </Button>
               )}
             </div>
-            <ul aria-label="항목" className="min-h-0 flex-1 divide-y divide-line lg:overflow-y-auto">
+            <ul
+              aria-label="항목"
+              className="min-h-0 flex-1 divide-y divide-line lg:overflow-y-auto"
+            >
               {visible.map((item) => {
                 const key = itemCompositeKey(item);
                 const isActive = item === active;
@@ -258,8 +279,9 @@ export function ArchiveExplorer({
                   >
                     <Checkbox
                       size="s"
-                      className="mt-3.5"
-                      aria-label={`#${padId(item.id)} 선택`}
+                      className={cn('mt-3.5', !item.local && 'invisible')}
+                      aria-label={`${itemLabel(item)} 선택`}
+                      disabled={!item.local}
                       checked={checkedKeys.has(key)}
                       onChange={() => toggle(key)}
                     />
@@ -270,16 +292,25 @@ export function ArchiveExplorer({
                       className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 py-3 pr-4 text-left -outline-offset-2"
                     >
                       <span className="flex w-full items-center gap-1.5">
-                        <span className="font-mono text-xs font-bold">#{padId(item.id)}</span>
-                        <Badge size="xs" variant={item.archived ? 'accent' : 'outlined'}>
-                          {item.archived ? '보관' : '대기'}
-                        </Badge>
-                        <Badge size="xs">{item.category}</Badge>
-                        {item.screenshotUrl && (
-                          <span role="img" aria-label="스크린샷 있음" className="ml-auto text-ink-soft">
-                            <ImageIcon size={13} />
-                          </span>
+                        {item.local && (
+                          <>
+                            <span className="font-mono text-xs font-bold">{itemLabel(item)}</span>
+                            <Badge size="xs" variant={item.archived ? 'accent' : 'outlined'}>
+                              {item.archived ? '보관' : '대기'}
+                            </Badge>
+                          </>
                         )}
+                        <Badge size="xs">{item.category}</Badge>
+                        <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-ink-soft">
+                          {item.screenshotUrl && (
+                            <span role="img" aria-label="스크린샷 있음">
+                              <ImageIcon size={13} />
+                            </span>
+                          )}
+                          {[item.local && '로컬', item.handoffs.length > 0 && 'DB']
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
                       </span>
                       <span className="line-clamp-2 text-[13px] leading-relaxed">
                         {item.note || '(메모 없음)'}

@@ -54,7 +54,7 @@
 
 ## PINProof Archive (웹)
 
-`apps/web`은 보관된 항목을 모아 보는 웹사이트입니다. 서버 없이 브라우저에서 `.pinproof/` 폴더를 직접 읽습니다.
+`apps/web`은 보관된 항목을 모아 보는 웹사이트입니다. 따로 띄울 백엔드 없이 브라우저에서 `.pinproof/` 폴더를 직접 읽고, 연결한 PINProof 서버에 쌓인 넘김도 함께 보여 줍니다.
 
 ```bash
 npm run dev:web   # http://localhost:4420

@@ -1,11 +1,12 @@
 import { AlertDialog, Button } from '@haekii-studio/ui-react';
-import { padId, type ArchiveItemDetail } from '@pinproof/shared';
 import { useEffect, useState } from 'react';
+import { itemLabel } from '../model/filter-items';
+import type { ArchiveEntry } from '@/entities/handoff/model/archive-entry';
 import { useModal } from '@/shared/ui/kit/use-modal';
 
 export interface ItemAction {
   kind: 'archive' | 'restore' | 'delete';
-  items: ArchiveItemDetail[];
+  items: ArchiveEntry[];
 }
 
 const COPY = {
@@ -47,7 +48,7 @@ export function ItemActionDialog({
   const target = !shown
     ? ''
     : shown.items.length === 1
-      ? `#${padId(shown.items[0].id)} 항목을`
+      ? `${itemLabel(shown.items[0])} 항목을`
       : `${shown.items.length}개 항목을`;
 
   return (

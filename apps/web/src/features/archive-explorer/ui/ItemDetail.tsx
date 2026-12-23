@@ -1,8 +1,11 @@
 import { Badge, Button, ModalDialog } from '@haekii-studio/ui-react';
-import { KIND_LABEL, issueTitle, padId, type ArchiveItemDetail } from '@pinproof/shared';
+import { KIND_LABEL, issueTitle } from '@pinproof/shared';
 import { useState, type ReactNode } from 'react';
+import type { Handoff } from '@/entities/handoff/api/pinproof-server';
+import type { ArchiveEntry } from '@/entities/handoff/model/archive-entry';
 import { useModal } from '@/shared/ui/kit/use-modal';
 import { ArchiveIcon, CopyIcon, RestoreIcon, TrashIcon, XIcon } from '@/shared/ui/kit/icon';
+import { itemLabel } from '../model/filter-items';
 import type { ItemAction } from './ItemActionDialog';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -23,61 +26,116 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const PRE = 'overflow-x-auto rounded-[2px] bg-wash p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap';
+const PRE =
+  'overflow-x-auto rounded-[2px] bg-wash p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap';
+
+/** 서버의 코드값을 화면 이름으로. 코드의 정본은 apps/server/src/fields.mjs */
+const VIA_LABEL: Record<string, string> = {
+  copy: '프롬프트 복사',
+  background: '백그라운드',
+  terminal: '터미널',
+  desktop: 'Claude 앱',
+};
+const REJECTION_LABEL: Record<string, string> = {
+  unchanged: '그대로임',
+  'changed-differently': '다르게 바뀜',
+  'broke-elsewhere': '다른 곳이 깨짐',
+  other: '기타',
+};
+
+function HandoffRow({ handoff }: { handoff: Handoff }) {
+  const { previousRejection: rejection, target, expected } = handoff;
+  const how = [handoff.via && (VIA_LABEL[handoff.via] ?? handoff.via), handoff.agent];
+  const rejected = [
+    rejection?.type && (REJECTION_LABEL[rejection.type] ?? rejection.type),
+    rejection?.memo,
+  ];
+  const aimed = [target?.tag && `<${target.tag}>`, target?.text];
+  return (
+    <li className="flex flex-col gap-2 border-l border-line-strong pl-3.5">
+      <p className="flex flex-wrap gap-x-2 text-xs text-ink-soft">
+        <time dateTime={handoff.at} className="font-mono">
+          {new Date(handoff.at).toLocaleString('ko-KR', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          })}
+        </time>
+        <span>{how.filter(Boolean).join(' · ')}</span>
+      </p>
+      <p className="text-sm leading-relaxed whitespace-pre-wrap">{handoff.memo}</p>
+      {(rejection || expected || target) && (
+        <dl className="flex flex-col gap-1.5 text-xs">
+          {rejection && <Fact label="앞선 반려">{rejected.filter(Boolean).join(' · ')}</Fact>}
+          {/* 메모에 이미 적힌 기대는 다시 보이지 않는다 */}
+          {expected && !handoff.memo.includes(expected) && <Fact label="기대">{expected}</Fact>}
+          {target && <Fact label="대상">{aimed.filter(Boolean).join(' ')}</Fact>}
+        </dl>
+      )}
+    </li>
+  );
+}
 
 export function ItemDetail({
   item,
   onAction,
   onCopyPrompt,
 }: {
-  item: ArchiveItemDetail;
+  item: ArchiveEntry;
   onAction: (action: ItemAction) => void;
-  onCopyPrompt: (item: ArchiveItemDetail) => void;
+  onCopyPrompt: (item: ArchiveEntry) => void;
 }) {
   const [zoomed, setZoomed] = useState(false);
   const zoomRef = useModal(zoomed);
-  const shotAlt = `#${padId(item.id)} 스크린샷`;
+  const shotAlt = `${itemLabel(item)} 스크린샷`;
 
   return (
     <article className="flex flex-col gap-6 p-4 sm:p-6">
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 font-mono text-sm font-bold">#{padId(item.id)}</span>
-          <Badge size="s" variant={item.archived ? 'accent' : 'outlined'}>
-            {item.archived ? '보관' : '대기'}
-          </Badge>
+          {item.local && (
+            <>
+              <span className="mr-1 font-mono text-sm font-bold">{itemLabel(item)}</span>
+              <Badge size="s" variant={item.archived ? 'accent' : 'outlined'}>
+                {item.archived ? '보관' : '대기'}
+              </Badge>
+            </>
+          )}
           <Badge size="s">{item.category}</Badge>
           {item.kind && <Badge size="s">{KIND_LABEL[item.kind]}</Badge>}
           {item.env === 'deployed' && <Badge size="s">배포 환경</Badge>}
         </div>
         <h2 className="text-lg leading-snug font-semibold">{item.note || '(메모 없음)'}</h2>
-        <div className="flex flex-wrap gap-1.5">
-          <Button
-            size="s"
-            variant={item.archived ? 'outlined' : 'accent'}
-            start={item.archived ? <RestoreIcon size={13} /> : <ArchiveIcon size={13} />}
-            onClick={() => onAction({ kind: item.archived ? 'restore' : 'archive', items: [item] })}
-          >
-            {item.archived ? '대기로 되돌리기' : '보관'}
-          </Button>
-          <Button
-            size="s"
-            variant="outlined"
-            start={<CopyIcon size={13} />}
-            onClick={() => onCopyPrompt(item)}
-          >
-            프롬프트 복사
-          </Button>
-          <Button
-            size="s"
-            variant="plain"
-            color="danger"
-            start={<TrashIcon size={13} />}
-            onClick={() => onAction({ kind: 'delete', items: [item] })}
-          >
-            삭제
-          </Button>
-        </div>
+        {item.local && (
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              size="s"
+              variant={item.archived ? 'outlined' : 'accent'}
+              start={item.archived ? <RestoreIcon size={13} /> : <ArchiveIcon size={13} />}
+              onClick={() =>
+                onAction({ kind: item.archived ? 'restore' : 'archive', items: [item] })
+              }
+            >
+              {item.archived ? '대기로 되돌리기' : '보관'}
+            </Button>
+            <Button
+              size="s"
+              variant="outlined"
+              start={<CopyIcon size={13} />}
+              onClick={() => onCopyPrompt(item)}
+            >
+              프롬프트 복사
+            </Button>
+            <Button
+              size="s"
+              variant="plain"
+              color="danger"
+              start={<TrashIcon size={13} />}
+              onClick={() => onAction({ kind: 'delete', items: [item] })}
+            >
+              삭제
+            </Button>
+          </div>
+        )}
       </header>
 
       {item.screenshotUrl && (
@@ -88,7 +146,11 @@ export function ItemDetail({
             onClick={() => setZoomed(true)}
             className="cursor-zoom-in overflow-hidden rounded-[2px] border border-line bg-wash hover:border-line-strong"
           >
-            <img src={item.screenshotUrl} alt={shotAlt} className="max-h-80 w-full object-contain" />
+            <img
+              src={item.screenshotUrl}
+              alt={shotAlt}
+              className="max-h-80 w-full object-contain"
+            />
           </button>
           <ModalDialog
             ref={zoomRef}
@@ -98,7 +160,7 @@ export function ItemDetail({
             onClose={() => setZoomed(false)}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-sm font-bold">#{padId(item.id)}</span>
+              <span className="font-mono text-sm font-bold">{itemLabel(item)}</span>
               <Button
                 size="s"
                 variant="plain"
@@ -107,18 +169,34 @@ export function ItemDetail({
                 onClick={() => setZoomed(false)}
               />
             </div>
-            <img src={item.screenshotUrl} alt={shotAlt} className="max-h-[78dvh] w-full object-contain" />
+            <img
+              src={item.screenshotUrl}
+              alt={shotAlt}
+              className="max-h-[78dvh] w-full object-contain"
+            />
           </ModalDialog>
         </>
       )}
 
-      <dl className="flex flex-col gap-2 text-xs">
-        <Fact label="프로젝트">{item.projectName}</Fact>
-        <Fact label="페이지">{item.page || item.url || '-'}</Fact>
-        <Fact label="담은 시각">{item.created || '-'}</Fact>
-        {item.reference && <Fact label="소스 참조">{item.reference}</Fact>}
-        {item.selector && <Fact label="셀렉터">{item.selector}</Fact>}
-      </dl>
+      {item.local && (
+        <dl className="flex flex-col gap-2 text-xs">
+          <Fact label="프로젝트">{item.projectName}</Fact>
+          <Fact label="페이지">{item.page || item.url || '-'}</Fact>
+          <Fact label="담은 시각">{item.created || '-'}</Fact>
+          {item.reference && <Fact label="소스 참조">{item.reference}</Fact>}
+          {item.selector && <Fact label="셀렉터">{item.selector}</Fact>}
+        </dl>
+      )}
+
+      {item.handoffs.length > 0 && (
+        <Section title={`넘김 이력 ${item.handoffs.length}`}>
+          <ol className="flex flex-col gap-4">
+            {item.handoffs.map((handoff) => (
+              <HandoffRow key={handoff.id} handoff={handoff} />
+            ))}
+          </ol>
+        </Section>
+      )}
 
       {item.issueKey && (
         <Section title="이슈 묶음">
@@ -127,7 +205,10 @@ export function ItemDetail({
           {item.touchedFiles.length > 0 && (
             <ul aria-label="수정 파일" className="flex flex-wrap gap-1.5">
               {item.touchedFiles.map((file) => (
-                <li key={file} className="rounded-[2px] bg-wash px-1.5 py-0.5 font-mono text-[11px] break-all">
+                <li
+                  key={file}
+                  className="rounded-[2px] bg-wash px-1.5 py-0.5 font-mono text-[11px] break-all"
+                >
                   {file}
                 </li>
               ))}
@@ -142,12 +223,14 @@ export function ItemDetail({
         </Section>
       )}
 
-      <details className="text-xs">
-        <summary className="w-fit cursor-pointer font-semibold text-ink-soft hover:text-ink">
-          원본 Markdown
-        </summary>
-        <pre className={`${PRE} mt-2`}>{item.rawMarkdown}</pre>
-      </details>
+      {item.local && (
+        <details className="text-xs">
+          <summary className="w-fit cursor-pointer font-semibold text-ink-soft hover:text-ink">
+            원본 Markdown
+          </summary>
+          <pre className={`${PRE} mt-2`}>{item.rawMarkdown}</pre>
+        </details>
+      )}
     </article>
   );
 }

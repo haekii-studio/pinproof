@@ -20,6 +20,12 @@ export const DEFAULT_LIMITS = {
   windowMs: 60_000,
 };
 
+/** 목록(GET /v1/events) 한 쪽의 최대 사건 수. 웹이 전체를 읽을 때 요청 제한에 걸리지 않게 MCP 의 상한보다 크다 */
+export const MAX_PAGE = 500;
+
+/** 토큰을 가지고 목록을 읽을 수 있는 웹 출처의 기본값: 같은 컴퓨터에서 켠 PINProof Archive(apps/web/package.json 의 포트) */
+export const DEFAULT_WEB_ORIGINS = ['http://localhost:4420', 'http://127.0.0.1:4420'];
+
 /**
  * @typedef {object} AppOptions
  * @property {import('./db.mjs').Store} store
@@ -27,12 +33,13 @@ export const DEFAULT_LIMITS = {
  * @property {string} version
  * @property {Partial<typeof DEFAULT_LIMITS>} [limits]
  * @property {boolean} [trustProxy] 앞에 리버스 프록시가 있으면 X-Forwarded-For 의 첫 주소를 쓴다
+ * @property {string[]} [webOrigins] 목록 읽기(GET)를 허용할 웹 출처
  * @property {() => number} [now]
  * @property {(line: string) => void} [log]
  */
 
 /** @param {AppOptions} options */
-export function createApp({ store, token, version, limits = {}, trustProxy = false, now = Date.now, log = () => {} }) {
+export function createApp({ store, token, version, limits = {}, trustProxy = false, webOrigins = DEFAULT_WEB_ORIGINS, now = Date.now, log = () => {} }) {
   const l = { ...DEFAULT_LIMITS, ...limits };
   const byAddress = createLimiter({ limit: l.requestsPerAddress, windowMs: l.windowMs, now });
   const byInstall = createLimiter({ limit: l.eventsPerInstall, windowMs: l.windowMs, now });
@@ -42,7 +49,7 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
 
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   async function handle(req, res) {
-    cors(req, res);
+    cors(req, res, webOrigins);
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
@@ -133,8 +140,8 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
   function listEvents(params, res) {
     const limit = Number(params.get('limit') ?? DEFAULT_LIMIT);
     const offset = Number(params.get('offset') ?? 0);
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT || !Number.isSafeInteger(offset) || offset < 0) {
-      return send(res, 400, { error: 'invalid_page', max: MAX_LIMIT });
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_PAGE || !Number.isSafeInteger(offset) || offset < 0) {
+      return send(res, 400, { error: 'invalid_page', max: MAX_PAGE });
     }
     const query = params.get('query') || undefined;
     const category = params.get('category') || undefined;
@@ -247,16 +254,18 @@ function readBody(req, max) {
 }
 
 /**
- * 확장프로그램 화면에서 부르는 경우를 위해 chrome-extension 출처만 허용한다.
+ * 확장프로그램 화면에는 모두, 정해 둔 웹 출처(PINProof Archive)에는 읽기(GET)만 허용한다.
  * 서비스 워커는 호스트 권한으로 CORS 없이도 부를 수 있다.
  * @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res
+ * @param {string[]} webOrigins
  */
-function cors(req, res) {
+function cors(req, res, webOrigins) {
   const origin = String(req.headers.origin ?? '');
-  if (!/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) return;
+  const extension = /^chrome-extension:\/\/[a-p]{32}$/.test(origin);
+  if (!extension && !webOrigins.includes(origin)) return;
   res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', extension ? 'GET, POST, DELETE, OPTIONS' : 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
   res.setHeader('Access-Control-Max-Age', '600');
 }

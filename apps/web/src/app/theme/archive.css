@@ -66,3 +66,8 @@
     --hkui-sys-radius-pill: 2px;
   }
 }
+
+/* 브라우저가 그리는 검색어 지우기 표시에서 파란색을 뺀다. */
+[data-hkui-theme="pinproof"] ::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}

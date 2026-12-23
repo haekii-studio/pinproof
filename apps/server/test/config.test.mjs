@@ -41,3 +41,11 @@ test('환경 변수를 읽고, 잘못된 숫자는 받지 않는다', () => {
   assert.equal(loadConfig({}).port, 8787);
   assert.throws(() => loadConfig({ PINPROOF_PORT: 'abc' }), /PINPROOF_PORT/);
 });
+
+test('웹 출처를 쉼표로 받고, 출처가 아닌 값은 받지 않는다', () => {
+  assert.deepEqual(loadConfig({}).webOrigins, ['http://localhost:4420', 'http://127.0.0.1:4420']);
+  assert.deepEqual(loadConfig({ PINPROOF_WEB_ORIGINS: 'https://a.example/, http://b:4420' }).webOrigins, ['https://a.example', 'http://b:4420']);
+  for (const bad of ['*', 'https://a.example/archive', 'https://*.example', 'null']) {
+    assert.throws(() => loadConfig({ PINPROOF_WEB_ORIGINS: bad }), /PINPROOF_WEB_ORIGINS/);
+  }
+});

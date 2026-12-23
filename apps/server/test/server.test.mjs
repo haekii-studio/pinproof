@@ -129,7 +129,7 @@ test('설치 id 로 보낸 사건을 지운다', () =>
     assert.equal((await call(`/v1/installs/${mine.installId}`, { method: 'DELETE', token: '' })).status, 401);
   }));
 
-test('확장프로그램 출처에만 CORS 를 연다', () =>
+test('확장프로그램과 정해 둔 웹 출처에만 CORS 를 열고, 웹에는 읽기만 허용한다', () =>
   withServer(async ({ call }) => {
     const ext = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
     const ok = await call('/v1/events', { method: 'OPTIONS', token: '', headers: { Origin: ext } });
@@ -137,6 +137,16 @@ test('확장프로그램 출처에만 CORS 를 연다', () =>
     assert.equal(ok.headers.get('access-control-allow-origin'), ext);
     const web = await call('/v1/events', { method: 'OPTIONS', token: '', headers: { Origin: 'https://evil.example' } });
     assert.equal(web.headers.get('access-control-allow-origin'), null);
+
+    const archive = { Origin: 'http://localhost:4420' };
+    const preflight = await call('/v1/events', { method: 'OPTIONS', token: '', headers: archive });
+    assert.equal(preflight.headers.get('access-control-allow-origin'), archive.Origin);
+    assert.equal(preflight.headers.get('access-control-allow-methods'), 'GET, OPTIONS');
+    assert.equal((await call('/v1/events', { headers: archive })).status, 200);
+    // 출처가 맞아도 토큰은 있어야 하고, 화면이 이유를 알 수 있게 응답은 읽힌다
+    const denied = await call('/v1/events', { token: '', headers: archive });
+    assert.equal(denied.status, 401);
+    assert.equal(denied.headers.get('access-control-allow-origin'), archive.Origin);
   }));
 
 test('목록 화면은 토큰 없이 열리지만 데이터는 없고, 같은 서버만 부른다', () =>
@@ -168,5 +178,5 @@ test('목록은 토큰이 있어야 읽고, 새것부터 거르고 쪽을 나눈
     assert.deepEqual([second.total, second.events.map((e) => e.memo)], [2, ['첫째']]);
     const found = await (await call(`/v1/events?${new URLSearchParams({ query: '둘', category: '데이터' })}`)).json();
     assert.equal(found.total, 1);
-    for (const q of ['limit=0', 'limit=101', 'limit=a', 'offset=-1']) assert.equal((await call(`/v1/events?${q}`)).status, 400);
+    for (const q of ['limit=0', 'limit=501', 'limit=a', 'offset=-1']) assert.equal((await call(`/v1/events?${q}`)).status, 400);
   }));

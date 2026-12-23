@@ -175,6 +175,8 @@ export interface ItemSummary {
 
 /** 웹 아카이브 대시보드에서 .pinproof/items/*.md 전체를 파싱한 상세 모델 */
 export interface ArchiveItemDetail extends ItemSummary {
+  /** 항목 md 의 uid. 서버에 쌓인 넘김과 잇는다. 옛 항목에는 없다 */
+  uid?: string;
   projectId: string;
   projectName: string;
   env?: 'local' | 'deployed';

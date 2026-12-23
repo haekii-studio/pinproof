@@ -1,12 +1,7 @@
 import { Badge, Button, Card, Table } from '@haekii-studio/ui-react';
-import {
-  KIND_LABEL,
-  clusterItemsByIssue,
-  padId,
-  type ArchiveItemDetail,
-  type EvidenceKind,
-} from '@pinproof/shared';
+import { KIND_LABEL, clusterItemsByIssue, padId, type EvidenceKind } from '@pinproof/shared';
 import { useMemo } from 'react';
+import type { ArchiveEntry } from '@/entities/handoff/model/archive-entry';
 import {
   EMPTY_FILTERS,
   dateOf,
@@ -18,8 +13,10 @@ import {
 import { cn } from '@/shared/lib/cn';
 
 export interface ArchiveAnalyticsPanelProps {
-  items: ArchiveItemDetail[];
+  items: ArchiveEntry[];
   showProject: boolean;
+  /** 서버를 연결했으면 DB 에 있는 항목 수도 보인다 */
+  showDb: boolean;
   /** 고른 조건 · 항목으로 목록을 연다 */
   onOpenList: (filters: ItemFilters, selectedKey?: string) => void;
 }
@@ -31,7 +28,7 @@ function heatLevel(count: number, max: number): number {
   return count === 0 ? 0 : Math.max(1, Math.ceil((count / max) * 4));
 }
 
-function countBy<K>(items: ArchiveItemDetail[], keyOf: (item: ArchiveItemDetail) => K | null) {
+function countBy<K>(items: ArchiveEntry[], keyOf: (item: ArchiveEntry) => K | null) {
   const counts = new Map<K, number>();
   for (const item of items) {
     const key = keyOf(item);
@@ -40,8 +37,15 @@ function countBy<K>(items: ArchiveItemDetail[], keyOf: (item: ArchiveItemDetail)
   return counts;
 }
 
-export function ArchiveAnalyticsPanel({ items, showProject, onOpenList }: ArchiveAnalyticsPanelProps) {
-  const clusters = useMemo(() => clusterItemsByIssue(items), [items]);
+export function ArchiveAnalyticsPanel({
+  items,
+  showProject,
+  showDb,
+  onOpenList,
+}: ArchiveAnalyticsPanelProps) {
+  // 이슈와 처리 상태는 항목 md 에만 있어 로컬 항목으로만 센다
+  const local = useMemo(() => items.filter((i) => i.local), [items]);
+  const clusters = useMemo(() => clusterItemsByIssue(local), [local]);
   const categories = useMemo(
     () => [...countBy(items, (i) => i.category)].sort((a, b) => b[1] - a[1]),
     [items],
@@ -62,11 +66,24 @@ export function ArchiveAnalyticsPanel({ items, showProject, onOpenList }: Archiv
   const crossed = clusters.filter((c) => c.humanCategories.length > 1).length;
   const metrics: { label: string; value: number; sub?: string; filters: ItemFilters | null }[] = [
     { label: '전체', value: items.length, filters: EMPTY_FILTERS },
-    { label: '대기', value: items.length - archived, filters: { ...EMPTY_FILTERS, status: 'pending' } },
+    ...(showDb
+      ? [
+          {
+            label: 'DB',
+            value: items.filter((i) => i.handoffs.length > 0).length,
+            filters: { ...EMPTY_FILTERS, source: 'db' as const },
+          },
+        ]
+      : []),
+    {
+      label: '대기',
+      value: local.length - archived,
+      filters: { ...EMPTY_FILTERS, status: 'pending' },
+    },
     {
       label: '보관',
       value: archived,
-      sub: items.length > 0 ? `${Math.round((archived / items.length) * 100)}%` : undefined,
+      sub: local.length > 0 ? `${Math.round((archived / local.length) * 100)}%` : undefined,
       filters: { ...EMPTY_FILTERS, status: 'archived' },
     },
     {
@@ -88,7 +105,14 @@ export function ArchiveAnalyticsPanel({ items, showProject, onOpenList }: Archiv
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-line bg-line sm:grid-cols-5">
+      <div
+        className={cn(
+          'grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-line bg-line',
+          metrics.length % 2 === 1
+            ? 'first:*:max-sm:col-span-2 sm:grid-cols-5'
+            : 'sm:grid-cols-3 xl:grid-cols-6',
+        )}
+      >
         {metrics.map(({ label, value, sub, filters }) => {
           const body = (
             <>
@@ -99,13 +123,16 @@ export function ArchiveAnalyticsPanel({ items, showProject, onOpenList }: Archiv
               </span>
             </>
           );
-          const box = 'flex flex-col gap-1.5 bg-surface p-4 text-left first:max-sm:col-span-2';
+          const box = 'flex flex-col gap-1.5 bg-surface p-4 text-left';
           return filters ? (
             <button
               key={label}
               type="button"
               onClick={() => onOpenList(filters)}
-              className={cn(box, 'group cursor-pointer -outline-offset-2 hover:underline underline-offset-4')}
+              className={cn(
+                box,
+                'group cursor-pointer -outline-offset-2 hover:underline underline-offset-4',
+              )}
             >
               {body}
             </button>
@@ -136,7 +163,9 @@ export function ArchiveAnalyticsPanel({ items, showProject, onOpenList }: Archiv
                   </span>
                   <span className="text-right font-mono text-xs tabular-nums">
                     {count}{' '}
-                    <span className="text-ink-soft">{Math.round((count / items.length) * 100)}%</span>
+                    <span className="text-ink-soft">
+                      {Math.round((count / items.length) * 100)}%
+                    </span>
                   </span>
                 </button>
               </li>
@@ -147,7 +176,10 @@ export function ArchiveAnalyticsPanel({ items, showProject, onOpenList }: Archiv
         <Card size="s" header={<h2>날짜별 유형</h2>}>
           <div className="overflow-x-auto pb-1" tabIndex={0} role="region" aria-label="날짜별 유형">
             <div className="flex min-w-fit flex-col gap-1.5">
-              <div className="grid gap-1.5 font-mono text-[11px] text-ink-soft tabular-nums" style={heatColumns}>
+              <div
+                className="grid gap-1.5 font-mono text-[11px] text-ink-soft tabular-nums"
+                style={heatColumns}
+              >
                 <span />
                 {heat.dates.map((date) => (
                   <span key={date} title={date} className="text-center">
@@ -197,71 +229,78 @@ export function ArchiveAnalyticsPanel({ items, showProject, onOpenList }: Archiv
         </Card>
       </div>
 
-      <section className="flex flex-col gap-2 pt-2">
-        <h2 className="text-base font-semibold">이슈 묶음</h2>
-        <Table
-          size="s"
-          aria-label="이슈 묶음"
-          className="min-w-[46rem]"
-          scrollProps={{ tabIndex: 0, role: 'region', 'aria-label': '이슈 묶음 표' }}
-        >
-          <thead>
-            <tr>
-              <th scope="col">이슈</th>
-              {showProject && <th scope="col">프로젝트</th>}
-              <th scope="col">카테고리</th>
-              <th scope="col">항목</th>
-              <th scope="col" data-align="end">
-                완료
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {clusters.map((cluster) => {
-              const key = issueGroupKey(cluster.items[0]);
-              return (
-                <tr key={key}>
-                  <td>
-                    <button
-                      type="button"
-                      onClick={() => onOpenList({ ...EMPTY_FILTERS, issue: key })}
-                      className="cursor-pointer text-left font-semibold underline-offset-4 hover:underline"
-                    >
-                      {cluster.title}
-                    </button>
-                    <p className="mt-0.5 max-w-[60ch] text-xs text-ink-soft">{cluster.reason}</p>
-                  </td>
-                  {showProject && <td className="font-mono text-xs">{cluster.projectName}</td>}
-                  <td>
-                    <span className="flex flex-wrap gap-1">
-                      {cluster.humanCategories.map((category) => (
-                        <Badge key={category} size="xs">
-                          {category}
-                        </Badge>
-                      ))}
-                    </span>
-                  </td>
-                  <td>
-                    <span className="flex flex-wrap gap-1">
-                      {cluster.items.map((item) => (
-                        <Button
-                          key={item.id}
-                          size="xs"
-                          variant="outlined"
-                          onClick={() => onOpenList({ ...EMPTY_FILTERS, issue: key }, itemCompositeKey(item))}
-                        >
-                          #{padId(item.id)}
-                        </Button>
-                      ))}
-                    </span>
-                  </td>
-                  <td data-align="end">{cluster.completionRate}%</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
-      </section>
+      {clusters.length > 0 && (
+        <section className="flex flex-col gap-2 pt-2">
+          <h2 className="text-base font-semibold">이슈 묶음</h2>
+          <Table
+            size="s"
+            aria-label="이슈 묶음"
+            className="min-w-[46rem]"
+            scrollProps={{ tabIndex: 0, role: 'region', 'aria-label': '이슈 묶음 표' }}
+          >
+            <thead>
+              <tr>
+                <th scope="col">이슈</th>
+                {showProject && <th scope="col">프로젝트</th>}
+                <th scope="col">카테고리</th>
+                <th scope="col">항목</th>
+                <th scope="col" data-align="end">
+                  완료
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {clusters.map((cluster) => {
+                const key = issueGroupKey(cluster.items[0] as ArchiveEntry);
+                return (
+                  <tr key={key}>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => onOpenList({ ...EMPTY_FILTERS, issue: key })}
+                        className="cursor-pointer text-left font-semibold underline-offset-4 hover:underline"
+                      >
+                        {cluster.title}
+                      </button>
+                      <p className="mt-0.5 max-w-[60ch] text-xs text-ink-soft">{cluster.reason}</p>
+                    </td>
+                    {showProject && <td className="font-mono text-xs">{cluster.projectName}</td>}
+                    <td>
+                      <span className="flex flex-wrap gap-1">
+                        {cluster.humanCategories.map((category) => (
+                          <Badge key={category} size="xs">
+                            {category}
+                          </Badge>
+                        ))}
+                      </span>
+                    </td>
+                    <td>
+                      <span className="flex flex-wrap gap-1">
+                        {cluster.items.map((item) => (
+                          <Button
+                            key={item.id}
+                            size="xs"
+                            variant="outlined"
+                            onClick={() =>
+                              onOpenList(
+                                { ...EMPTY_FILTERS, issue: key },
+                                itemCompositeKey(item as ArchiveEntry),
+                              )
+                            }
+                          >
+                            #{padId(item.id)}
+                          </Button>
+                        ))}
+                      </span>
+                    </td>
+                    <td data-align="end">{cluster.completionRate}%</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </Table>
+        </section>
+      )}
     </div>
   );
 }

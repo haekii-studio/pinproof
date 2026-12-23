@@ -1,9 +1,12 @@
-import { clusterItemsByIssue, type ArchiveItemDetail } from '@pinproof/shared';
+import { clusterItemsByIssue } from '@pinproof/shared';
+import { mergeHandoffs, type ArchiveEntry } from '@/entities/handoff/model/archive-entry';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_FILTERS, dateOf, filterItems, issueGroupKey, kindOf } from './filter-items';
 
-function item(id: number, over: Partial<ArchiveItemDetail> = {}): ArchiveItemDetail {
+function item(id: number, over: Partial<ArchiveEntry> = {}): ArchiveEntry {
   return {
+    local: true,
+    handoffs: [],
     id,
     category: '간격',
     status: '대기',
@@ -62,8 +65,44 @@ describe('filterItems', () => {
       { ...items[0], id: 902, projectId: 'other' },
     ];
     for (const cluster of clusterItemsByIssue(mixed)) {
-      const found = filterItems(mixed, { ...EMPTY_FILTERS, issue: issueGroupKey(cluster.items[0]) });
+      const found = filterItems(mixed, {
+        ...EMPTY_FILTERS,
+        issue: issueGroupKey(cluster.items[0] as ArchiveEntry),
+      });
       expect(found.length).toBe(cluster.items.length);
     }
+  });
+
+  it('출처로 거르고, 양쪽에 있는 항목은 로컬과 DB 모두에 나온다', () => {
+    const handoff = (uid: string) => ({
+      id: uid,
+      uid,
+      at: '2026-12-03T09:00:00+09:00',
+      memo: `서버 ${uid}`,
+      expected: null,
+      kind: 'element' as const,
+      category: '간격',
+      target: null,
+      previousRejection: null,
+      env: null,
+      via: null,
+      agent: null,
+    });
+    const merged = mergeHandoffs(
+      [item(1), item(2, { uid: 'both-1' })],
+      [handoff('both-1'), handoff('only-db')],
+    );
+    const names = (over: Partial<typeof EMPTY_FILTERS>) =>
+      filterItems(merged, { ...EMPTY_FILTERS, ...over })
+        .map((i) => (i.local ? i.id : i.uid))
+        .sort();
+
+    expect(names({})).toEqual([1, 2, 'only-db']);
+    expect(names({ source: 'local' })).toEqual([1, 2]);
+    expect(names({ source: 'db' })).toEqual([2, 'only-db']);
+    expect(names({ source: 'db', query: '서버 both' })).toEqual([2]);
+    // 서버에만 있는 항목은 처리 상태를 모르므로 대기로도 보관으로도 세지 않는다
+    expect(names({ status: 'pending' })).toEqual([1, 2]);
+    expect(names({ status: 'archived' })).toEqual([]);
   });
 });

@@ -46,7 +46,7 @@ cd ../pinproof-server && npm ci && npm run build:ext
 
 1. `chrome://extensions` 에서 **압축해제된 확장 프로그램 로드** 를 누르고 `../pinproof-server/apps/extension/.output/chrome-mv3` 를 고릅니다
 2. PINProof 카드의 경로가 `pinproof-server` 폴더로 바뀌었는지 봅니다
-3. 시험용 화면을 엽니다. 평소 개발 중인 프로젝트의 `localhost` 화면을 써도 되고, 없으면 `pinproof-server` 폴더에서 아래 명령으로 웹사이트 개발 서버를 켜고 `http://localhost:5173` 을 엽니다
+3. 시험용 화면을 엽니다. 평소 개발 중인 프로젝트의 `localhost` 화면을 써도 되고, 없으면 `pinproof-server` 폴더에서 아래 명령으로 웹사이트 개발 서버를 켜고 `http://localhost:4420` 을 엽니다
 
    ```bash
    npm run dev:web

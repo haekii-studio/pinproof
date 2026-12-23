@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync, chmodSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { DEFAULT_LIMITS } from './server.mjs';
+import { DEFAULT_LIMITS, DEFAULT_WEB_ORIGINS } from './server.mjs';
 
 export const TOKEN_FILE = 'token';
 export const DB_FILE = 'pinproof.db';
@@ -20,6 +20,7 @@ export function loadConfig(env = process.env) {
     dbPath: join(dataDir, DB_FILE),
     envToken: env.PINPROOF_TOKEN || '',
     trustProxy: env.PINPROOF_TRUST_PROXY === '1' || env.PINPROOF_TRUST_PROXY === 'true',
+    webOrigins: origins(env.PINPROOF_WEB_ORIGINS, DEFAULT_WEB_ORIGINS, 'PINPROOF_WEB_ORIGINS'),
     /** 0 이면 지우지 않는다 */
     retentionDays: integer(env.PINPROOF_RETENTION_DAYS, 0, 'PINPROOF_RETENTION_DAYS'),
     limits: {
@@ -60,4 +61,20 @@ function integer(value, fallback, name) {
   const n = Number(value);
   if (!Number.isInteger(n) || n < 0) throw new Error(`${name} 은 0 이상의 정수여야 합니다: ${value}`);
   return n;
+}
+
+/**
+ * 쉼표로 나눈 웹 출처. 경로 · 와일드카드는 받지 않는다
+ * @param {string | undefined} value @param {string[]} fallback @param {string} name
+ */
+function origins(value, fallback, name) {
+  const list = (value ?? '').split(',').map((v) => v.trim().replace(/\/$/, '')).filter(Boolean);
+  if (!list.length) return fallback;
+  for (const v of list) {
+    const url = URL.canParse(v) ? new URL(v) : null;
+    if (!url || !/^https?:$/.test(url.protocol) || url.hostname.includes('*') || url.origin !== v) {
+      throw new Error(`${name} 은 https://archive.example 같은 출처를 쉼표로 나눠 적어야 합니다: ${v}`);
+    }
+  }
+  return list;
 }

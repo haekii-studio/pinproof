@@ -4,7 +4,7 @@ import {
   SidebarNavigationGroup,
   SidebarNavigationItem,
 } from '@haekii-studio/ui-react';
-import { ARCHIVE_NAME, type ArchiveProject } from '@pinproof/shared';
+import { ARCHIVE_NAME, BRAND, type ArchiveProject } from '@pinproof/shared';
 import { Link } from '@tanstack/react-router';
 import { ARCHIVE_VERSION } from '@/shared/config/version';
 import { themeLabel, type ThemePref } from '@/shared/lib/theme';
@@ -16,6 +16,7 @@ import {
   FolderPlusIcon,
   LayersIcon,
   PinIcon,
+  ServerIcon,
 } from '@/shared/ui/kit/icon';
 
 export type ArchiveView = 'analytics' | 'explorer';
@@ -29,9 +30,19 @@ export interface ArchiveSidebarProps {
   /** null 이면 모든 프로젝트 */
   projectId: string | null;
   onSelectProject: (projectId: string | null) => void;
+  /** 목록에 나올 항목 수 */
   itemCount: number;
+  /** 모든 프로젝트의 항목 수(서버에만 있는 항목 포함) */
+  totalCount: number;
+  /** 프로젝트를 고르지 않은 항목이 있어 모두 보는 자리가 필요한지 */
+  showAll: boolean;
   supportsFs: boolean;
   onConnectFolder: () => void;
+  /** 연결한 서버 주소. 없으면 null */
+  serverHost: string | null;
+  /** DB 에 있는 항목 수. 읽지 못했으면 null */
+  serverCount: number | null;
+  onOpenServer: () => void;
   theme: ThemePref;
   onChangeTheme: (theme: ThemePref) => void;
 }
@@ -54,12 +65,16 @@ export function ArchiveSidebar({
   projectId,
   onSelectProject,
   itemCount,
+  totalCount,
+  showAll,
   supportsFs,
   onConnectFolder,
+  serverHost,
+  serverCount,
+  onOpenServer,
   theme,
   onChangeTheme,
 }: ArchiveSidebarProps) {
-  const total = projects.reduce((sum, p) => sum + p.items.length, 0);
   return (
     <SidebarNavigation
       label={`${ARCHIVE_NAME} 메뉴`}
@@ -104,10 +119,10 @@ export function ArchiveSidebar({
       </SidebarNavigationGroup>
 
       <SidebarNavigationGroup label="프로젝트">
-        {projects.length > 1 && (
+        {showAll && (
           <SidebarNavigationItem
             icon={<LayersIcon size={15} />}
-            badge={total}
+            badge={totalCount}
             current={projectId === null}
             onClick={() => onSelectProject(null)}
           >
@@ -119,7 +134,7 @@ export function ArchiveSidebar({
             key={project.id}
             icon={<FolderIcon size={15} />}
             badge={project.items.length}
-            current={projectId === project.id || projects.length === 1}
+            current={projectId === project.id}
             onClick={() => onSelectProject(project.id)}
           >
             {project.name}
@@ -131,6 +146,16 @@ export function ArchiveSidebar({
           onClick={onConnectFolder}
         >
           폴더 연결
+        </SidebarNavigationItem>
+      </SidebarNavigationGroup>
+
+      <SidebarNavigationGroup label={`${BRAND} 서버`}>
+        <SidebarNavigationItem
+          icon={<ServerIcon size={15} />}
+          badge={serverHost ? (serverCount ?? undefined) : undefined}
+          onClick={onOpenServer}
+        >
+          {serverHost ? serverHost.replace(/^https?:\/\//, '') : '서버 연결'}
         </SidebarNavigationItem>
       </SidebarNavigationGroup>
     </SidebarNavigation>

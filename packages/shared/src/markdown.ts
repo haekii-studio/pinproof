@@ -520,6 +520,7 @@ export function parseItemDetail(
 
   return {
     ...summary,
+    uid: unquote(f.uid) || undefined,
     projectId,
     projectName,
     env: f.env === 'deployed' ? 'deployed' : f.env === 'local' ? 'local' : undefined,
@@ -538,7 +539,6 @@ export function parseItemDetail(
   };
 }
 
-/** 항목 목록을 AI 이슈 클러스터 단위로 묶는다 */
 /** 이슈 키를 화면에 보일 이름으로 바꾼다. 에이전트가 이슈를 적지 않아 추론한 키는 무엇으로 묶었는지를 앞에 둔다 */
 export function issueTitle(issueKey: string): string {
   const inferred = issueKey.match(/^(FILE|ROUTE|CAT):(.*)$/s);
@@ -547,6 +547,7 @@ export function issueTitle(issueKey: string): string {
   return `${label} · ${inferred[2]}`;
 }
 
+/** 항목 목록을 AI 이슈 클러스터 단위로 묶는다 */
 export function clusterItemsByIssue(items: ArchiveItemDetail[]): IssueCluster[] {
   const groups = new Map<string, ArchiveItemDetail[]>();
   for (const item of items) {

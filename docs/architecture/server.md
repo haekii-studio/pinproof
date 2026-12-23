@@ -34,6 +34,7 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 | `PINPROOF_TOKEN` | 토큰을 직접 정할 때. 없으면 데이터 폴더의 `token` 파일을 쓰고, 그것도 없으면 만듦 |
 | `PINPROOF_RETENTION_DAYS` | 받은 지 이 날수가 지난 사건을 켤 때와 하루마다 지움. 0 이면 지우지 않음 |
 | `PINPROOF_RATE_PER_ADDRESS` · `PINPROOF_RATE_PER_INSTALL` | 1분 동안 주소 하나의 요청 수, 설치 id 하나의 사건 수. 0 이면 제한 없음 |
+| `PINPROOF_WEB_ORIGINS` | 목록을 읽을 수 있는 PINProof Archive 의 출처(예: `https://archive.example`). 여럿이면 쉼표로 나눔. 비우면 이 컴퓨터에서 켠 Archive 만(`server.mjs` 의 `DEFAULT_WEB_ORIGINS`) |
 | `PINPROOF_TRUST_PROXY` | `1` 이면 앞단 리버스 프록시가 붙인 `X-Forwarded-For` 의 첫 주소로 요청 제한을 셈 |
 
 토큰은 원문과 함께 오가므로, 사내망이라도 https 를 붙인 리버스 프록시 뒤에 두기를 권합니다. 확장프로그램은 내 컴퓨터가 아닌 http 주소에 연결하면 경고를 보여 줍니다.
@@ -47,7 +48,7 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 | `GET /health` | 살아 있는지, 서버 버전과 스키마 버전 | `{ ok, version, schema }` |
 | `POST /mcp` | 에이전트가 읽는 MCP(아래 "MCP") | JSON-RPC 응답 |
 | `GET /` | 쌓인 넘김을 표로 보는 화면(아래 "목록 화면"). 토큰 없이 열리고 데이터는 들어 있지 않음 | HTML |
-| `GET /v1/events` | 목록 화면이 읽는 사건 한 쪽(새것부터). `query` · `category` · `limit` · `offset` 으로 거르고 나눔 | `{ total, offset, events, categories }` |
+| `GET /v1/events` | 목록 화면과 PINProof Archive 가 읽는 사건 한 쪽(새것부터). `query` · `category` · `limit`(상한은 `server.mjs` 의 `MAX_PAGE`) · `offset` 으로 거르고 나눔 | `{ total, offset, events, categories }` |
 | `POST /v1/events` | 사건을 받아 쌓음. 본문은 `{ "events": [사건, …] }` | `{ accepted, duplicate, rejected: [{ index, id, reason }] }` |
 | `DELETE /v1/installs/<설치 id>` | 그 설치 id 로 받은 사건을 모두 지움 | `{ deleted }` |
 
@@ -78,7 +79,7 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 - **글자 수가 상한을 넘으면**: 잘라서 저장하지 않고 받지 않습니다. 원문이 아니게 되기 때문입니다.
 - **중복**: 같은 사건 id 는 한 번만 남고 `duplicate` 로 셉니다. 확장프로그램은 응답을 못 받았으면 같은 사건을 그대로 다시 보내면 됩니다.
 - **요청 전체를 거절하는 경우**: 토큰이 틀리면 401, 본문이 JSON 이 아니거나 `events` 배열이 없으면 400, 본문 · 사건 수가 상한을 넘으면 413, `Content-Type` 이 JSON 이 아니면 415, 요청 제한에 걸리면 429 와 `Retry-After`(초). 429 · 5xx 는 나중에 다시 보내면 받습니다.
-- **CORS**: `chrome-extension://` 출처에만 엽니다. 확장프로그램 패널은 서버 주소의 사이트 권한 없이 이 CORS 로 보냅니다([PINProof 서버 연결](../features/server-connect.md)).
+- **CORS**: `chrome-extension://` 출처와 `PINPROOF_WEB_ORIGINS` 에 적은 웹 출처에만 엽니다. 웹 출처에는 읽기(GET)만 허용하고, 토큰은 똑같이 확인합니다. 확장프로그램 패널은 서버 주소의 사이트 권한 없이 이 CORS 로 보냅니다([PINProof 서버 연결](../features/server-connect.md)).
 
 ## 목록 화면
 
@@ -87,6 +88,8 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 - **읽기 전용**: 고치거나 지우는 기능은 없습니다. 분류 · 패턴 화면은 [결정 3](../decisions/collection.md)대로 MCP 실험 뒤에 정합니다.
 - **토큰**: 확장프로그램에 넣는 것과 같습니다. 그 탭의 `sessionStorage` 에만 두어 탭을 닫거나 [잠그기] 를 누르면 지워집니다.
 - **파일**: `apps/server/src/viewer.html` 하나와 `packages/shared` 의 디자인 토큰 · 글꼴입니다. 외부 주소를 부르지 않아 폐쇄망에서도 그대로 보이고, CSP 로 다른 주소 호출과 다른 페이지에 끼워 넣기를 막습니다. 받은 글은 HTML 로 해석하지 않고 글자로만 넣습니다.
+
+PINProof Archive 도 같은 API 로 쌓인 넘김을 읽어 로컬 항목과 함께 보여 줍니다([PINProof Archive 의 로컬과 DB](../features/archive-server.md)).
 
 ## MCP
 
