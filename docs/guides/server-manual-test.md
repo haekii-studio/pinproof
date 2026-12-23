@@ -20,33 +20,21 @@ PINProof 서버, Docker 이미지, 확장프로그램의 서버 연결을 사람
 | Chrome | | |
 | Claude Code (6번에서만) | `claude --version` | 6번은 `curl` 로 대신할 수 있음 |
 
-서버 코드는 `main` 이 아니라 `feature/server` 브랜치에만 있습니다. 평소 쓰는 저장소 폴더의 브랜치를 바꾸지 않도록, 옆에 따로 작업 폴더(워크트리)를 만들어 씁니다.
-
-## 1. feature/server 를 받아 빌드하기
+## 1. 최신 main 으로 확장프로그램 빌드하기
 
 평소 쓰는 pinproof 저장소 폴더에서 실행합니다.
 
 ```bash
-git fetch origin feature/server
-```
-
-```bash
-git worktree add ../pinproof-server origin/feature/server
-```
-
-```bash
-cd ../pinproof-server && npm ci && npm run build:ext
+node .claude/skills/update-pinproof/scripts/update-local.mjs
 ```
 
 **기대 결과**: `apps/extension/.output/chrome-mv3/manifest.json` 이 생깁니다.
 
-## 2. 확장프로그램을 서버 연결이 들어간 빌드로 바꾸기
+## 2. Chrome 에서 새 빌드 열기
 
-평소 빌드와 같은 확장 ID 라서, 같은 카드의 폴더만 바꿉니다. 카드를 제거하면 저장된 데이터가 지워질 수 있으니 제거하지 않습니다.
-
-1. `chrome://extensions` 에서 **압축해제된 확장 프로그램 로드** 를 누르고 `../pinproof-server/apps/extension/.output/chrome-mv3` 를 고릅니다
-2. PINProof 카드의 경로가 `pinproof-server` 폴더로 바뀌었는지 봅니다
-3. 시험용 화면을 엽니다. 평소 개발 중인 프로젝트의 `localhost` 화면을 써도 되고, 없으면 `pinproof-server` 폴더에서 아래 명령으로 웹사이트 개발 서버를 켜고 `http://localhost:4420` 을 엽니다
+1. `chrome://extensions` 의 PINProof 카드에서 새로고침 버튼을 누릅니다
+2. 패널 맨 아래의 버전이 방금 만든 빌드와 같은지 봅니다
+3. 시험용 화면을 엽니다. 평소 개발 중인 프로젝트의 `localhost` 화면을 써도 되고, 없으면 저장소 폴더에서 아래 명령으로 웹사이트 개발 서버를 켜고 `http://localhost:4420` 을 엽니다
 
    ```bash
    npm run dev:web
@@ -56,11 +44,9 @@ cd ../pinproof-server && npm ci && npm run build:ext
 
 **기대 결과**: 패널 아래 오른쪽에 서버 버튼이 보이고, 아직 연결하지 않은 상태로 표시됩니다(기본은 미연결).
 
-시험이 끝나고 평소 빌드로 돌아가는 방법은 [9. 정리](#9-정리)에 있습니다.
-
 ## 3. Docker 로 서버 띄우기
 
-아직 `server-v*` 릴리스를 낸 적이 없어 레지스트리에 이미지가 없습니다. 이미지를 직접 만듭니다. `pinproof-server` 폴더에서 실행합니다(처음에는 Node 이미지를 받느라 몇 분 걸립니다).
+아직 `server-v*` 릴리스를 낸 적이 없어 레지스트리에 이미지가 없습니다. 이미지를 직접 만듭니다. 저장소 폴더에서 실행합니다(처음에는 Node 이미지를 받느라 몇 분 걸립니다).
 
 ```bash
 docker build -f apps/server/Dockerfile -t ghcr.io/haekii-studio/pinproof-server:dev .
@@ -242,14 +228,6 @@ docker load -i pinproof-server-dev.tar.gz && docker compose up -d --pull never
 
 ```bash
 cd ~/pinproof-server-test && docker compose down -v && docker rmi ghcr.io/haekii-studio/pinproof-server:dev
-```
-
-평소 빌드로 돌아갑니다. `chrome://extensions` 에서 **압축해제된 확장 프로그램 로드** 로 평소 저장소의 `apps/extension/.output/chrome-mv3` 를 다시 고릅니다. 평소 빌드에는 서버 버튼이 없습니다.
-
-시험용 작업 폴더를 지웁니다. 평소 저장소 폴더에서 실행합니다.
-
-```bash
-git worktree remove ../pinproof-server
 ```
 
 ## 문제가 생기면 기록할 것

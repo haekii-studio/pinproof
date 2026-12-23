@@ -47,7 +47,7 @@ jobs:
       - name: 빌드
         run: npm run build
 
-  # feature/server 에만 있는 작업. 서버 이미지가 빌드되고 이미지 안의 Node 로 테스트가 통과하는지 본다.
+  # 서버 이미지가 빌드되고 이미지 안의 Node 로 테스트가 통과하는지 본다.
   server-image:
     runs-on: ubuntu-latest
     timeout-minutes: 10

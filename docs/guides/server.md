@@ -1,6 +1,6 @@
 # PINProof 서버 설치 · 갱신 · 백업
 
-PINProof 서버를 Docker 로 띄우고, 새 버전으로 바꾸고, 데이터를 떠 두거나 다른 장비로 옮기는 절차입니다. 서버가 무엇을 받고 어떻게 쌓는지는 [PINProof 서버](../architecture/server.md)에 있습니다. 서버 작업은 `feature/server` 브랜치에서 관리합니다(`AGENTS.md` 의 "서버 작업 브랜치").
+PINProof 서버를 Docker 로 띄우고, 새 버전으로 바꾸고, 데이터를 떠 두거나 다른 장비로 옮기는 절차입니다. 서버가 무엇을 받고 어떻게 쌓는지는 [PINProof 서버](../architecture/server.md)에 있습니다.
 
 | 방법 | 쓰는 경우 |
 | --- | --- |

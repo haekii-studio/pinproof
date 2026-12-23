@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # 태그의 커밋이 feature/server 나 main 에 있는지 보려면 전체 이력이 필요하다
+          # 태그의 커밋이 main 에 있는지 보려면 전체 이력이 필요하다
           fetch-depth: 0
           persist-credentials: false
 

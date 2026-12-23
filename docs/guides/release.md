@@ -99,19 +99,19 @@ Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` �
 
 ## 서버 버전 올리기
 
-서버는 `feature/server` 브랜치에서 관리하므로(`AGENTS.md` 의 "서버 작업 브랜치") 그 브랜치에 병합된 커밋에 태그를 올립니다. 아래 명령의 `0.1.0`을 새 버전으로 바꿔 실행합니다.
+`main` 에 병합된 커밋에 태그를 올립니다. 아래 명령의 `0.1.0`을 새 버전으로 바꿔 실행합니다.
 
-1. `feature/server` 에서 딴 브랜치에서 버전을 올립니다. `apps/server/package.json`과 `package-lock.json`이 함께 바뀝니다.
+1. `main` 에서 딴 브랜치에서 버전을 올립니다. `apps/server/package.json`과 `package-lock.json`이 함께 바뀝니다.
 
    ```bash
    npm version 0.1.0 --workspace=@pinproof/server --no-git-tag-version
    ```
 
-2. 두 파일을 커밋해 `feature/server` 로 PR 을 올리고 병합합니다.
-3. 최신 `feature/server` 를 받아 병합된 커밋에 태그를 올립니다.
+2. 두 파일을 커밋해 PR 을 올리고 병합합니다.
+3. 최신 `main` 을 받아 병합된 커밋에 태그를 올립니다.
 
    ```bash
-   git switch feature/server && git pull
+   git switch main && git pull
    git tag server-v0.1.0
    git push origin server-v0.1.0
    ```
@@ -122,7 +122,7 @@ Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` �
 
 워크플로는 다음 중 하나라도 어긋나면 이미지를 올리지 않고 실패합니다.
 
-- 태그의 커밋이 `feature/server` 나 `main`에 있습니다.
+- 태그의 커밋이 `main`에 있습니다.
 - 태그, `apps/server/package.json`, `package-lock.json`의 버전이 같습니다.
 - 서버 단위 테스트를 러너와 이미지 안(amd64 · arm64)에서 모두 통과합니다.
 
