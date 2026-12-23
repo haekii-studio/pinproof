@@ -33,6 +33,7 @@ function start() {
     version: VERSION,
     limits: config.limits,
     trustProxy: config.trustProxy,
+    webOrigins: config.webOrigins,
     log: say,
     onError: (err) => say(`오류: ${err instanceof Error ? err.stack : String(err)}`),
   });

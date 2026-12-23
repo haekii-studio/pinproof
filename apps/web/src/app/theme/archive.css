@@ -1,0 +1,73 @@
+/*
+ * PINProof Archive 의 Haekii UI 스타일. 색은 packages/shared/tokens.css 의 잉크 · 종이 · 면 축만 읽는다.
+ * data-hkui-theme="pinproof" 를 건 영역에만 걸리고, 라이트 · 다크는 바깥의 color-scheme(data-theme)을 따른다.
+ */
+@import "@haekii-studio/ui-react/styles.css";
+
+@layer theme {
+  [data-hkui-theme="pinproof"] {
+    /* 테마 설정값은 빠짐없이 적는다. 빠뜨리면 바깥 기본 테마(modern)의 값이 새어 들어온다. */
+    --hkui-thm-brand-hue: 255;
+    --hkui-thm-brand-chroma: 0;
+    --hkui-thm-neutral-hue: 255;
+    --hkui-thm-neutral-chroma: 0.012;
+    --hkui-thm-success-hue: 255;
+    --hkui-thm-warning-hue: 255;
+    --hkui-thm-danger-hue: 255;
+    --hkui-thm-status-chroma: 0;
+    --hkui-thm-focus-hue: 255;
+
+    --hkui-thm-radius-box: 2px;
+    --hkui-thm-radius-field: 2px;
+    --hkui-thm-radius-selector: 2px;
+    --hkui-thm-corner-box: round;
+    --hkui-thm-corner-field: round;
+    --hkui-thm-corner-selector: round;
+
+    --hkui-thm-scale-field: 0.88;
+    --hkui-thm-scale-selector: 0.9;
+    --hkui-thm-scale-space: 0.9;
+    --hkui-thm-border-width: 1px;
+    --hkui-thm-border-strength: 0%;
+    --hkui-thm-shadow-strength: 30%;
+
+    --hkui-thm-depth: flat;
+    --hkui-thm-material: solid;
+    --hkui-thm-glass-opacity: 100%;
+    --hkui-thm-noise: off;
+
+    --hkui-thm-font-sans: var(--font-sans);
+    --hkui-thm-font-mono: var(--font-mono);
+    --hkui-thm-font-heading: initial;
+    --hkui-thm-font-latin: initial;
+
+    /* 팔레트가 계산한 회색 대신 제품의 잉크 · 종이 색을 그대로 쓴다. */
+    --hkui-sys-color-surface-default: var(--color-bg);
+    --hkui-sys-color-surface-raised: var(--color-surface);
+    --hkui-sys-color-surface-lowered: color-mix(in srgb, var(--color-ink) 6%, var(--color-bg));
+    --hkui-sys-color-surface-border: var(--color-line);
+    --hkui-sys-color-text-normal: var(--color-ink);
+    --hkui-sys-color-text-quiet: var(--color-ink-soft);
+    --hkui-sys-color-text-link: var(--color-ink);
+    --hkui-sys-color-focus: var(--color-ink);
+
+    --hkui-sys-color-neutral-fill-quiet: var(--color-wash);
+    --hkui-sys-color-neutral-fill-normal: var(--color-wash-strong);
+    --hkui-sys-color-neutral-fill-loud: var(--color-ink);
+    --hkui-sys-color-neutral-border-quiet: var(--color-line);
+    --hkui-sys-color-neutral-border-normal: rgb(var(--ink-rgb) / 0.32);
+    --hkui-sys-color-neutral-on-quiet: var(--color-ink);
+    --hkui-sys-color-neutral-on-normal: var(--color-ink);
+    --hkui-sys-color-neutral-on-loud: var(--color-inverse);
+
+    /* 안쪽 요소는 상자 모서리를 나눈 값을 쓰므로 모두 2px 로 맞춘다. */
+    --hkui-sys-radius-s: 2px;
+    --hkui-sys-radius-m: 2px;
+    --hkui-sys-radius-pill: 2px;
+  }
+}
+
+/* 브라우저가 그리는 검색어 지우기 표시에서 파란색을 뺀다. */
+[data-hkui-theme="pinproof"] ::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}

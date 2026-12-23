@@ -12,6 +12,7 @@
 
 ## Sub-features
 
+- `archive-link`: 버전 줄 위의 [Archive 이동] 은 같은 컴퓨터에서 켠 PINProof Archive(`packages/shared/src/server-address.ts` 의 `ARCHIVE_URL`)를 새 탭으로 연다. Archive 를 켜 두지 않았으면 열리지 않는다
 - `default-off`: 처음에는 [서버 연결] 이고, 연결 전에 넘긴 항목은 보내지 않는다
 - `pop-inside`: 버튼 오른쪽에 에이전트 연결 · 보내는 곳이 있어도 창이 패널 안에 다 보인다
 - `preview`: 연결 창의 [보내는 내용] 을 펼치면 지금 항목으로 만든 사건이 보인다. 메모 · 기대 · 담은 대상의 글자와 태그 · 카테고리는 있고, 주소 · 선택자 · 소스 위치 · HTML · 스크린샷은 없다

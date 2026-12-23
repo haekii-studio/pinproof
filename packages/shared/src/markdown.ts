@@ -520,6 +520,7 @@ export function parseItemDetail(
 
   return {
     ...summary,
+    uid: unquote(f.uid) || undefined,
     projectId,
     projectName,
     env: f.env === 'deployed' ? 'deployed' : f.env === 'local' ? 'local' : undefined,
@@ -536,6 +537,14 @@ export function parseItemDetail(
     resolutionSummary,
     touchedFiles,
   };
+}
+
+/** 이슈 키를 화면에 보일 이름으로 바꾼다. 에이전트가 이슈를 적지 않아 추론한 키는 무엇으로 묶었는지를 앞에 둔다 */
+export function issueTitle(issueKey: string): string {
+  const inferred = issueKey.match(/^(FILE|ROUTE|CAT):(.*)$/s);
+  if (!inferred) return issueKey;
+  const label = { FILE: '소스 묶음', ROUTE: '화면 묶음', CAT: '카테고리' }[inferred[1]];
+  return `${label} · ${inferred[2]}`;
 }
 
 /** 항목 목록을 AI 이슈 클러스터 단위로 묶는다 */
@@ -560,17 +569,9 @@ export function clusterItemsByIssue(items: ArchiveItemDetail[]): IssueCluster[] 
         ? `사람이 ${humanCategories.join(' · ')}로 나눠 기록한 항목을 AI가 하나의 원인으로 통합`
         : `${first.category} 카테고리 기준 묶음`);
 
-    const title = issueKey.startsWith('FILE:')
-      ? `소스 묶음 · ${issueKey.slice(5)}`
-      : issueKey.startsWith('ROUTE:')
-        ? `화면 묶음 · ${issueKey.slice(6)}`
-        : issueKey.startsWith('CAT:')
-          ? `카테고리 · ${issueKey.slice(4)}`
-          : issueKey;
-
     clusters.push({
       issueKey,
-      title,
+      title: issueTitle(issueKey),
       reason,
       projectId: first.projectId,
       projectName: first.projectName,

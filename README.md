@@ -54,7 +54,7 @@
 
 ## PINProof Archive (웹)
 
-`apps/web`은 보관된 항목을 모아 보는 웹사이트입니다. 서버 없이 브라우저에서 `.pinproof/` 폴더를 직접 읽고, 폴더가 없어도 샘플 데이터로 둘러볼 수 있습니다.
+`apps/web`은 보관된 항목을 모아 보는 웹사이트입니다. 따로 띄울 백엔드 없이 브라우저에서 `.pinproof/` 폴더를 직접 읽고, 연결한 PINProof 서버에 쌓인 넘김도 함께 보여 줍니다.
 
 ```bash
 npm run dev:web   # http://localhost:4420
@@ -73,7 +73,7 @@ npm run dev:web   # http://localhost:4420
 | 경로 | 역할 |
 |---|---|
 | `apps/extension` | Chrome 확장프로그램 (WXT · React 19) |
-| `apps/web` | 소개 페이지와 PINProof Archive (Vite · TanStack Router) |
+| `apps/web` | 소개 페이지와 PINProof Archive (Vite · TanStack Router, Archive 화면은 [Haekii UI](https://ui.haekii.org)) |
 | `apps/runner` | 패널의 보내기를 받아 에이전트를 실행하는 러너 (Node, 시제품) |
 | `packages/shared` | `.pinproof/` 타입, 마크다운 파서 · 렌더러, 디자인 토큰, 글꼴 |
 
