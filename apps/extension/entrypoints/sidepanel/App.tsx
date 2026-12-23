@@ -275,6 +275,7 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
   const [open, setOpen] = useState(false);
   const [host, setHost] = useState(DEFAULT_HOST);
   const [token, setToken] = useState('');
+  const [tokenCopy, setTokenCopy] = useState<'copied' | 'failed' | null>(null);
   const [command, setCommand] = useState<'copied' | 'failed' | null>(null);
   const [error, setError] = useState<ConnectError | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -284,6 +285,7 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
     setError(null);
     setToken('');
     setCommand(null);
+    setTokenCopy(null);
     if (focusTrigger) trigger.current?.focus();
   };
   useEffect(() => {
@@ -313,6 +315,12 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
     setToken('');
     setCommand(null);
   };
+  const copyToken = () => c.copyToken().then(() => setTokenCopy('copied'), () => setTokenCopy('failed'));
+  useEffect(() => {
+    if (!tokenCopy) return;
+    const timer = setTimeout(() => setTokenCopy(null), 2000);
+    return () => clearTimeout(timer);
+  }, [tokenCopy]);
   const copyCommand = () => navigator.clipboard.writeText(TOKEN_COMMAND).then(() => setCommand('copied'), () => setCommand('failed'));
   const disconnect = async () => {
     if (c.queued && !confirm(`보내지 못한 ${c.queued}건을 버리고 연결을 끊을까요?`)) return;
@@ -344,9 +352,15 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
             <>
               <code className="server-host">{c.host}</code>
               {insecure(c.host) && <p className="cleanup-warn">http 주소라 토큰과 원문이 암호화되지 않습니다.</p>}
-              <button className="chip server-toggle" aria-pressed={c.enabled} onClick={() => void c.setEnabled(!c.enabled)}>
-                넘길 때 보내기
-              </button>
+              <div className="server-row">
+                <button className="chip server-toggle" aria-pressed={c.enabled} onClick={() => void c.setEnabled(!c.enabled)}>
+                  넘길 때 보내기
+                </button>
+                <button className="chip server-copy" aria-live="polite" onClick={() => void copyToken()}>
+                  <Icon name={tokenCopy === 'copied' ? 'check' : 'copy'} size={11} />
+                  {tokenCopy === 'copied' ? '복사했습니다' : tokenCopy === 'failed' ? '복사하지 못했습니다' : '토큰 복사'}
+                </button>
+              </div>
               {c.queued > 0 && (
                 <div className="server-queue">
                   <p className="cleanup-note">

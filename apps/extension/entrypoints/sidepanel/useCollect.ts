@@ -147,6 +147,9 @@ export function useCollect() {
     [flush],
   );
 
+  /** 연결할 때 넣은 토큰을 복사한다(목록 화면 · MCP 에 다시 넣을 때). 값은 화면에 내보이지 않는다 */
+  const copyToken = useCallback(() => navigator.clipboard.writeText(settingsRef.current.token), []);
+
   return {
     host: settings.host,
     enabled: settings.enabled,
@@ -159,6 +162,7 @@ export function useCollect() {
     connect,
     disconnect,
     setEnabled,
+    copyToken,
     flush,
     record,
   };

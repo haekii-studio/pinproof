@@ -130,6 +130,11 @@ try {
   c.check(await until(async () => (await pop.locator('.server-host').textContent()) === host), 'connect: 맞는 토큰이면 연결되고 주소가 보임');
   c.check((await serverBtn.getAttribute('data-state')) === 'on', 'connect: 바닥 버튼이 연결 상태');
   await h.snap('connected');
+  await panel.evaluate(() => navigator.clipboard.writeText(''));
+  await pop.getByRole('button', { name: '토큰 복사' }).click();
+  c.check(await until(async () => (await h.clipboard()) === token), 'token-copy: 연결한 뒤 토큰을 복사');
+  c.check(!((await pop.textContent()) ?? '').includes(token), 'token-copy: 토큰 값은 화면에 보이지 않음');
+  c.check(await until(async () => (await pop.getByRole('button', { name: '토큰 복사' }).count()) === 1), 'token-copy: 잠시 뒤 버튼이 원래대로');
 
   // 러너 칸(보내는 곳)이 버튼 오른쪽에 있어도 창이 패널 밖으로 잘리지 않는다. 러너 없이 보려고 같은 클래스의 칸을 끼운다
   const size = panel.viewportSize();

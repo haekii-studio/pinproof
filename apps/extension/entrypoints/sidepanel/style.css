@@ -531,7 +531,9 @@
 .server-command dd { margin: 0; }
 .server-command dd + dt { margin-top: 4px; }
 .server-host { font-size: 11px; color: var(--color-ink-soft); word-break: break-all; }
-.server-toggle { align-self: flex-start; }
+.server-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.server-copy { display: inline-flex; align-items: center; gap: 4px; color: var(--color-ink-soft); }
+.server-copy:hover { color: var(--color-ink); }
 .server-queue { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .server-preview summary { font-size: 11px; color: var(--color-ink-soft); cursor: pointer; }
 .server-preview pre { max-height: 180px; margin: 6px 0 0; padding: 6px; overflow: auto; border-radius: var(--radius-s); background: var(--color-wash); font-size: 10px; line-height: 1.45; white-space: pre-wrap; word-break: break-all; }
