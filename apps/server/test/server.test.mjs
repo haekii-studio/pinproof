@@ -76,7 +76,7 @@ test('형식이 틀린 요청은 받지 않는다', () =>
     assert.equal((await call('/v1/events', { method: 'POST', body: { items: [] } })).status, 400);
     assert.equal((await call('/v1/events', { method: 'POST', body: 'x', headers: { 'Content-Type': 'text/plain' } })).status, 415);
     assert.equal((await call('/v1/events', { method: 'POST', body: { events: Array.from({ length: 101 }, () => handoff()) } })).status, 413);
-    assert.equal((await call('/v1/events')).status, 405);
+    assert.equal((await call('/v1/events', { method: 'PUT' })).status, 405);
     assert.equal((await call('/v1/nothing')).status, 404);
   }));
 
@@ -137,4 +137,36 @@ test('확장프로그램 출처에만 CORS 를 연다', () =>
     assert.equal(ok.headers.get('access-control-allow-origin'), ext);
     const web = await call('/v1/events', { method: 'OPTIONS', token: '', headers: { Origin: 'https://evil.example' } });
     assert.equal(web.headers.get('access-control-allow-origin'), null);
+  }));
+
+test('목록 화면은 토큰 없이 열리지만 데이터는 없고, 같은 서버만 부른다', () =>
+  withServer(async ({ call }) => {
+    await call('/v1/events', { method: 'POST', body: { events: [handoff({ memo: '비밀 메모' })] } });
+    const res = await call('/', { token: '' });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type') ?? '', /text\/html/);
+    const csp = res.headers.get('content-security-policy') ?? '';
+    assert.match(csp, /connect-src 'self'/);
+    assert.match(csp, /frame-ancestors 'none'/);
+    const html = await res.text();
+    assert.ok(!html.includes('비밀 메모') && !html.includes('{{'));
+    assert.equal((await call('/fonts/Paperlogy-4Regular.woff2', { token: '' })).status, 200);
+    assert.equal((await call('/fonts/..%2Ftokens.css')).status, 404);
+  }));
+
+test('목록은 토큰이 있어야 읽고, 새것부터 거르고 쪽을 나눈다', () =>
+  withServer(async ({ call, tick }) => {
+    await call('/v1/events', { method: 'POST', body: { events: [handoff({ memo: '첫째', category: '화면' })] } });
+    tick(1000);
+    await call('/v1/events', { method: 'POST', body: { events: [handoff({ memo: '둘째', category: '데이터' })] } });
+    assert.equal((await call('/v1/events', { token: '' })).status, 401);
+    const all = await (await call('/v1/events')).json();
+    assert.equal(all.total, 2);
+    assert.deepEqual(all.events.map((e) => e.memo), ['둘째', '첫째']);
+    assert.deepEqual(all.categories.sort(), ['데이터', '화면']);
+    const second = await (await call('/v1/events?limit=1&offset=1')).json();
+    assert.deepEqual([second.total, second.events.map((e) => e.memo)], [2, ['첫째']]);
+    const found = await (await call(`/v1/events?${new URLSearchParams({ query: '둘', category: '데이터' })}`)).json();
+    assert.equal(found.total, 1);
+    for (const q of ['limit=0', 'limit=101', 'limit=a', 'offset=-1']) assert.equal((await call(`/v1/events?${q}`)).status, 400);
   }));

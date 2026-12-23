@@ -121,6 +121,25 @@ try {
   c.check(await until(async () => (await pop.locator('.server-host').textContent()) === host), 'connect: 맞는 토큰이면 연결되고 주소가 보임');
   c.check((await serverBtn.getAttribute('data-state')) === 'on', 'connect: 바닥 버튼이 연결 상태');
   await h.snap('connected');
+
+  // 러너 칸(보내는 곳)이 버튼 오른쪽에 있어도 창이 패널 밖으로 잘리지 않는다. 러너 없이 보려고 같은 클래스의 칸을 끼운다
+  const size = panel.viewportSize();
+  await panel.evaluate(() => {
+    const target = document.createElement('span');
+    target.className = 'chip send-target';
+    target.id = 'verify-send-target';
+    target.innerHTML = '<select><option>백그라운드에서 처리</option></select>';
+    document.querySelector('.end-actions')?.append(target);
+  });
+  for (const width of [320, 400]) {
+    await panel.setViewportSize({ width, height: 900 });
+    await panel.waitForTimeout(300);
+    const box = await pop.boundingBox();
+    c.check(!!box && box.x >= 0 && box.x + box.width <= width, `pop-inside: 폭 ${width} 에서 창이 패널 안에 보임 (${Math.round(box?.x ?? NaN)} ~ ${Math.round((box?.x ?? NaN) + (box?.width ?? NaN))})`);
+    await h.snap(`pop-inside-${width}`);
+  }
+  await panel.evaluate(() => document.querySelector('#verify-send-target')?.remove());
+  if (size) await panel.setViewportSize(size);
   await panel.keyboard.press('Escape');
 
   // 넘기면 서버에 쌓인다
