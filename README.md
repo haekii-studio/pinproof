@@ -9,7 +9,7 @@
 - **넘기기**: 카테고리별로 쌓인 항목을 **프롬프트 복사**나 `/pinproof UI·UX 개선`으로 넘기고, 에이전트를 연결해 두면 **보내기**로 바로 처리를 맡깁니다
 - **검수**: 에이전트가 `status: 완료`를 남기면 패널에 담을 때 화면이 보이고, [페이지로 이동] 으로 그 화면을 직접 확인해 승인하거나 반려합니다
 - **보관**: 승인한 항목은 보관함으로 옮기고, 반려한 항목은 이유와 함께 대기로 돌립니다
-- **로컬 전용**: 모든 기록은 내 컴퓨터의 `.pinproof/`에만 저장되고 외부로 전송되지 않습니다
+- **로컬 퍼스트**: 모든 기록은 내 컴퓨터의 `.pinproof/`에 저장됩니다. 팀이 띄운 [PINProof 서버](docs/architecture/server.md)를 직접 연결한 경우에만, 넘긴 항목의 원문(메모 · 기대 · 담은 대상의 글자)을 그 서버로 보냅니다. 기본은 미연결이고 주소 · 스크린샷 · 소스 위치는 보내지 않습니다
 
 ## 흐름
 
@@ -54,7 +54,7 @@
 
 ## PINProof Archive (웹)
 
-`apps/web`은 보관된 항목을 모아 보는 웹사이트입니다. 서버 없이 브라우저에서 `.pinproof/` 폴더를 직접 읽고, 폴더가 없어도 샘플 데이터로 둘러볼 수 있습니다.
+`apps/web`은 보관된 항목을 모아 보는 웹사이트입니다. 따로 띄울 백엔드 없이 브라우저에서 `.pinproof/` 폴더를 직접 읽고, 연결한 PINProof 서버에 쌓인 넘김도 함께 보여 줍니다.
 
 ```bash
 npm run dev:web   # http://localhost:4420
@@ -73,7 +73,7 @@ npm run dev:web   # http://localhost:4420
 | 경로 | 역할 |
 |---|---|
 | `apps/extension` | Chrome 확장프로그램 (WXT · React 19) |
-| `apps/web` | 소개 페이지와 PINProof Archive (Vite · TanStack Router) |
+| `apps/web` | 소개 페이지와 PINProof Archive (Vite · TanStack Router, Archive 화면은 [Haekii UI](https://ui.haekii.org)) |
 | `apps/runner` | 패널의 보내기를 받아 에이전트를 실행하는 러너 (Node, 시제품) |
 | `packages/shared` | `.pinproof/` 타입, 마크다운 파서 · 렌더러, 디자인 토큰, 글꼴 |
 

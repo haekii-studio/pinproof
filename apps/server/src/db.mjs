@@ -1,0 +1,286 @@
+// PINProof 서버의 DB. SQLite 로 시작하고, 열 타입은 TEXT · INTEGER 만 써서 Postgres 로 그대로 옮길 수 있게 둔다
+// (todo/plan-db-ready-items.md "타입 기준"). 스키마 버전은 PRAGMA user_version 에 둔다.
+
+import { DatabaseSync } from 'node:sqlite';
+import { copyFileSync, existsSync, rmSync } from 'node:fs';
+import { EVENT_TYPES, KINDS, ENVS, VIAS, REJECTION_TYPES } from './fields.mjs';
+
+/** @param {string[]} list */
+const inList = (list) => list.map((v) => `'${v}'`).join(', ');
+
+/** 버전마다 한 번씩 돌리는 스키마 변경. 끝에 더하기만 하고 앞의 것은 고치지 않는다 */
+const MIGRATIONS = [
+  `CREATE TABLE events (
+    id TEXT PRIMARY KEY,
+    type TEXT NOT NULL CHECK (type IN (${inList(EVENT_TYPES)})),
+    uid TEXT NOT NULL,
+    install_id TEXT NOT NULL,
+    occurred_at TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    memo TEXT NOT NULL,
+    expected TEXT,
+    kind TEXT NOT NULL CHECK (kind IN (${inList(KINDS)})),
+    target_text TEXT,
+    target_tag TEXT,
+    category TEXT,
+    rejection_type TEXT CHECK (rejection_type IN (${inList(REJECTION_TYPES)})),
+    rejection_memo TEXT,
+    env TEXT CHECK (env IN (${inList(ENVS)})),
+    via TEXT CHECK (via IN (${inList(VIAS)})),
+    agent TEXT
+  ) STRICT;
+  CREATE INDEX events_uid ON events (uid, occurred_at);
+  CREATE INDEX events_install ON events (install_id);
+  CREATE INDEX events_received ON events (received_at);`,
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
+/**
+ * DB 를 열고 스키마를 최신으로 올린다.
+ * @param {string} path 파일 경로, 시험에서는 ':memory:'
+ */
+export function openDb(path) {
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  const current = /** @type {{ user_version: number }} */ (db.prepare('PRAGMA user_version').get()).user_version;
+  if (current > SCHEMA_VERSION) {
+    db.close();
+    throw new Error(`DB 스키마 ${current} 가 이 서버(${SCHEMA_VERSION})보다 새 버전입니다. 서버를 새 버전으로 바꿔 주세요.`);
+  }
+  for (let v = current; v < SCHEMA_VERSION; v++) {
+    db.exec('BEGIN');
+    try {
+      db.exec(MIGRATIONS[v]);
+      db.exec(`PRAGMA user_version = ${v + 1}`);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+  return createStore(db);
+}
+
+/**
+ * backup 으로 떠 둔 파일을 DB 자리에 되살린다. 서버를 끈 뒤에 쓴다.
+ * 지금 DB 가 있으면 keepPath 에 먼저 떠 두고 지운다.
+ * @param {string} source 되살릴 파일
+ * @param {string} dbPath 서버가 쓰는 DB 경로
+ * @param {string} keepPath 지금 DB 를 떠 둘 경로
+ * @returns {{ count: number, kept: boolean }}
+ */
+export function restoreDb(source, dbPath, keepPath) {
+  const check = new DatabaseSync(source, { readOnly: true });
+  try {
+    const { user_version: version } = /** @type {{ user_version: number }} */ (check.prepare('PRAGMA user_version').get());
+    const table = check.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'events'").get();
+    if (!table || version < 1) throw new Error(`PINProof 서버 DB 가 아닙니다: ${source}`);
+    if (version > SCHEMA_VERSION) throw new Error(`DB 스키마 ${version} 가 이 서버(${SCHEMA_VERSION})보다 새 버전입니다. 서버를 새 버전으로 바꿔 주세요.`);
+  } finally {
+    check.close();
+  }
+  const kept = existsSync(dbPath);
+  if (kept) {
+    const current = openDb(dbPath);
+    current.backup(keepPath);
+    current.close();
+    for (const suffix of ['', '-wal', '-shm']) rmSync(dbPath + suffix, { force: true });
+  }
+  copyFileSync(source, dbPath);
+  const store = openDb(dbPath);
+  const count = store.count();
+  store.close();
+  return { count, kept };
+}
+
+/** @param {DatabaseSync} db */
+function createStore(db) {
+  const insert = db.prepare(`INSERT INTO events (
+      id, type, uid, install_id, occurred_at, received_at, memo, expected, kind,
+      target_text, target_tag, category, rejection_type, rejection_memo, env, via, agent
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (id) DO NOTHING`);
+  const deleteInstallStmt = db.prepare('DELETE FROM events WHERE install_id = ?');
+  const pruneStmt = db.prepare('DELETE FROM events WHERE received_at < ?');
+  const countStmt = db.prepare('SELECT COUNT(*) AS n FROM events');
+
+  /**
+   * 거르기 조건을 WHERE 절로 바꾼다. 값은 모두 자리표시자로 넘긴다.
+   * @param {EventFilter} f
+   */
+  function where(f) {
+    /** @type {string[]} */
+    const clauses = [];
+    /** @type {(string | number)[]} */
+    const params = [];
+    if (f.query) {
+      const like = `%${f.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      clauses.push("(memo LIKE ? ESCAPE '\\' OR expected LIKE ? ESCAPE '\\' OR target_text LIKE ? ESCAPE '\\' OR rejection_memo LIKE ? ESCAPE '\\')");
+      params.push(like, like, like, like);
+    }
+    for (const [key, column] of /** @type {const} */ ([
+      ['category', 'category'],
+      ['kind', 'kind'],
+      ['env', 'env'],
+      ['via', 'via'],
+      ['agent', 'agent'],
+      ['installId', 'install_id'],
+    ])) {
+      if (f[key]) {
+        clauses.push(`${column} = ?`);
+        params.push(f[key]);
+      }
+    }
+    if (f.rejectionType === 'none') clauses.push('rejection_type IS NULL');
+    else if (f.rejectionType === 'any') clauses.push('rejection_type IS NOT NULL');
+    else if (f.rejectionType) {
+      clauses.push('rejection_type = ?');
+      params.push(f.rejectionType);
+    }
+    if (f.since) {
+      clauses.push('received_at >= ?');
+      params.push(f.since);
+    }
+    if (f.until) {
+      clauses.push('received_at < ?');
+      params.push(f.until);
+    }
+    return { sql: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+  }
+
+  return {
+    db,
+    /**
+     * 사건을 새것부터 읽는다.
+     * @param {EventFilter & { limit: number, offset?: number }} f
+     * @returns {{ total: number, events: EventRow[] }}
+     */
+    listEvents(f) {
+      const w = where(f);
+      const total = Number(/** @type {{ n: number }} */ (db.prepare(`SELECT COUNT(*) AS n FROM events ${w.sql}`).get(...w.params)).n);
+      const events = /** @type {EventRow[]} */ (
+        db.prepare(`SELECT * FROM events ${w.sql} ORDER BY received_at DESC, occurred_at DESC, id LIMIT ? OFFSET ?`).all(...w.params, f.limit, f.offset ?? 0)
+      );
+      return { total, events };
+    },
+    /** 항목 하나(uid)의 사건을 넘긴 순서대로 @param {string} uid @returns {EventRow[]} */
+    itemEvents(uid) {
+      return /** @type {EventRow[]} */ (db.prepare('SELECT * FROM events WHERE uid = ? ORDER BY occurred_at, received_at, id').all(uid.toLowerCase()));
+    },
+    /**
+     * 열 하나로 묶어 센다. 많은 것부터
+     * @param {GroupBy} groupBy
+     * @param {EventFilter & { limit: number }} f
+     * @returns {{ value: string | null, count: number, items: number }[]}
+     */
+    countEvents(groupBy, f) {
+      const column = GROUP_COLUMNS[groupBy];
+      const w = where(f);
+      return /** @type {any[]} */ (
+        db
+          .prepare(
+            `SELECT ${column} AS value, COUNT(*) AS count, COUNT(DISTINCT uid) AS items FROM events ${w.sql} GROUP BY value ORDER BY count DESC, value LIMIT ?`,
+          )
+          .all(...w.params, f.limit)
+      ).map((r) => ({ value: r.value, count: Number(r.count), items: Number(r.items) }));
+    },
+    /**
+     * 사건을 한 트랜잭션으로 넣는다. 이미 있는 사건 id 는 건너뛴다(재시도로 두 번 와도 하나만 남음).
+     * @param {import('./fields.mjs').StoredEvent[]} events
+     * @param {string} receivedAt
+     * @returns {{ accepted: number, duplicate: number }}
+     */
+    insertEvents(events, receivedAt) {
+      let accepted = 0;
+      db.exec('BEGIN');
+      try {
+        for (const e of events) {
+          const { changes } = insert.run(
+            e.id, e.type, e.uid, e.installId, e.at, receivedAt, e.memo, e.expected, e.kind,
+            e.targetText, e.targetTag, e.category, e.rejectionType, e.rejectionMemo, e.env, e.via, e.agent,
+          );
+          accepted += Number(changes);
+        }
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+      return { accepted, duplicate: events.length - accepted };
+    },
+    /** 설치 id 로 보낸 사건을 모두 지운다. 지운 수를 돌려준다 @param {string} installId */
+    deleteInstall(installId) {
+      return Number(deleteInstallStmt.run(installId.toLowerCase()).changes);
+    },
+    /** 받은 시각이 before 보다 이른 사건을 지운다 @param {string} before */
+    prune(before) {
+      return Number(pruneStmt.run(before).changes);
+    },
+    count() {
+      return Number(/** @type {{ n: number }} */ (countStmt.get()).n);
+    },
+    /**
+     * 켜 둔 채로 DB 를 한 파일로 떠 둔다. WAL 에 남은 쓰기까지 들어간 온전한 사본이 된다.
+     * @param {string} path 새로 만들 파일. 이미 있으면 실패한다
+     */
+    backup(path) {
+      db.prepare('VACUUM INTO ?').run(path);
+    },
+    close() {
+      db.close();
+    },
+  };
+}
+
+/** countEvents 로 묶을 수 있는 열. day 는 넘긴 시각(사용자 시간대)의 날짜 */
+export const GROUP_COLUMNS = {
+  category: 'category',
+  kind: 'kind',
+  rejection_type: 'rejection_type',
+  env: 'env',
+  via: 'via',
+  agent: 'agent',
+  target_tag: 'target_tag',
+  install_id: 'install_id',
+  day: 'substr(occurred_at, 1, 10)',
+};
+
+/** @typedef {keyof typeof GROUP_COLUMNS} GroupBy */
+
+/**
+ * @typedef {object} EventFilter
+ * @property {string} [query] 메모 · 기대 · 대상 글자 · 반려 메모에 들어 있는 낱말
+ * @property {string} [category]
+ * @property {string} [kind]
+ * @property {string} [env]
+ * @property {string} [via]
+ * @property {string} [agent]
+ * @property {string} [installId]
+ * @property {string} [rejectionType] 반려 유형, 'none'(처음 넘김) 또는 'any'(다시 넘김)
+ * @property {string} [since] 받은 시각이 이 시각 이후
+ * @property {string} [until] 받은 시각이 이 시각 이전
+ */
+
+/**
+ * @typedef {object} EventRow
+ * @property {string} id
+ * @property {string} type
+ * @property {string} uid
+ * @property {string} install_id
+ * @property {string} occurred_at
+ * @property {string} received_at
+ * @property {string} memo
+ * @property {string | null} expected
+ * @property {string} kind
+ * @property {string | null} target_text
+ * @property {string | null} target_tag
+ * @property {string | null} category
+ * @property {string | null} rejection_type
+ * @property {string | null} rejection_memo
+ * @property {string | null} env
+ * @property {string | null} via
+ * @property {string | null} agent
+ */
+
+/** @typedef {ReturnType<typeof openDb>} Store */

@@ -91,6 +91,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 | `scripts/doctor.mjs` | `node .claude/skills/verify-pinproof/scripts/doctor.mjs` |
 | `scripts/cleanup.mjs` | `node .claude/skills/verify-pinproof/scripts/cleanup.mjs` |
 | `scripts/journeys/permission.mjs` | 설치용 빌드와 같은 권한에서 아이콘 · 담을 때 스크린샷을 확인한다. 아이콘, 권한, 촬영 코드를 고치면 돌린다 |
+| `scripts/journeys/server-connect.mjs` | 실제 `apps/server` 를 띄워 [서버 연결] · 넘길 때 보내기 · 쌓아 두고 다시 보내기를 MCP 로 확인한다. 수집 코드(`lib/collect.ts`)나 서버를 고치면 돌린다. `PINPROOF_SERVER_IMAGE=<이미지>` 를 주면 Docker 컨테이너(빈 볼륨)로 같은 여정을 본다 |
 | `scripts/journeys/saving.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs` (exit 0 = 통과) |
 | `scripts/journeys/_template.mjs` | 복사해서 새 여정을 만든다 |
 | `scripts/harness.mjs` | 여정이 import 하는 라이브러리(`launch` · `checker` · `listProcesses`) |

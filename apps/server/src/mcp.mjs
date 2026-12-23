@@ -1,0 +1,246 @@
+// 에이전트가 쌓인 넘김 사건을 읽는 MCP(Model Context Protocol). 읽기 전용 도구만 둔다.
+// 전송은 Streamable HTTP 의 상태 없는 형태: POST /mcp 로 JSON-RPC 메시지 하나를 받아 JSON 하나로 답한다.
+// SSE 스트림 · 세션 · 서버가 먼저 보내는 요청은 쓰지 않는다. 도구 목록과 연결 방법은 docs/architecture/server.md 에 있다.
+
+import { GROUP_COLUMNS } from './db.mjs';
+import { KINDS, ENVS, VIAS, REJECTION_TYPES } from './fields.mjs';
+
+/** 지원하는 MCP 버전. 클라이언트가 이 가운데 하나를 요청하면 그대로, 아니면 첫 값으로 답한다 */
+export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
+
+/** 한 번에 돌려주는 사건 수 상한 */
+export const MAX_LIMIT = 100;
+export const DEFAULT_LIMIT = 20;
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
+
+/** 목록 · 세기 도구가 함께 쓰는 거르기 조건 */
+const FILTER_PROPERTIES = {
+  query: { type: 'string', description: '메모 · 기대 · 담은 대상의 글자 · 반려 메모에 들어 있는 낱말(부분 일치)' },
+  category: { type: 'string', description: '카테고리 이름(정확히 일치)' },
+  kind: { type: 'string', enum: KINDS, description: '항목 종류' },
+  rejection_type: {
+    type: 'string',
+    enum: ['none', 'any', ...REJECTION_TYPES],
+    description: "앞선 반려 유형. 'none' 은 처음 넘긴 사건, 'any' 는 반려 뒤 다시 넘긴 사건",
+  },
+  env: { type: 'string', enum: ENVS, description: '개발(local) · 배포(deployed) 화면' },
+  via: { type: 'string', enum: VIAS, description: '넘긴 방법: copy(프롬프트 복사) · background · terminal · desktop' },
+  agent: { type: 'string', description: '에이전트 이름' },
+  install_id: { type: 'string', description: '설치 id. 한 사람(브라우저)의 사건만 볼 때' },
+  since: { type: 'string', description: '서버가 받은 시각이 이 시각 이후(ISO 8601, 예: 2026-12-01)' },
+  until: { type: 'string', description: '서버가 받은 시각이 이 시각 이전(ISO 8601)' },
+};
+
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+export const TOOLS = [
+  {
+    name: 'list_handoffs',
+    title: '넘김 사건 목록',
+    description:
+      '사용자가 에이전트에 넘긴(프롬프트 복사 · 보내기) 항목의 원문을 새것부터 돌려준다. 메모는 무엇을 어떻게 고쳐 달라고 했는지, expected 는 기대한 결과, previousRejection 은 앞선 수정이 반려된 이유다. 조건 없이 부르면 최근 사건이다.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ...FILTER_PROPERTIES,
+        limit: { type: 'integer', minimum: 1, maximum: MAX_LIMIT, description: `돌려줄 수(기본 ${DEFAULT_LIMIT})` },
+        offset: { type: 'integer', minimum: 0, description: '건너뛸 수(다음 쪽을 볼 때)' },
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'get_item',
+    title: '항목 하나의 이력',
+    description: '항목 uid 하나로 넘긴 사건을 모두 시간 순서로 돌려준다. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 볼 수 있다.',
+    inputSchema: {
+      type: 'object',
+      properties: { uid: { type: 'string', description: '항목 uid(list_handoffs 결과의 uid)' } },
+      required: ['uid'],
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+  },
+  {
+    name: 'count_handoffs',
+    title: '넘김 사건 세기',
+    description:
+      '넘김 사건을 열 하나로 묶어 많은 것부터 센다. count 는 사건 수, items 는 서로 다른 항목 수다. 어떤 카테고리 · 종류 · 반려 유형이 많은지, 날짜별로 얼마나 쌓였는지 볼 때 쓴다. 거르기 조건은 list_handoffs 와 같다.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        group_by: { type: 'string', enum: Object.keys(GROUP_COLUMNS), description: '묶을 열. day 는 넘긴 날짜' },
+        ...FILTER_PROPERTIES,
+        limit: { type: 'integer', minimum: 1, maximum: MAX_LIMIT, description: `돌려줄 묶음 수(기본 ${DEFAULT_LIMIT})` },
+      },
+      required: ['group_by'],
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+  },
+];
+
+/**
+ * @param {{ store: import('./db.mjs').Store, version: string, name: string }} options
+ */
+export function createMcp({ store, version, name }) {
+  /**
+   * JSON-RPC 메시지 하나를 처리한다. 알림(id 없음)이면 null 을 돌려준다.
+   * @param {unknown} message
+   * @returns {object | null}
+   */
+  function handle(message) {
+    if (!message || typeof message !== 'object' || Array.isArray(message)) {
+      return rpcError(null, -32600, 'Invalid Request');
+    }
+    const m = /** @type {{ jsonrpc?: unknown, id?: unknown, method?: unknown, params?: unknown }} */ (message);
+    const isRequest = 'id' in m && (typeof m.id === 'string' || typeof m.id === 'number');
+    if (m.jsonrpc !== '2.0' || typeof m.method !== 'string') {
+      // 클라이언트가 보낸 응답(result · error)은 받을 일이 없으므로 무시한다
+      if (!('method' in m) && ('result' in m || 'error' in m)) return null;
+      return rpcError(isRequest ? /** @type {string | number} */ (m.id) : null, -32600, 'Invalid Request');
+    }
+    if (!isRequest) return null; // notifications/initialized 같은 알림
+    const id = /** @type {string | number} */ (m.id);
+    const params = m.params && typeof m.params === 'object' ? /** @type {Record<string, unknown>} */ (m.params) : {};
+
+    switch (m.method) {
+      case 'initialize': {
+        const requested = typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
+        return rpcResult(id, {
+          protocolVersion: PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0],
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name, version },
+          instructions:
+            '사용자들이 화면 버그 · UI 디테일을 AI 에이전트에 고쳐 달라고 넘긴 원문 기록이다. 읽기만 할 수 있다. count_handoffs 로 전체 모양을 보고, list_handoffs 로 원문을 읽고, get_item 으로 한 항목의 반려 · 재처리 이력을 본다.',
+        });
+      }
+      case 'ping':
+        return rpcResult(id, {});
+      case 'tools/list':
+        return rpcResult(id, { tools: TOOLS });
+      case 'tools/call': {
+        const tool = TOOLS.find((t) => t.name === params.name);
+        if (!tool) return rpcError(id, -32602, `Unknown tool: ${String(params.name)}`);
+        const args = params.arguments && typeof params.arguments === 'object' ? /** @type {Record<string, unknown>} */ (params.arguments) : {};
+        try {
+          return rpcResult(id, toolResult(callTool(tool.name, args)));
+        } catch (err) {
+          if (err instanceof ArgumentError) return rpcResult(id, { content: [{ type: 'text', text: err.message }], isError: true });
+          throw err;
+        }
+      }
+      default:
+        return rpcError(id, -32601, `Method not found: ${m.method}`);
+    }
+  }
+
+  /** @param {string} toolName @param {Record<string, unknown>} args */
+  function callTool(toolName, args) {
+    const tool = /** @type {(typeof TOOLS)[number]} */ (TOOLS.find((t) => t.name === toolName));
+    const allowed = Object.keys(tool.inputSchema.properties);
+    for (const key of Object.keys(args)) if (!allowed.includes(key)) throw new ArgumentError(`모르는 인자: ${key}`);
+
+    if (toolName === 'get_item') {
+      const uid = string(args, 'uid');
+      if (!uid) throw new ArgumentError('uid 가 필요합니다');
+      const events = store.itemEvents(uid).map(toEvent);
+      return { uid: uid.toLowerCase(), events };
+    }
+
+    const filter = readFilter(args);
+    const limit = integer(args, 'limit', DEFAULT_LIMIT, 1, MAX_LIMIT);
+    if (toolName === 'list_handoffs') {
+      const offset = integer(args, 'offset', 0, 0, Number.MAX_SAFE_INTEGER);
+      const { total, events } = store.listEvents({ ...filter, limit, offset });
+      return { total, offset, events: events.map(toEvent) };
+    }
+    const groupBy = string(args, 'group_by');
+    if (!groupBy || !(groupBy in GROUP_COLUMNS)) throw new ArgumentError(`group_by 는 ${Object.keys(GROUP_COLUMNS).join(', ')} 가운데 하나여야 합니다`);
+    return { group_by: groupBy, groups: store.countEvents(/** @type {import('./db.mjs').GroupBy} */ (groupBy), { ...filter, limit }) };
+  }
+
+  return { handle };
+}
+
+/** @param {Record<string, unknown>} args @returns {import('./db.mjs').EventFilter} */
+function readFilter(args) {
+  const enumOf = (/** @type {string} */ key, /** @type {string[]} */ list) => {
+    const v = string(args, key);
+    if (v && !list.includes(v)) throw new ArgumentError(`${key} 는 ${list.join(', ')} 가운데 하나여야 합니다`);
+    return v;
+  };
+  const time = (/** @type {string} */ key) => {
+    const v = string(args, key);
+    if (v && (!ISO_TIME.test(v) || Number.isNaN(Date.parse(v)))) throw new ArgumentError(`${key} 는 ISO 8601 시각이어야 합니다`);
+    return v ? new Date(v).toISOString() : undefined;
+  };
+  return {
+    query: string(args, 'query'),
+    category: string(args, 'category'),
+    kind: enumOf('kind', KINDS),
+    env: enumOf('env', ENVS),
+    via: enumOf('via', VIAS),
+    agent: string(args, 'agent'),
+    installId: string(args, 'install_id')?.toLowerCase(),
+    rejectionType: enumOf('rejection_type', ['none', 'any', ...REJECTION_TYPES]),
+    since: time('since'),
+    until: time('until'),
+  };
+}
+
+/** DB 한 줄을 에이전트가 읽기 좋은 모양으로 @param {import('./db.mjs').EventRow} r */
+export function toEvent(r) {
+  return {
+    id: r.id,
+    type: r.type,
+    uid: r.uid,
+    installId: r.install_id,
+    at: r.occurred_at,
+    receivedAt: r.received_at,
+    kind: r.kind,
+    category: r.category,
+    memo: r.memo,
+    expected: r.expected,
+    target: r.target_text || r.target_tag ? { text: r.target_text, tag: r.target_tag } : null,
+    previousRejection: r.rejection_type || r.rejection_memo ? { type: r.rejection_type, memo: r.rejection_memo } : null,
+    env: r.env,
+    via: r.via,
+    agent: r.agent,
+  };
+}
+
+/** @param {object} data */
+function toolResult(data) {
+  return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: data };
+}
+
+class ArgumentError extends Error {}
+
+/** @param {Record<string, unknown>} args @param {string} key */
+function string(args, key) {
+  const v = args[key];
+  if (v === undefined || v === null || v === '') return undefined;
+  if (typeof v !== 'string') throw new ArgumentError(`${key} 는 글자여야 합니다`);
+  return v;
+}
+
+/** @param {Record<string, unknown>} args @param {string} key @param {number} fallback @param {number} min @param {number} max */
+function integer(args, key, fallback, min, max) {
+  const v = args[key];
+  if (v === undefined || v === null) return fallback;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) throw new ArgumentError(`${key} 는 ${min}~${max} 의 정수여야 합니다`);
+  return v;
+}
+
+/** @param {string | number} id @param {object} result */
+function rpcResult(id, result) {
+  return { jsonrpc: '2.0', id, result };
+}
+
+/** @param {string | number | null} id @param {number} code @param {string} message */
+function rpcError(id, code, message) {
+  return { jsonrpc: '2.0', id, error: { code, message } };
+}

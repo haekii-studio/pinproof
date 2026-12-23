@@ -16,6 +16,7 @@ import {
   moveItem,
   nextItemId,
   readCategories,
+  readItemFiles,
   readRunnerLog,
   readRunnerStatus,
   ensureProjectId,
@@ -33,6 +34,8 @@ import { evidenceFromTransfer } from '@/lib/paste';
 import { DEFAULT_CATEGORY, Evidence, isRunnerReady, SEND_TARGET_LABEL, SEND_TARGETS, SendTarget, stoppedRequestFor, Item, ItemEditField, ItemSummary, newRunnerRequest, PendingItemSave, RecordSummary, RunnerRequest, RunnerStatus } from '@/lib/types';
 import { nowStamp } from '@/lib/stamp';
 import { useReview } from './useReview';
+import { useCollect } from './useCollect';
+import { buildHandoffEvent, type CollectVia } from '@/lib/collect';
 import { isCategorySaving, isItemSaving, leftoverSaves, useActiveSaves } from './useActiveSaves';
 
 export type Connection = 'none' | 'prompt' | 'granted';
@@ -78,6 +81,10 @@ export function usePinProof() {
   /** 러너(apps/runner)의 연결 표시와 최근 요청. 러너가 없으면 null · [] */
   const [runnerStatus, setRunnerStatus] = useState<RunnerStatus | null>(null);
   const [runnerRequests, setRunnerRequests] = useState<RunnerRequest[]>([]);
+  /** 연결한 PINProof 서버로 넘긴 항목의 원문을 보낸다(docs/decisions/collection.md). 미연결이면 아무것도 하지 않는다 */
+  const collect = useCollect();
+  const collectOn = collect.connected && collect.enabled;
+  const recordHandoff = collect.record;
   /** 보내기의 대상(이 브라우저에 기억) */
   const [sendTarget, setSendTargetState] = useState<SendTarget>('background');
   const requestStates = useRef(new Map<string, RunnerRequest['state']>());
@@ -677,26 +684,36 @@ export function usePinProof() {
     [origin, refreshRecords, say],
   );
 
-  /** 넘긴 항목에 넘긴 시각을 남긴다 */
+  /** 넘긴 항목에 넘긴 시각을 남기고, PINProof 서버에 연결돼 있으면 항목마다 사건을 보낸다 */
   const markSent = useCallback(
-    async (ids: number[]) => {
+    async (ids: number[], via: CollectVia) => {
       const sent = nowStamp();
       let saved = true;
+      const handed: Item[] = [];
       for (const id of ids) {
         const item = modelsRef.current.get(id);
-        if (item && !await persistItem({ ...item, sent }, false, ['sent'])) saved = false;
+        if (!item) continue;
+        handed.push(item);
+        if (!await persistItem({ ...item, sent }, false, ['sent'])) saved = false;
       }
       await refreshRecords();
+      if (collectOn) {
+        // 전송은 넘기기를 기다리게 하지 않는다. 반려 기록은 항목 md 에서 읽는다
+        const h = handleRef.current;
+        void Promise.all(handed.map(async (item) => ({ item, text: (h && (await readItemFiles(h, item.id).catch(() => null))?.text) || '' }))).then((entries) =>
+          recordHandoff(entries, via, runnerStatus?.agent),
+        );
+      }
       return saved;
     },
-    [persistItem, refreshRecords],
+    [persistItem, refreshRecords, collectOn, recordHandoff, runnerStatus],
   );
 
   /** 프롬프트를 복사하고, 넘긴 항목에 넘긴 시각을 남긴다 */
   const sendItems = useCallback(
     async (ids: number[], prompt: string) => {
       await navigator.clipboard.writeText(prompt);
-      return markSent(ids);
+      return markSent(ids, 'copy');
     },
     [markSent],
   );
@@ -759,7 +776,7 @@ export function usePinProof() {
       const { ids, fresh } = categoryTargets(name);
       if (!h || ids.length === 0) return;
       if (sendTarget !== 'background') {
-        if ((await launchInteractive(ids, name)) && (await markSent(ids))) say(`"${name}"의 항목 ${ids.length}건을 ${SEND_TARGET_LABEL[sendTarget]}에서 열었습니다.`);
+        if ((await launchInteractive(ids, name)) && (await markSent(ids, sendTarget))) say(`"${name}"의 항목 ${ids.length}건을 ${SEND_TARGET_LABEL[sendTarget]}에서 열었습니다.`);
         return;
       }
       try {
@@ -768,7 +785,7 @@ export function usePinProof() {
         say(`보내지 못했습니다: ${String(e)}`, 'warn');
         return;
       }
-      if (await markSent(ids)) say(fresh ? `"${name}"의 새 항목 ${ids.length}건을 보냈습니다.` : `"${name}"의 대기 항목 ${ids.length}건을 다시 보냈습니다.`);
+      if (await markSent(ids, 'background')) say(fresh ? `"${name}"의 새 항목 ${ids.length}건을 보냈습니다.` : `"${name}"의 대기 항목 ${ids.length}건을 다시 보냈습니다.`);
     },
     [categoryTargets, markSent, say, sendTarget, launchInteractive],
   );
@@ -780,7 +797,7 @@ export function usePinProof() {
       const item = modelsRef.current.get(id);
       if (!h || !item) return;
       if (sendTarget !== 'background') {
-        if ((await launchInteractive([id], item.category)) && (await markSent([id]))) say(`#${padId(id)} 를 ${SEND_TARGET_LABEL[sendTarget]}에서 열었습니다.`);
+        if ((await launchInteractive([id], item.category)) && (await markSent([id], sendTarget))) say(`#${padId(id)} 를 ${SEND_TARGET_LABEL[sendTarget]}에서 열었습니다.`);
         return;
       }
       try {
@@ -789,7 +806,7 @@ export function usePinProof() {
         say(`보내지 못했습니다: ${String(e)}`, 'warn');
         return;
       }
-      if (await markSent([id])) say(`#${padId(id)} 를 보냈습니다.`);
+      if (await markSent([id], 'background')) say(`#${padId(id)} 를 보냈습니다.`);
     },
     [markSent, say, sendTarget, launchInteractive],
   );
@@ -1314,6 +1331,14 @@ export function usePinProof() {
     removeRecord,
     clearRecords,
     removeRecords,
+    // PINProof 서버
+    collect,
+    /** 연결하기 전에 보여 줄, 지금 항목으로 만든 보낼 사건의 예시. 항목이 없으면 null */
+    collectPreview: () => {
+      const v = views.mine[0] ?? views.archived[0];
+      const item = v && modelsRef.current.get(v.summary.id);
+      return item ? buildHandoffEvent({ item, text: '', via: 'copy', installId: '(처음 연결할 때 만듦)', id: '(넘길 때마다 새로 만듦)' }) : null;
+    },
   };
 }
 

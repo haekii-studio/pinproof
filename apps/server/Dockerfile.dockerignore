@@ -1,0 +1,9 @@
+# 빌드 맥락은 저장소 루트다. 이미지에 넣는 파일만 열어 둔다.
+*
+!packages/shared/src/brand.mjs
+!packages/shared/tokens.css
+!packages/shared/fonts
+!apps/server/package.json
+!apps/server/bin
+!apps/server/src
+!apps/server/test

@@ -15,10 +15,11 @@
     "zip:ext": "npm --workspace=@pinproof/extension run zip",
     "build": "npm run build:ext && npm run build:web",
     "compile": "npm --workspace=@pinproof/extension run compile && npm --workspace=@pinproof/web run compile",
-    "test": "npm --workspace=@pinproof/extension run test && npm --workspace=@pinproof/web run test && npm --workspace=@pinproof/runner run test",
+    "test": "npm --workspace=@pinproof/extension run test && npm --workspace=@pinproof/web run test && npm --workspace=@pinproof/runner run test && npm --workspace=@pinproof/server run test",
     "check:local-first": "node .github/scripts/check-local-first.mjs",
     "check:docs": "node .github/scripts/check-docs.mjs",
     "rename:brand": "node .github/scripts/rename-brand.mjs",
-    "runner": "node apps/runner/bin/pinproof-runner.mjs"
+    "runner": "node apps/runner/bin/pinproof-runner.mjs",
+    "server": "node apps/server/bin/pinproof-server.mjs"
   }
 }

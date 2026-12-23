@@ -1,4 +1,4 @@
-import { BRAND } from '@pinproof/shared';
+import { ARCHIVE_NAME, ARCHIVE_URL, BRAND } from '@pinproof/shared';
 import { FormEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { formatSize, padId, pagePath } from '@/lib/markdown';
@@ -7,6 +7,8 @@ import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, prog
 import { needsNote, REJECT_TYPES, RejectType } from '@/lib/review';
 import { BuildCommit, versionLabel } from '@/lib/version';
 import { ItemView, PanelModel, usePinProof } from './usePinProof';
+import { CONNECT_ERROR_TEXT, QUEUE_ERROR_TEXT, type ConnectError } from './useCollect';
+import { DEFAULT_HOST, isInsecureHost, normalizeHost, SERVER_COMMAND, SERVER_CONTAINER, TOKEN_COMMAND } from '@/lib/collect';
 
 /** wxt.config.ts 가 빌드할 때 넣는 값 */
 declare const __BUILD_COMMIT__: BuildCommit;
@@ -62,7 +64,7 @@ export function App() {
             <p className="muted">개발 중인 앱 탭(http://localhost:포트 또는 127.0.0.1)을 열면 여기에 기록 도구가 나타납니다. 배포 주소는 그 탭에서 이 패널을 열어 켤 수 있습니다.</p>
           </div>
         )}
-        <PanelVersion />
+        <PanelMeta />
       </div>
     );
   }
@@ -113,7 +115,9 @@ export function App() {
         </div>
       )}
       <footer className="panel-end">
-        <PanelVersion />
+        <PanelMeta />
+        <div className="end-actions">
+          <ServerConnect bn={bn} />
         {bn.connection === 'granted' && bn.runnerInstalled && bn.runnerLinked && (
           <span className="chip send-target">
             <select aria-label="보내는 곳" title="[보내기] 로 처리할 곳" value={bn.sendTarget} onChange={(e) => bn.setSendTarget(e.target.value as SendTarget)}>
@@ -131,6 +135,7 @@ export function App() {
             에이전트 연결
           </button>
         )}
+        </div>
       </footer>
       <PanelPaste bn={bn} />
     </div>
@@ -260,9 +265,178 @@ function RejectForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () 
   );
 }
 
-/** 지금 쓰는 빌드를 구분하는 줄. 연결 상태와 관계없이 패널 맨 아래에 둔다 */
-function PanelVersion() {
-  return <p className="version">버전 {versionLabel(chrome.runtime.getManifest().version, __BUILD_COMMIT__)}</p>;
+/**
+ * PINProof 서버 연결(docs/decisions/collection.md). 기본은 미연결이고, 주소와 토큰을 넣어 연결하면
+ * 넘길 때 항목의 원문을 그 서버로만 보낸다. 연결하기 전에 지금 항목으로 만든 보낼 내용을 보여 준다
+ */
+function ServerConnect({ bn }: { bn: PanelModel }) {
+  const c = bn.collect;
+  const [open, setOpen] = useState(false);
+  const [host, setHost] = useState(DEFAULT_HOST);
+  const [token, setToken] = useState('');
+  const [tokenCopy, setTokenCopy] = useState<'copied' | 'failed' | null>(null);
+  const [command, setCommand] = useState<'copied' | 'failed' | null>(null);
+  const [error, setError] = useState<ConnectError | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = (focusTrigger = false) => {
+    setOpen(false);
+    setError(null);
+    setToken('');
+    setCommand(null);
+    setTokenCopy(null);
+    if (focusTrigger) trigger.current?.focus();
+  };
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close(true);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const err = await c.connect(host, token);
+    setError(err);
+    if (err) return;
+    setToken('');
+    setCommand(null);
+  };
+  const copyToken = () => c.copyToken().then(() => setTokenCopy('copied'), () => setTokenCopy('failed'));
+  useEffect(() => {
+    if (!tokenCopy) return;
+    const timer = setTimeout(() => setTokenCopy(null), 2000);
+    return () => clearTimeout(timer);
+  }, [tokenCopy]);
+  const copyCommand = () => navigator.clipboard.writeText(TOKEN_COMMAND).then(() => setCommand('copied'), () => setCommand('failed'));
+  const disconnect = async () => {
+    if (c.queued && !confirm(`보내지 못한 ${c.queued}건을 버리고 연결을 끊을까요?`)) return;
+    await c.disconnect();
+  };
+  const typed = normalizeHost(host);
+  const insecure = (target: string | null) => !!target && isInsecureHost(target);
+  const preview = open && !c.connected ? bn.collectPreview() : null;
+  const state = !c.connected ? 'off' : !c.enabled ? 'paused' : c.queueError ? 'warn' : 'on';
+
+  return (
+    <div className="server" ref={root}>
+      <button
+        ref={trigger}
+        className="btn ghost server-btn"
+        data-state={state}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={c.connected ? c.host : '넘긴 항목의 원문을 내 PINProof 서버로 보냅니다'}
+        onClick={() => (open ? close() : setOpen(true))}
+      >
+        {c.connected ? '서버' : '서버 연결'}
+        {c.queued > 0 && <span className="server-count">{c.queued}</span>}
+      </button>
+      {open && (
+        <div className="cleanup-pop server-pop" role="dialog" aria-label="PINProof 서버">
+          <div className="cleanup-title">{BRAND} 서버</div>
+          {c.connected ? (
+            <>
+              <code className="server-host">{c.host}</code>
+              {insecure(c.host) && <p className="cleanup-warn">http 주소라 토큰과 원문이 암호화되지 않습니다.</p>}
+              <div className="server-row">
+                <button className="chip server-toggle" aria-pressed={c.enabled} onClick={() => void c.setEnabled(!c.enabled)}>
+                  넘길 때 보내기
+                </button>
+                <button className="chip server-copy" aria-live="polite" onClick={() => void copyToken()}>
+                  <Icon name={tokenCopy === 'copied' ? 'check' : 'copy'} size={11} />
+                  {tokenCopy === 'copied' ? '복사했습니다' : tokenCopy === 'failed' ? '복사하지 못했습니다' : '토큰 복사'}
+                </button>
+              </div>
+              {c.queued > 0 && (
+                <div className="server-queue">
+                  <p className="cleanup-note">
+                    보내지 못한 {c.queued}건{c.queueError ? ` · ${QUEUE_ERROR_TEXT[c.queueError]}` : ''}
+                  </p>
+                  {c.enabled && (
+                    <button className="btn ghost" onClick={() => void c.flush()}>
+                      다시 보내기
+                    </button>
+                  )}
+                </div>
+              )}
+              {c.refused > 0 && <p className="cleanup-note">서버가 받지 않은 {c.refused}건</p>}
+              <button className="btn ghost" onClick={() => void disconnect()}>
+                연결 끊기
+              </button>
+            </>
+          ) : (
+            <form className="server-form" onSubmit={(e) => void submit(e)}>
+              <input
+                className="cat-input"
+                aria-label="서버 주소"
+                placeholder={DEFAULT_HOST}
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+                spellCheck={false}
+              />
+              <div className="server-token">
+                <input className="cat-input" aria-label="토큰" placeholder="토큰" type="password" value={token} autoFocus onChange={(e) => setToken(e.target.value)} autoComplete="off" />
+                <button className="btn ghost icon" type="button" aria-label="명령어 복사" title="토큰을 보는 터미널 명령어 복사" onClick={() => void copyCommand()}>
+                  <Icon name={command === 'copied' ? 'check' : 'copy'} size={13} />
+                </button>
+              </div>
+              {command && (
+                <div className="server-command" role="status">
+                  <b>{command === 'copied' ? '복사했습니다. 서버를 켠 컴퓨터의 터미널에 붙여 넣으세요' : '복사하지 못했습니다. 아래 명령어를 서버를 켠 컴퓨터의 터미널에 넣으세요'}</b>
+                  <code>{TOKEN_COMMAND}</code>
+                  <dl>
+                    <dt>{SERVER_CONTAINER}</dt>
+                    <dd>
+                      컨테이너 이름. 다르면 <code>docker ps</code> 의 NAMES 값으로 바꿉니다
+                    </dd>
+                    <dt>{SERVER_COMMAND}</dt>
+                    <dd>컨테이너 안의 서버 명령. 바꾸지 않습니다</dd>
+                  </dl>
+                </div>
+              )}
+              {insecure(typed) && <p className="cleanup-warn">http 주소라 토큰과 원문이 암호화되지 않습니다.</p>}
+              {error && <p className="cleanup-warn" role="alert">{CONNECT_ERROR_TEXT[error]}</p>}
+              {preview && (
+                <details className="server-preview">
+                  <summary>보내는 내용</summary>
+                  <pre>{JSON.stringify(preview, null, 2)}</pre>
+                </details>
+              )}
+              <button className="btn" type="submit" disabled={c.checking || !host.trim() || !token.trim()} aria-busy={c.checking}>
+                연결
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Archive 로 가는 링크와 지금 쓰는 빌드를 구분하는 줄. 연결 상태와 관계없이 패널 맨 아래에 둔다 */
+function PanelMeta() {
+  return (
+    <div className="panel-meta">
+      <a className="archive-link" href={ARCHIVE_URL} target="_blank" rel="noreferrer" title={`${ARCHIVE_NAME} 를 새 탭에서 엽니다`}>
+        Archive 이동
+        <Icon name="external" size={11} />
+      </a>
+      <p className="version">버전 {versionLabel(chrome.runtime.getManifest().version, __BUILD_COMMIT__)}</p>
+    </div>
+  );
 }
 
 /** 입력칸 밖에서 ⌘V 하면(패널에 포커스가 있을 때) 바로 증거로 담는다 */

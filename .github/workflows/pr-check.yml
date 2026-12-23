@@ -46,3 +46,18 @@ jobs:
 
       - name: 빌드
         run: npm run build
+
+  # 서버 이미지가 빌드되고 이미지 안의 Node 로 테스트가 통과하는지 본다.
+  server-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 서버 이미지 테스트
+        run: docker build --file apps/server/Dockerfile --target test .
+
+      - name: 서버 이미지 빌드
+        run: docker build --file apps/server/Dockerfile --tag pinproof-server:check .

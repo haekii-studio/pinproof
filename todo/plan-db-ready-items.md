@@ -303,6 +303,6 @@ assets:
 - [ ] 1. `packages/shared`: `ItemRecord`(v2) 타입, frontmatter 렌더러 · 파서, v1 → v2 해석, 처리 기록 고정 형식 파서, md → DB 행 변환 함수와 SQLite 스키마(`schema.sql`), 단위 테스트
 - [ ] 2. `apps/extension`: 항목 쓰기 · 보관 · 되돌리기 · 검수를 v2 로, `project.json` 만들기, `done_at` 감지, 시각에 시간대 붙이기
 - [ ] 3. `templates.ts`: WORKFLOW v7 (status 코드값, 처리 기록 고정 형식)
-- [ ] 4. `apps/web`: `parseItemDetail` 을 shared 파서로 바꾸고 추측 파싱(`extractIssueMetadata` 의 단어 찾기) 제거, 샘플 데이터 v2 로
+- [ ] 4. `apps/web`: `parseItemDetail` 을 shared 파서로 바꾸고 추측 파싱(`extractIssueMetadata` 의 단어 찾기) 제거
 - [ ] 5. PINProof Archive 에 JSONL 내보내기
 - [ ] 6. verify-pinproof 로 담기 · 처리 · 검수 · 보관 · 되돌리기를 실제 브라우저에서 확인

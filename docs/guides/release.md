@@ -1,21 +1,21 @@
 # 새 버전 내기
 
-PINProof 는 대상마다 따로 버전 관리합니다. 확장프로그램은 배포 파일(zip)을 붙인 GitHub 릴리스를 공개하고, 소개 페이지와 PINProof Archive 는 버전 태그만 올립니다. PINProof 서버(2단계에서 생김)는 Docker 이미지로 냅니다.
+PINProof 는 대상마다 따로 버전 관리합니다. 확장프로그램은 배포 파일(zip)을 붙인 GitHub 릴리스를 공개하고, 소개 페이지와 PINProof Archive 는 버전 태그만 올립니다. PINProof 서버는 Docker 이미지를 레지스트리에 올리고, 폐쇄망 설치용 이미지 파일을 붙인 릴리스를 공개합니다.
 
 | 대상 | 값의 정본 | 태그 | 결과 |
 | --- | --- | --- | --- |
 | PINProof 확장프로그램 | `apps/extension/package.json` 의 `version` | `v<버전>` | `pinproof-<버전>.zip` 을 첨부한 [릴리스](https://github.com/haekii-studio/pinproof/releases) |
 | 소개 페이지(`/`) | `apps/web/src/shared/config/versions.json` 의 `onboarding` | `onboarding-v<버전>` | 태그만. 푸터에 버전 표시 |
 | PINProof Archive(`/archive`) | `apps/web/src/shared/config/versions.json` 의 `archive` | `archive-v<버전>` | 태그만. 사이드바 아래에 버전 표시 |
-| PINProof 서버 | 서버 앱의 `package.json`(2단계에서 생김) | `server-v<버전>` | 레지스트리의 Docker 이미지와, 폐쇄망 설치용 이미지 파일을 붙인 릴리스. 절차는 서버를 만들 때 이 문서에 더함 |
+| PINProof 서버 | 서버 앱의 `package.json` 의 `version` | `server-v<버전>` | `ghcr.io` 의 Docker 이미지와, 아키텍처별 이미지 파일 · `compose.yaml` 을 붙인 릴리스(최신 릴리스로 표시하지 않음) |
 
-`v<버전>` 태그를 올리면 GitHub Actions(`.github/workflows/release.yml`)가 확장프로그램을 빌드하고 릴리스를 공개합니다. 공개한 릴리스의 태그와 첨부 파일은 바꿀 수 없습니다. 웹 태그는 `.github/workflows/web-version.yml` 이 버전과 커밋을 확인하고 빌드만 해 봅니다. README 의 "최신 릴리스" 가 확장프로그램 zip 을 가리켜야 하므로 웹은 릴리스를 만들지 않습니다.
+`v<버전>` 태그를 올리면 GitHub Actions(`.github/workflows/release.yml`)가 확장프로그램을 빌드하고 릴리스를 공개합니다. 공개한 릴리스의 태그와 첨부 파일은 바꿀 수 없습니다. 웹 태그는 `.github/workflows/web-version.yml` 이 버전과 커밋을 확인하고 빌드만 해 봅니다. README 의 "최신 릴리스" 가 확장프로그램 zip 을 가리켜야 하므로 웹은 릴리스를 만들지 않고, 서버 릴리스는 최신으로 표시하지 않습니다(`server-v*` 태그는 `.github/workflows/server-release.yml`).
 
 Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` 스킬이 확장프로그램 순서를 진행하고, 공개하기 전에 확인을 받습니다. "업데이트해줘"라고 요청하면 최신 `main`을 받아 내 빌드만 갱신합니다([설치 · 업데이트](install-update.md)).
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | `.github/workflows/release.yml`, `.github/workflows/web-version.yml`, `.github/scripts/check-release-tag.sh`, `.github/scripts/check-web-tag.sh`, `.claude/skills/update-pinproof/SKILL.md`(B. 새 버전 내기) |
+| 관련 코드 | `.github/workflows/release.yml`, `.github/workflows/web-version.yml`, `.github/workflows/server-release.yml`, `.github/scripts/check-release-tag.sh`, `.github/scripts/check-web-tag.sh`, `.github/scripts/check-server-tag.sh`, `.claude/skills/update-pinproof/SKILL.md`(B. 새 버전 내기) |
 | 값의 정본 | 확장프로그램은 `apps/extension/package.json` 의 `version`(태그 · `package-lock.json` 과 같아야 함), 웹은 `apps/web/src/shared/config/versions.json`, 태그 검사 조건은 두 `check-*-tag.sh` |
 | 검증 | 릴리스 워크플로의 태그 검사 · 타입 검사 · 단위 테스트 · 빌드, 공개된 zip 을 설치해 패널 맨 아래 버전 확인. 웹은 태그 워크플로 통과와 화면의 버전 표시 |
 
@@ -96,6 +96,37 @@ Claude Code에서는 "새 버전 내줘"라고 요청하면 `update-pinproof` �
 - 태그의 커밋이 `main`에 있습니다.
 - 태그, `apps/extension/package.json`, `package-lock.json`의 버전이 같습니다.
 - 타입 검사, 단위 테스트, 웹사이트와 확장프로그램의 빌드를 통과합니다.
+
+## 서버 버전 올리기
+
+`main` 에 병합된 커밋에 태그를 올립니다. 아래 명령의 `0.1.0`을 새 버전으로 바꿔 실행합니다.
+
+1. `main` 에서 딴 브랜치에서 버전을 올립니다. `apps/server/package.json`과 `package-lock.json`이 함께 바뀝니다.
+
+   ```bash
+   npm version 0.1.0 --workspace=@pinproof/server --no-git-tag-version
+   ```
+
+2. 두 파일을 커밋해 PR 을 올리고 병합합니다.
+3. 최신 `main` 을 받아 병합된 커밋에 태그를 올립니다.
+
+   ```bash
+   git switch main && git pull
+   git tag server-v0.1.0
+   git push origin server-v0.1.0
+   ```
+
+4. Actions 탭에서 "서버 릴리스" 워크플로가 성공했는지 확인합니다. amd64 · arm64 이미지를 함께 만들어 30분 가까이 걸릴 수 있습니다.
+5. 릴리스에 `compose.yaml`, `env.example`, `pinproof-server-<버전>-linux-amd64.tar.gz` · `-arm64.tar.gz` 가 붙었는지 보고, [설치](server.md#설치)대로 켜서 `/health` 의 `version` 이 새 버전인지 확인합니다.
+6. 처음 낸 버전이면 GitHub 의 Packages 에서 `pinproof-server` 의 공개 범위를 정합니다. 비공개로 두면 레지스트리에서 받을 때 로그인이 필요합니다.
+
+워크플로는 다음 중 하나라도 어긋나면 이미지를 올리지 않고 실패합니다.
+
+- 태그의 커밋이 `main`에 있습니다.
+- 태그, `apps/server/package.json`, `package-lock.json`의 버전이 같습니다.
+- 서버 단위 테스트를 러너와 이미지 안(amd64 · arm64)에서 모두 통과합니다.
+
+레지스트리에 올린 뒤 공개 단계에서 실패하면, 같은 버전의 이미지는 다시 올라가 덮어써집니다. 릴리스를 공개한 뒤에는 이미지 태그도 바꾸지 않고 다음 버전을 냅니다.
 
 ## 실패했을 때
 

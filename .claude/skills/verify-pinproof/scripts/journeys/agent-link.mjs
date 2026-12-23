@@ -76,7 +76,7 @@ try {
   await panel.reload();
   const link = panel.getByRole('button', { name: '에이전트 연결' });
   c.check(await until(async () => (await link.count()) === 1), 'agent-link-button: 연결되지 않은 폴더는 [에이전트 연결] 이 보인다');
-  const [b, v, p] = await Promise.all([link.boundingBox(), panel.locator('.version').boundingBox(), panel.locator('.panel').boundingBox()]);
+  const [b, v, p] = await Promise.all([link.boundingBox(), panel.locator('.panel-meta').boundingBox(), panel.locator('.panel').boundingBox()]);
   c.check(Math.abs(b.y + b.height / 2 - (v.y + v.height / 2)) < 4 && p.x + p.width - (b.x + b.width) < 20, 'agent-link-button: 버전 줄의 오른쪽 끝에 있다');
   await h.snap('link-button');
   await link.click();

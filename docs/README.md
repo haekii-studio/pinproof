@@ -10,6 +10,7 @@ PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 | --- | --- |
 | [항목 하나의 순환](architecture/workflow.md) | 담기 → 넘기기(복사 · 보내기) → 처리 → 검수 → 판정 · 보관의 전체 길과 단계마다 바뀌는 파일, 반려하고 다시 넘기기(그림) |
 | [러너](architecture/runner.md) | 패널의 [보내기] 가 에이전트 실행이 되기까지: 패널 · Chrome 호스트 · 러너의 역할과 수명, 요청 상태, 폴더 찾기, 보안, 성능, 업데이트 |
+| [PINProof 서버](architecture/server.md) | 넘긴 항목의 원문을 받아 쌓는 셀프호스팅 서버: 실행과 환경 변수, 받는 API 와 응답, 에이전트가 읽는 MCP, DB 스키마, 보안 |
 | [저장 구조](architecture/storage.md) | `.pinproof/` 폴더의 파일과 누가 무엇을 쓰는지 |
 
 ## 결정 (`decisions/`)
@@ -33,7 +34,9 @@ PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 | [사용 안내](guides/usage.md) | 담기 · 카테고리 · 배포 주소 · 넘기기 · 에이전트에 보내기 · 검수 · 보관 |
 | [개발](guides/development.md) | 테스트 · 타입 검사 · E2E · PR 검사, 알려진 제약 |
 | [기여 흐름](guides/contributing.md) | 이슈 · 브랜치 · 커밋 · PR 규칙과 병합까지 |
-| [새 버전 내기](guides/release.md) | 확장프로그램 · 소개 페이지 · PINProof Archive 의 버전 기준과 내는 시점, 태그 순서, 실패했을 때 |
+| [새 버전 내기](guides/release.md) | 확장프로그램 · 소개 페이지 · PINProof Archive · PINProof 서버의 버전 기준과 내는 시점, 태그 순서, 실패했을 때 |
+| [PINProof 서버 설치 · 갱신 · 백업](guides/server.md) | Docker 로 서버 띄우기(레지스트리 · 폐쇄망 이미지 파일 · 소스 빌드), 갱신, 백업과 되살리기, 다른 장비로 옮기기 |
+| [PINProof 서버 직접 확인하기](guides/server-manual-test.md) | 사람이 처음부터 끝까지 따라 하는 확인 순서: 확장프로그램 빌드, Docker 로 띄우기, 연결 · 넘기기 · MCP 조회, 꺼짐과 다시 보내기, 백업 · 되살리기 |
 | [제품 이름 바꾸기](guides/rename-brand.md) | 이름 상수와 한 번에 바꾸는 스크립트, 바꾸지 않는 식별자 |
 
 ## 기능 (`features/`)
@@ -46,6 +49,8 @@ PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 | [요소 · 텍스트 · 영역 담기](features/capture-page.md) | 페이지 툴바, 팝오버 메모, 번호 마커 |
 | [저장하는 동안의 패널](features/saving.md) | 저장 중 버튼 · 스피너, 저장 대기 상자 |
 | [카테고리](features/categories.md) | 만들기 · 고르기 · 이름 바꾸기 · 삭제, 항목 옮기기 |
+| [PINProof 서버 연결](features/server-connect.md) | 서버 주소 · 토큰으로 연결, 넘길 때 원문 보내기, 쌓아 두고 다시 보내기 |
+| [PINProof Archive 의 로컬과 DB](features/archive-server.md) | Archive 에서 서버 연결, 로컬 항목과 넘김 이력 합치기, 전체 · 로컬 · DB 로 거르기 |
 | [넘기기, 검수, 보관](features/handoff-archive.md) | 프롬프트 복사와 넘김 표시, 검수, 보관, 되돌리기 |
 | [에이전트 연결과 보내기](features/agent-link.md) | 에이전트 연결, 복사 · 보내기 아이콘, 요청과 처리 알림 |
 
