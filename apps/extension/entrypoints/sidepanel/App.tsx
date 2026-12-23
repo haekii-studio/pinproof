@@ -1,4 +1,4 @@
-import { BRAND } from '@pinproof/shared';
+import { ARCHIVE_NAME, ARCHIVE_URL, BRAND } from '@pinproof/shared';
 import { FormEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { formatSize, padId, pagePath } from '@/lib/markdown';
@@ -64,7 +64,7 @@ export function App() {
             <p className="muted">개발 중인 앱 탭(http://localhost:포트 또는 127.0.0.1)을 열면 여기에 기록 도구가 나타납니다. 배포 주소는 그 탭에서 이 패널을 열어 켤 수 있습니다.</p>
           </div>
         )}
-        <PanelVersion />
+        <PanelMeta />
       </div>
     );
   }
@@ -115,7 +115,7 @@ export function App() {
         </div>
       )}
       <footer className="panel-end">
-        <PanelVersion />
+        <PanelMeta />
         <div className="end-actions">
           <ServerConnect bn={bn} />
         {bn.connection === 'granted' && bn.runnerInstalled && bn.runnerLinked && (
@@ -265,7 +265,6 @@ function RejectForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () 
   );
 }
 
-/** 지금 쓰는 빌드를 구분하는 줄. 연결 상태와 관계없이 패널 맨 아래에 둔다 */
 /**
  * PINProof 서버 연결(docs/decisions/collection.md). 기본은 미연결이고, 주소와 토큰을 넣어 연결하면
  * 넘길 때 항목의 원문을 그 서버로만 보낸다. 연결하기 전에 지금 항목으로 만든 보낼 내용을 보여 준다
@@ -427,8 +426,17 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
   );
 }
 
-function PanelVersion() {
-  return <p className="version">버전 {versionLabel(chrome.runtime.getManifest().version, __BUILD_COMMIT__)}</p>;
+/** Archive 로 가는 링크와 지금 쓰는 빌드를 구분하는 줄. 연결 상태와 관계없이 패널 맨 아래에 둔다 */
+function PanelMeta() {
+  return (
+    <div className="panel-meta">
+      <a className="archive-link" href={ARCHIVE_URL} target="_blank" rel="noreferrer" title={`${ARCHIVE_NAME} 를 새 탭에서 엽니다`}>
+        Archive 이동
+        <Icon name="external" size={11} />
+      </a>
+      <p className="version">버전 {versionLabel(chrome.runtime.getManifest().version, __BUILD_COMMIT__)}</p>
+    </div>
+  );
 }
 
 /** 입력칸 밖에서 ⌘V 하면(패널에 포커스가 있을 때) 바로 증거로 담는다 */

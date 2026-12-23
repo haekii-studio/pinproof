@@ -4,6 +4,8 @@
 
 /** 연결 창에 미리 채워 두는 주소. 대부분 같은 컴퓨터에 서버를 띄운다(포트는 apps/server/compose.yaml) */
 export const DEFAULT_HOST = 'http://localhost:8787';
+/** 같은 컴퓨터에서 켠 PINProof Archive 의 주소(포트는 apps/web/package.json) */
+export const ARCHIVE_URL = 'http://localhost:4420/archive';
 /** apps/server/compose.yaml 로 켰을 때의 컨테이너 이름(프로젝트 이름-서비스 이름-번호) */
 export const SERVER_CONTAINER = 'pinproof-server-1';
 /** 이미지 안의 서버 명령(apps/server/Dockerfile) */
