@@ -382,7 +382,7 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
               </div>
               {command && (
                 <div className="server-command" role="status">
-                  <b>{command === 'copied' ? '복사했습니다. 터미널에 붙여 넣으세요' : '복사하지 못했습니다. 아래 명령어를 직접 복사하세요'}</b>
+                  <b>{command === 'copied' ? '복사했습니다. 서버를 켠 컴퓨터의 터미널에 붙여 넣으세요' : '복사하지 못했습니다. 아래 명령어를 서버를 켠 컴퓨터의 터미널에 넣으세요'}</b>
                   <code>{TOKEN_COMMAND}</code>
                   <dl>
                     <dt>{SERVER_CONTAINER}</dt>

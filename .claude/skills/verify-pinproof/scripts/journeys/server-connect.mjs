@@ -114,8 +114,9 @@ try {
   await pop.getByRole('button', { name: '명령어 복사' }).click();
   const guide = pop.locator('.server-command');
   await guide.waitFor();
+  const guideText = (await guide.textContent()) ?? '';
   c.check((await h.clipboard()) === 'docker exec pinproof-server-1 pinproof-server token', 'token-command: 토큰을 보는 명령어를 복사');
-  c.check((await guide.textContent())?.includes('docker ps') ?? false, 'token-command: 컨테이너 이름 자리에 넣을 값을 알려 줌');
+  c.check(['docker ps', '서버를 켠 컴퓨터'].every((t) => guideText.includes(t)), 'token-command: 실행할 곳과 컨테이너 이름 자리에 넣을 값을 알려 줌');
   await h.snap('token-command');
   await pop.getByLabel('서버 주소').fill(host);
   await pop.getByLabel('토큰').fill('wrong-token-wrong-token-1234');
