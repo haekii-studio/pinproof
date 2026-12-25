@@ -32,6 +32,11 @@ const stopRunner = async () => {
   for (let i = 0; i < 50 && runnerPid(); i++) await new Promise((r) => setTimeout(r, 50));
 };
 
+/** 켠 러너가 lock 을 쓸 때까지 기다린다. 기다리지 않으면 stopRunner 가 못 보고 지나쳐, 뒤 테스트의 폴더 정리와 겹친다 */
+const runnerStarted = async () => {
+  for (let i = 0; i < 60 && !runnerPid(); i++) await new Promise((r) => setTimeout(r, 50));
+};
+
 beforeEach(async () => {
   await stopRunner();
   fs.rmSync(process.env.PINPROOF_RUNNER_HOME, { recursive: true, force: true });
@@ -82,7 +87,7 @@ test('link: 디스크에서 찾아 연결하고 러너를 켠다. 다음 hello �
   const reply = handle({ type: 'link', projectId: ID, folderName: 'my-app' });
   assert.deepEqual([reply.ok, reply.linked, reply.path], [true, true, dir]);
   assert.deepEqual(loadConfig().projects, [dir]);
-  for (let i = 0; i < 60 && !runnerPid(); i++) await new Promise((r) => setTimeout(r, 50));
+  await runnerStarted();
   assert.ok(runnerPid(), '러너가 켜져야 한다');
   // 러너가 연결 표시를 쓴다
   const status = path.join(dir, '.pinproof', 'runner', 'status.json');
@@ -91,7 +96,7 @@ test('link: 디스크에서 찾아 연결하고 러너를 켠다. 다음 hello �
   assert.equal(handle({ type: 'hello', projectId: ID }).linked, true);
 });
 
-test('link: 못 찾으면 폴더 선택 창으로 묻고, 다른 폴더를 고르면 연결하지 않는다', () => {
+test('link: 못 찾으면 폴더 선택 창으로 묻고, 다른 폴더를 고르면 연결하지 않는다', async () => {
   const elsewhere = path.join(tmp, 'elsewhere', 'my-app');
   fs.mkdirSync(path.join(elsewhere, '.pinproof', 'runner'), { recursive: true });
   fs.writeFileSync(path.join(elsewhere, '.pinproof', 'runner', 'project-id'), ID);
@@ -106,6 +111,8 @@ test('link: 못 찾으면 폴더 선택 창으로 묻고, 다른 폴더를 고�
 
   const chosen = handle({ type: 'link', projectId: ID, folderName: 'my-app' }, { chooseFolder: () => elsewhere });
   assert.deepEqual([chosen.ok, chosen.path], [true, elsewhere]);
+  await runnerStarted();
+  assert.ok(runnerPid(), '러너가 켜져야 한다');
 });
 
 test('형식이 맞지 않는 요청은 거절한다', () => {
