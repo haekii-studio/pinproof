@@ -1,5 +1,5 @@
 import { Badge, Button, Card, Table } from '@haekii-studio/ui-react';
-import { KIND_LABEL, clusterItemsByIssue, padId, type EvidenceKind } from '@pinproof/shared';
+import { KIND_LABEL, clusterItemsByIssue, hasIssue, padId, type EvidenceKind } from '@pinproof/shared';
 import { useMemo } from 'react';
 import type { ArchiveEntry } from '@/entities/handoff/model/archive-entry';
 import {
@@ -45,7 +45,7 @@ export function ArchiveAnalyticsPanel({
 }: ArchiveAnalyticsPanelProps) {
   // 이슈와 처리 상태는 항목 md 에만 있어 로컬 항목으로만 센다
   const local = useMemo(() => items.filter((i) => i.local), [items]);
-  const clusters = useMemo(() => clusterItemsByIssue(local), [local]);
+  const clusters = useMemo(() => clusterItemsByIssue(local.filter(hasIssue)), [local]);
   const categories = useMemo(
     () => [...countBy(items, (i) => i.category)].sort((a, b) => b[1] - a[1]),
     [items],

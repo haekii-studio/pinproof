@@ -539,9 +539,17 @@ export function parseItemDetail(
   };
 }
 
+/** 에이전트가 이슈를 적지 않아 파일 · 화면 · 카테고리로 추론한 키 */
+const INFERRED_KEY = /^(FILE|ROUTE|CAT):(.*)$/s;
+
+/** 에이전트가 이슈를 적은 항목인지. 추론해서 묶은 항목은 이슈로 세지 않는다 */
+export function hasIssue(item: Pick<ArchiveItemDetail, 'issueKey'>): boolean {
+  return item.issueKey !== undefined && !INFERRED_KEY.test(item.issueKey);
+}
+
 /** 이슈 키를 화면에 보일 이름으로 바꾼다. 에이전트가 이슈를 적지 않아 추론한 키는 무엇으로 묶었는지를 앞에 둔다 */
 export function issueTitle(issueKey: string): string {
-  const inferred = issueKey.match(/^(FILE|ROUTE|CAT):(.*)$/s);
+  const inferred = issueKey.match(INFERRED_KEY);
   if (!inferred) return issueKey;
   const label = { FILE: '소스 묶음', ROUTE: '화면 묶음', CAT: '카테고리' }[inferred[1]];
   return `${label} · ${inferred[2]}`;
