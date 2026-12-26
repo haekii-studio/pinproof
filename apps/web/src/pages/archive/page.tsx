@@ -246,6 +246,7 @@ function ArchivePage() {
           )
         ) : view === 'analytics' ? (
           <ArchiveAnalyticsPanel
+            key={project?.id ?? 'all'}
             items={items}
             showProject={!project}
             showDb={server.host !== null}
