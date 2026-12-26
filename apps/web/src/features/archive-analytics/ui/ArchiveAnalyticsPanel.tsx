@@ -71,23 +71,23 @@ export function ArchiveAnalyticsPanel({
     <div className="flex flex-col gap-4">
       <div
         className={cn(
-          'grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-line bg-line',
+          'grid grid-cols-3 gap-px overflow-hidden rounded-[2px] border border-line bg-line',
           metrics.length % 2 === 1
             ? '*:first:max-sm:col-span-2 sm:grid-cols-5'
-            : 'sm:grid-cols-3 xl:grid-cols-6',
+            : 'xl:grid-cols-6',
         )}
       >
         {metrics.map(({ label, value, sub, filters }) => {
           const body = (
             <>
               <span className="text-xs text-ink-soft">{label}</span>
-              <span className="flex items-baseline gap-2">
+              <span className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-mono text-2xl font-bold tabular-nums">{value}</span>
                 {sub && <span className="text-xs text-ink-soft tabular-nums">{sub}</span>}
               </span>
             </>
           );
-          const box = 'flex flex-col gap-1.5 bg-surface p-4 text-left';
+          const box = 'flex flex-col gap-1.5 bg-surface p-3 text-left sm:p-4';
           return filters ? (
             <button
               key={label}
