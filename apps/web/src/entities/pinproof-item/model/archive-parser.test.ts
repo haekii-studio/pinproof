@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clusterItemsByIssue, parseItemDetail } from '@pinproof/shared';
+import { clusterItemsByIssue, hasIssue, parseItemDetail } from '@pinproof/shared';
 
 describe('archive item parser & issue clustering', () => {
   it('parses frontmatter, screenshot path, touched files, and issue reason from markdown', () => {
@@ -59,5 +59,22 @@ issue_reason: "카드와 테이블이 서로 다른 반올림 함수를 호출"
     expect(clusters[0].items.map((i) => i.id)).toEqual([26, 25, 24]);
     expect(clusters[0].humanCategories).toEqual(['데이터 정합성', 'UI·UX 개선']);
     expect(clusters[0].completionRate).toBe(100);
+  });
+
+  it('counts only items whose issue was written, not inferred from the file or page', () => {
+    const parse = (extra: string, body = '') =>
+      parseItemDetail(
+        `---\nid: 1\ncategory: "버그"\nstatus: 완료\ncreated: 2026-11-20\n${extra}---\n${body}`,
+        '001.md',
+        true,
+        'proj-1',
+        'demo-app',
+      )!;
+    const route = parse('page: "/billing"\n');
+    const file = parse('', '\n## 처리 기록\n- 요약: `src/calc.ts` 를 고침\n');
+    expect(route.issueKey).toBe('ROUTE:/billing');
+    expect(file.issueKey).toBe('FILE:src/calc.ts');
+    expect([route, file, parse('')].some(hasIssue)).toBe(false);
+    expect(hasIssue(parse('page: "/billing"\nissue: "ISSUE-900 · 합계 반올림 통일"\n'))).toBe(true);
   });
 });
