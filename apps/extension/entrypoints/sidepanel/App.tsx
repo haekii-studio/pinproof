@@ -1,4 +1,4 @@
-import { ARCHIVE_NAME, ARCHIVE_URL, BRAND } from '@pinproof/shared';
+import { ARCHIVE_NAME, ARCHIVE_URL, BRAND, LOGO_PATH, LOGO_VIEW_BOX } from '@pinproof/shared';
 import { FormEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { formatSize, padId, pagePath } from '@/lib/markdown';
@@ -455,14 +455,11 @@ function PanelPaste({ bn }: { bn: PanelModel }) {
   return null;
 }
 
-/** 익스텐션 아이콘과 같은 압정(assets/icon/pin.svg). 잉크 단색(currentColor), 바탕색 테두리로 바늘과 몸통을 가른다 */
+/** 익스텐션 아이콘과 같은 여우 꼬리 핀. 잉크 단색(currentColor) */
 function PinLogo({ size = 18 }: { size?: number }) {
   return (
-    <svg className="pin-logo" viewBox="2.5 1.9 123.6 123.6" width={size} height={size} aria-hidden="true">
-      <g transform="translate(64 64) rotate(45) scale(.9) translate(-64 -64)">
-        <path className="pp-needle" d="M64 70V121" />
-        <path className="pp-body" fill="currentColor" d="M46 6H82A10 10 0 0 1 82 26H80L77 54H92A10 10 0 0 1 92 74H36A10 10 0 0 1 36 54H51L48 26H46A10 10 0 0 1 46 6Z" />
-      </g>
+    <svg className="pin-logo" viewBox={LOGO_VIEW_BOX} width={size} height={size} aria-hidden="true">
+      <path fill="currentColor" fillRule="evenodd" d={LOGO_PATH} />
     </svg>
   );
 }

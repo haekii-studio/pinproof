@@ -51,7 +51,7 @@ export function ArchiveBrand() {
   return (
     <span className="inline-flex items-center gap-2 text-sm font-extrabold tracking-tight">
       <span className="inline-flex size-6 items-center justify-center rounded-[2px] bg-ink text-inverse">
-        <PinIcon size={14} />
+        <PinIcon size={18} />
       </span>
       {ARCHIVE_NAME}
     </span>
