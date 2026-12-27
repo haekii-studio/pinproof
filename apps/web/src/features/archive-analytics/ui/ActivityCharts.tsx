@@ -71,7 +71,7 @@ export function ActivityCharts({ items, onOpenList }: ActivityChartsProps) {
   const pinned = 'sticky left-0 z-1 bg-surface';
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:gap-4">
+    <div className="grid gap-4 sm:grid-cols-2">
       <Card
         size="s"
         className="@container min-w-0"
