@@ -15,8 +15,6 @@
 .theme-btn:hover { background: var(--color-wash); color: var(--color-ink); }
 .theme-btn:active { background: var(--color-wash-strong); transform: scale(0.92); }
 .pin-logo { display: block; overflow: visible; flex: none; color: var(--color-ink); }
-.pp-body { stroke: var(--color-bg); stroke-width: 6; stroke-linejoin: round; }
-.pp-needle { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; }
 
 .empty { padding: 24px 4px; }
 .empty-title { font-weight: 600; margin: 0 0 6px; }

@@ -73,9 +73,7 @@ kbd {
 .grip:hover { color: var(--color-ink-soft); }
 .logo { width: 22px; height: 22px; display: grid; place-items: center; margin: 0 4px 0 2px; flex: none; }
 .logo svg { display: block; overflow: visible; }
-.pp-body { stroke: var(--color-bg); stroke-width: 6; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; }
 .logo { color: var(--color-ink); }
-.pp-needle { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; }
 .vsep { width: 1px; height: 18px; background: var(--color-line); margin: 0 4px; flex: none; }
 .tbtn {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 0;
@@ -122,7 +120,7 @@ kbd {
 .guide .mode-name::before { content: ""; width: 8px; height: 8px; border-radius: var(--radius-paper); background: var(--color-ink); }
 .guide .hint { display: inline-flex; align-items: center; gap: 4px; color: var(--color-ink-soft); padding: 0 6px; white-space: nowrap; }
 .guide .stop { margin-left: 2px; }
-/* 모드 중 압정 로고: "진행 중" 숨쉬기 — 1.2초 주기 투명도 1 → 0.3 → 1 (유일한 반복 모션) */
+/* 모드 중 핀 로고: "진행 중" 숨쉬기 — 1.2초 주기 투명도 1 → 0.3 → 1 (유일한 반복 모션) */
 .tb.mode .logo svg { animation: pp-breathe 1.2s ease-in-out infinite; }
 @keyframes pp-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 .logo.bump { animation: pp-bump .3s var(--ease-out); }

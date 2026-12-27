@@ -1,18 +1,14 @@
 /** 페이지 위 오버레이에 쓰는 인라인 SVG. 색은 currentColor 나 style.ts 의 클래스로 정한다 */
 
+import { LOGO_PATH, LOGO_VIEW_BOX } from '@pinproof/shared';
+
 const svg = (body: string, size = 14, box = '0 0 16 16') =>
   `<svg width="${size}" height="${size}" viewBox="${box}" aria-hidden="true">${body}</svg>`;
 
 const line = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
 
-/** 익스텐션 아이콘과 같은 압정(assets/icon/pin.svg). 잉크 단색(currentColor), 모드 중에는 숨쉰다 */
-export const PIN_LOGO = svg(
-  '<g transform="translate(64 64) rotate(45) scale(.9) translate(-64 -64)">' +
-    '<path class="pp-needle" d="M64 70V121"/>' +
-    '<path class="pp-body" fill="currentColor" d="M46 6H82A10 10 0 0 1 82 26H80L77 54H92A10 10 0 0 1 92 74H36A10 10 0 0 1 36 54H51L48 26H46A10 10 0 0 1 46 6Z"/></g>',
-  22,
-  '2.5 1.9 123.6 123.6',
-);
+/** 익스텐션 아이콘과 같은 여우 꼬리 핀. 잉크 단색(currentColor), 모드 중에는 숨쉰다 */
+export const PIN_LOGO = svg(`<path fill="currentColor" fill-rule="evenodd" d="${LOGO_PATH}"/>`, 22, LOGO_VIEW_BOX);
 
 export const ICON = {
   element: svg(`<rect x="2" y="2" width="9" height="9" rx="1.5" ${line}/><path d="M8.6 8.6l5 1.8-2.2 1-1 2.2z" fill="currentColor"/>`),
