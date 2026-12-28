@@ -97,12 +97,10 @@ try {
   await pick('#buy', '버튼 글자가 잘림');
   c.check((await h.waitOpfs('.pinproof/items/001.md', (t) => t.includes('버튼 글자가 잘림'))) !== null, 'capture: 항목을 담음');
 
-  // Archive 로 가는 링크: 새 탭에서 열리고, 바닥 줄의 버튼과 겹치지 않는다
+  // Archive 는 서버가 연다. 연결 전에는 열리지 않으므로 링크를 보이지 않는다
   const archive = panel.getByRole('link', { name: 'Archive 이동' });
-  c.check((await archive.getAttribute('href')) === 'http://localhost:8787/archive' && (await archive.getAttribute('target')) === '_blank', 'archive-link: Archive 를 새 탭으로 여는 링크');
-  const [linkBox, serverBox] = await Promise.all([archive.boundingBox(), serverBtn.boundingBox()]);
-  c.check(!!linkBox && !!serverBox && linkBox.x + linkBox.width <= serverBox.x, 'archive-link: 서버 버튼과 겹치지 않음');
-  await h.snap('archive-link');
+  c.check((await panel.locator('.version').count()) === 1 && (await archive.count()) === 0, 'archive-link: 서버를 연결하기 전에는 링크가 없음');
+  await h.snap('archive-link-off');
 
   // 미연결이면 복사해도 아무것도 보내지 않는다
   c.check((await serverBtn.textContent())?.trim() === '서버 연결', 'default-off: 처음에는 미연결');
@@ -136,6 +134,10 @@ try {
   await pop.getByRole('button', { name: '연결' }).click();
   c.check(await until(async () => (await pop.locator('.server-host').textContent()) === host), 'connect: 맞는 토큰이면 연결되고 주소가 보임');
   c.check((await serverBtn.getAttribute('data-state')) === 'on', 'connect: 바닥 버튼이 연결 상태');
+  // 연결하면 그 서버의 Archive 를 새 탭으로 여는 링크가 생기고, 바닥 줄의 버튼과 겹치지 않는다
+  c.check((await archive.getAttribute('href')) === `${host}/archive` && (await archive.getAttribute('target')) === '_blank', 'archive-link: 연결한 서버의 Archive 를 새 탭으로 여는 링크');
+  const [linkBox, serverBox] = await Promise.all([archive.boundingBox(), serverBtn.boundingBox()]);
+  c.check(!!linkBox && !!serverBox && linkBox.x + linkBox.width <= serverBox.x, 'archive-link: 서버 버튼과 겹치지 않음');
   await h.snap('connected');
   await panel.evaluate(() => navigator.clipboard.writeText(''));
   await pop.getByRole('button', { name: '토큰 복사' }).click();
@@ -208,6 +210,7 @@ try {
   await serverBtn.click();
   await pop.getByRole('button', { name: '연결 끊기' }).click();
   c.check(await until(async () => (await serverBtn.textContent())?.trim() === '서버 연결'), 'disconnect: 연결을 끊으면 미연결로');
+  c.check((await archive.count()) === 0, 'archive-link: 연결을 끊으면 링크가 사라짐');
   c.check(!((await h.notices()) ?? []).some((n) => n.includes('저장 실패')), 'no-save-failure: 저장 실패 알림 없음');
   await h.snap('end');
 } catch (e) {
