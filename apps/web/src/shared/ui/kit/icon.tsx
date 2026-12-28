@@ -163,6 +163,17 @@ export function ArrowRightIcon(props: IconProps) {
   );
 }
 
+/** 다른 화면으로 바로 가기 */
+export function ExternalIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M14 4h6v6" />
+      <path d="m20 4-9 9" />
+      <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </Svg>
+  );
+}
+
 export function ImageIcon(props: IconProps) {
   return (
     <Svg {...props}>

@@ -11,7 +11,6 @@ interface ArchiveDrawerContextValue {
   setDrawerOpen: (open: boolean) => void;
   toggleDrawer: () => void;
   theme: ThemePref;
-  setTheme: (theme: ThemePref) => void;
   cycleTheme: () => void;
 }
 
@@ -32,7 +31,6 @@ export function ArchiveDrawerProvider({ children }: { children: ReactNode }) {
         setDrawerOpen,
         toggleDrawer: () => setDrawerOpen((v) => !v),
         theme,
-        setTheme,
         cycleTheme: () => setTheme((prev) => nextThemePref(prev)),
       }}
     >
