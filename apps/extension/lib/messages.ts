@@ -6,6 +6,8 @@ export type PickMode = 'element' | 'text' | 'region';
 export type ToContent =
   | { type: 'bn:start'; mode: PickMode }
   | { type: 'bn:stop' }
+  /** 팝오버에 쓰다 만 메모가 있거나 담은 것을 보내는 중인지 */
+  | { type: 'bn:drafting' }
   | { type: 'bn:flash'; selector: string; uid?: string };
 
 /**
@@ -68,7 +70,9 @@ export const HIDDEN_TAB = 'PINPROOF_HIDDEN_TAB';
 export type ToBackground =
   | { type: 'bn:screenshot' }
   /** 사이트를 켜거나 끈 뒤, 그 사이트의 스크립트 등록을 맞출 때까지 기다린다(그다음 탭을 새로고침) */
-  | { type: 'bn:sync-sites' };
+  | { type: 'bn:sync-sites' }
+  /** 실행 중인 background 의 빌드 값(패널이 폴더의 새 빌드와 비교한다) */
+  | { type: 'bn:build' };
 
 /** isolated world ↔ MAIN world (window.postMessage) */
 export const BRIDGE_KEY = '__pinproof_bridge__';

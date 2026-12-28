@@ -1,0 +1,152 @@
+/**
+ * 새 버전 적용 여정: 폴더에 새 빌드가 생기면 패널에 [새 버전 적용] 이 뜨고, 누르면 확장프로그램이 그 빌드로 다시 켜지는지 본다.
+ * 빌드하는 중 · 쓰다 만 메모 · 끝나지 않은 저장이 있을 때는 켜지지 않고, 켠 뒤에는 폴더 연결과 항목이 남고 개발 화면 탭이 새로고침된다.
+ * 사용: node .claude/skills/verify-pinproof/scripts/journeys/apply-build.mjs
+ */
+import { checker, launch } from '../harness.mjs';
+
+const h = await launch({ name: 'apply-build' });
+const c = checker(h.log);
+const { app, ctx, extId } = h;
+let panel = h.panel;
+const apply = () => panel.getByRole('button', { name: '새 버전 적용' });
+const shown = (ms = 8000) => apply().waitFor({ timeout: ms }).then(() => true, () => false);
+const gone = (ms = 8000) => apply().waitFor({ state: 'detached', timeout: ms }).then(() => true, () => false);
+const blocked = () => panel.locator('.version-blocked').textContent({ timeout: 3000 }).catch(() => null);
+/** 패널이 실행 중인 빌드가 폴더의 빌드와 같은지는 버튼이 없는 것으로, 어느 빌드인지는 build.json 으로 본다 */
+const diskBuild = () => panel.evaluate(async () => (await (await fetch('/build.json', { cache: 'no-store' })).json()).id);
+const until = async (fn, ms = 10000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 150))) if (await fn().catch(() => false)) return true;
+  return false;
+};
+
+try {
+  await h.enableDevMode();
+  await h.connect();
+  await h.toolbar.element.click();
+  await app.locator('h1').first().click();
+  await h.confirmPopover('적용 전에 담은 메모');
+  c.check((await h.waitOpfs('.pinproof/items/001.md', (t) => t.includes('적용 전에 담은 메모'))) !== null, '적용 전: 항목 저장됨');
+  const first = await diskBuild();
+  c.check((await apply().count()) === 0, '같은 빌드면 버튼이 없음');
+  await h.snap('same-build');
+
+  await h.rebuild();
+  c.check((await diskBuild()) !== first, '커밋이 같아도 다시 빌드하면 값이 달라짐');
+  c.check(await shown(), '새 빌드가 생기면 [새 버전 적용] 이 뜸');
+  await h.snap('new-build');
+
+  // 앱 쪽이 새로고침됐는지, 막혔을 때 다시 켜지지 않았는지 보는 표시
+  await app.evaluate(() => (window.__before = true));
+  const untouched = () => app.evaluate(() => window.__before === true);
+
+  // 쓰다 만 메모: 새로 담는 팝오버
+  await app.keyboard.press('Escape');
+  await h.toolbar.element.click();
+  await app.locator('#help').click({ position: { x: 4, y: 4 } });
+  await h.popover.waitFor();
+  await h.popover.locator('textarea').fill('쓰다 만 메모');
+  await apply().click();
+  c.check((await blocked())?.includes('작성 중인 메모') === true, '팝오버에 쓰다 만 메모가 있으면 이유를 보여줌');
+  await h.snap('blocked-draft');
+  c.check(!panel.isClosed() && (await untouched()) && (await h.popover.locator('textarea').inputValue()) === '쓰다 만 메모', '다시 켜지 않고 메모가 그대로임');
+  await h.popover.locator('textarea').press('Escape');
+  await h.popover.waitFor({ state: 'detached' });
+
+  // 끝나지 않은 저장(대역: 파일 쓰기를 실패시킨다)
+  await panel.evaluate(() => {
+    const real = FileSystemFileHandle.prototype.createWritable;
+    window.__restore = () => (FileSystemFileHandle.prototype.createWritable = real);
+    FileSystemFileHandle.prototype.createWritable = async function (...a) {
+      if (this.name.endsWith('.md')) throw new Error('대역: 쓰기 실패');
+      return real.apply(this, a);
+    };
+  });
+  const note = panel.locator('.ev-note').first();
+  if (!(await note.isVisible().catch(() => false))) await h.rows().first().click();
+  await note.fill('고친 메모');
+  await panel.locator('.pending-save').waitFor({ timeout: 8000 });
+  await apply().click();
+  c.check((await blocked())?.includes('저장이 끝나지 않은') === true, '저장 대기 항목이 있으면 이유를 보여줌');
+  await h.snap('blocked-saving');
+  c.check(!panel.isClosed() && (await untouched()), '다시 켜지 않음');
+  await panel.evaluate(() => window.__restore());
+  await panel.getByRole('button', { name: '저장 다시 시도' }).click();
+  await panel.locator('.pending-saves').waitFor({ state: 'detached' });
+  c.check((await h.waitOpfs('.pinproof/items/001.md', (t) => t.includes('고친 메모'))) !== null, '다시 저장하면 파일에 남음');
+
+  // 버튼이 떠 있는 사이 다시 빌드가 시작됨
+  await h.rebuild({ finish: false });
+  if (await apply().count()) await apply().click().catch(() => {});
+  c.check((await gone()) && !panel.isClosed() && (await untouched()), '빌드하는 중에는 누르더라도 켜지 않고 버튼이 사라짐');
+  await h.rebuild();
+  c.check(await shown(), '빌드가 끝나면 다시 뜸');
+
+  // 적용
+  await apply().click().catch(() => {});
+  // 팝업 창으로 연 패널은 창의 하나뿐인 탭이라 닫히는 대신 새 탭 화면이 된다
+  c.check(await until(async () => panel.isClosed() || !panel.url().startsWith('chrome-extension://')), '누르면 패널이 사라짐(확장프로그램이 다시 켜짐)');
+  c.check(await until(async () => !(await untouched())), '열어 둔 개발 화면 탭이 새로고침됨');
+
+  // 다시 연 패널. 확장 ID 와 저장소가 같으므로 폴더 연결과 항목이 남아 있어야 한다
+  const sw = await (async () => {
+    for (let i = 0; i < 50; i++) {
+      for (const w of ctx.serviceWorkers()) {
+        const id = await w.evaluate(async (b) => (await chrome.tabs.query({ url: `${b}/*` }))[0]?.id, h.base).catch(() => null);
+        if (id != null) return id;
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    return null;
+  })();
+  panel = await ctx.newPage();
+  await panel.setViewportSize({ width: 400, height: 900 });
+  await panel.goto(`chrome-extension://${extId}/sidepanel.html?tab=${sw}&opfs=1`);
+  await panel.locator('.cat.current .ev').first().waitFor({ timeout: 10000 });
+  c.check((await panel.locator('.cat.current .ev').count()) === 1 && (await panel.getByRole('button', { name: '프로젝트 폴더 연결' }).count()) === 0, '다시 열면 폴더 연결과 항목이 그대로임');
+  await panel.waitForTimeout(6000); // 확인 주기(5초)를 한 번 넘긴다
+  c.check((await apply().count()) === 0, '새 빌드로 켜져 버튼이 사라짐');
+  c.check((await panel.evaluate(() => chrome.storage.local.get('pinproof.buildApplied')))['pinproof.buildApplied'] === undefined, '적용 표시가 남지 않음');
+  await panel.screenshot({ path: `${h.evidence}/applied-panel.png` });
+
+  // 새로고침된 앱 탭이 새 확장과 이어져 담기까지 되는지
+  await app.bringToFront();
+  await h.toolbar.element.click();
+  await app.locator('#help').click({ position: { x: 4, y: 4 } });
+  await h.confirmPopover('적용한 뒤 담은 메모');
+  const stored = () =>
+    panel.evaluate(async () => {
+      const items = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('.pinproof')).getDirectoryHandle('items');
+      return (await (await (await items.getFileHandle('002.md')).getFile()).text()).includes('적용한 뒤 담은 메모');
+    });
+  c.check(await until(stored), '적용한 뒤 바로 담을 수 있음');
+
+  // 실제 사이드 패널에서 누른 뒤, 확장 아이콘으로 다시 연다
+  await panel.close();
+  await h.rebuild();
+  // 서비스 워커는 쉬면 멈췄다가 다시 뜬다. 그 뒤에도 옛 빌드로 답해야 버튼이 뜬다
+  await h.stopWorker();
+  const button = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '새 버전 적용')`;
+  let applied = false;
+  let tabReloaded = false;
+  const opened = await h.pressIcon({
+    inPanel: async (run, isOpen) => {
+      c.check(await until(() => run(`!!${button}`)), '빌드한 뒤에 연 실제 사이드 패널에도 버튼이 뜸');
+      await app.evaluate(() => (window.__before = true));
+      await run(`${button}.click()`).catch(() => {});
+      applied = await until(async () => !(await isOpen()));
+      tabReloaded = await until(async () => !(await untouched()));
+    },
+  });
+  c.check(opened && applied, '실제 사이드 패널에서 누르면 패널이 닫힘');
+  c.check(tabReloaded, '실제 사이드 패널에서 눌러도 개발 화면 탭이 새로고침됨');
+  c.check(await h.pressIcon({ inPanel: async (run) => c.check(await until(() => run(`!!document.querySelector('.version') && !${button}`)), '새 빌드로 열림') }), '적용한 뒤 확장 아이콘을 누르면 사이드 패널이 다시 열림');
+} catch (e) {
+  c.fail(`예외: ${e.stack}`);
+  if (!panel.isClosed()) await panel.screenshot({ path: `${h.evidence}/error-panel.png` }).catch(() => {});
+  await app.screenshot({ path: `${h.evidence}/error-app.png` }).catch(() => {});
+} finally {
+  await h.close();
+}
+h.log(c.failures ? `${c.failures}개 실패` : '모두 통과');
+process.exitCode = c.failures ? 1 : 0;

@@ -27,6 +27,11 @@ const PATTERNS = [
 /** 허용 목록: 외부로 보내지 않는다는 것을 확인한 자리. 새로 넣을 때 이유를 한 줄로 적는다 */
 const ALLOW = [
   {
+    file: 'apps/extension/lib/build.ts',
+    pattern: 'fetch',
+    reason: '확장프로그램 자기 폴더의 build.json 만 읽어 새 빌드가 있는지 본다(chrome-extension 주소, GET). 네트워크로 나가지 않는다',
+  },
+  {
     file: 'apps/extension/lib/sourcemap.ts',
     pattern: 'fetch',
     reason: '담는 페이지가 이미 불러온 모듈 파일과 그 소스맵을 같은 주소에서 다시 읽기만 한다(GET). 사용자의 데이터를 보내지 않는다',

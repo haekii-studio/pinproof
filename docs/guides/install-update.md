@@ -9,9 +9,9 @@ PINProof 확장프로그램을 Chrome 에 설치하고 새 버전으로 바꾸�
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | `.claude/skills/update-pinproof/scripts/update-local.mjs`(소스 빌드 · 러너 등록), `.claude/skills/update-pinproof/SKILL.md`(에이전트가 따르는 절차), `apps/runner/bin/pinproof-runner.mjs`(`install-host`), `.github/workflows/release.yml`(zip 만들기) |
+| 관련 코드 | `.claude/skills/update-pinproof/scripts/update-local.mjs`(소스 빌드 · 러너 등록), `.claude/skills/update-pinproof/SKILL.md`(에이전트가 따르는 절차), `apps/runner/bin/pinproof-runner.mjs`(`install-host`), `.github/workflows/release.yml`(zip 만들기), `apps/extension/lib/build.ts`(새 빌드 알아보기) |
 | 값의 정본 | 필요한 Node 버전은 `apps/runner/package.json` 의 `engines`, 빌드 폴더는 `update-local.mjs` 의 `out`, Chrome 등록 이름과 확장 ID 는 `apps/runner/src/protocol.mjs` |
-| 검증 | `update-local.mjs` 가 빌드한 manifest 의 버전 · 커밋을 소스와 대조함, `apps/runner/test/native.test.mjs`(등록 파일 · 실행 파일), 패널 맨 아래의 버전 표시 |
+| 검증 | `update-local.mjs` 가 빌드한 manifest 의 버전 · 커밋을 소스와 대조함, `apps/runner/test/native.test.mjs`(등록 파일 · 실행 파일), 패널 맨 아래의 버전 표시, 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/apply-build.mjs` |
 
 ## 릴리스 zip
 
@@ -28,7 +28,7 @@ PINProof 확장프로그램을 Chrome 에 설치하고 새 버전으로 바꾸�
 
 ### 새 버전으로 갱신
 
-자동으로 갱신되지 않습니다. 새 zip을 내려받아 전용 폴더의 내용을 모두 새 버전의 파일로 바꾼 뒤(`manifest.json`의 위치는 설치할 때와 같습니다), `chrome://extensions`의 PINProof 카드에서 새로고침 버튼을 누릅니다.
+새 zip은 자동으로 내려받지 않습니다. 직접 내려받아 전용 폴더의 내용을 모두 새 버전의 파일로 바꾼 뒤(`manifest.json`의 위치는 설치할 때와 같습니다), [새 버전 적용](#새-버전-적용)을 누릅니다.
 
 ## 소스 빌드
 
@@ -43,9 +43,17 @@ node .claude/skills/update-pinproof/scripts/update-local.mjs
 빌드 결과는 `apps/extension/.output/chrome-mv3` 에 생깁니다.
 
 - **처음 빌드했으면**: `chrome://extensions` 에서 개발자 모드를 켜고 **압축해제된 확장 프로그램 로드** 로 출력된 폴더를 고른 뒤, 퍼즐 아이콘에서 PINProof 를 고정합니다
-- **업데이트했으면**: PINProof 카드의 새로고침 버튼을 누르고, 열어 둔 개발 화면 탭도 새로고침합니다. 패널 맨 아래의 버전이 출력된 `새 빌드` 와 같은지 봅니다
+- **업데이트했으면**: 패널에서 [새 버전 적용](#새-버전-적용)을 누릅니다. 패널을 다시 열어 맨 아래의 버전이 출력된 `새 빌드` 와 같은지 봅니다
 
 이 폴더는 빌드할 때마다 바뀌므로, 확장프로그램만 쓸 때는 저장소 밖의 폴더에 푼 릴리스 zip 을 씁니다.
+
+## 새 버전 적용
+
+Chrome 이 읽는 폴더에 새 빌드가 있으면 패널 맨 아래의 버전 옆에 **새 버전 적용** 버튼이 나타납니다. 누르면 확장프로그램이 새 빌드로 다시 켜지고, 열어 둔 개발 화면 탭이 새로고침됩니다. 폴더 연결과 담은 항목은 그대로 남습니다. 패널은 닫히므로 툴바의 PINProof 아이콘을 눌러 다시 엽니다.
+
+저장이 끝나지 않은 항목이나 작성 중인 메모가 있으면 다시 켜지 않고 이유를 보여줍니다. 자세한 동작은 [새 버전 적용](../features/apply-build.md)에 있습니다.
+
+버튼이 나타나지 않으면 패널을 닫았다가 다시 엽니다. 이 버튼이 없던 버전에서 처음 올릴 때도 같습니다. 그래도 없으면 `chrome://extensions` 의 PINProof 카드에서 새로고침 버튼을 누르고, 열어 둔 개발 화면 탭도 새로고침합니다.
 
 ## 에이전트 연결
 

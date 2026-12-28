@@ -117,6 +117,8 @@ class Picker {
   private dragRect!: HTMLElement;
   private toolbar!: Toolbar;
   private popover!: Popover;
+  /** 패널로 보내고 아직 답을 받지 못한 담기 수 */
+  private delivering = 0;
   private markers!: Markers;
 
   /** 사이드 패널과의 연결. 있을 때만 툴바·마커를 보여준다 */
@@ -151,6 +153,9 @@ class Picker {
         case 'bn:stop':
           this.stop();
           sendResponse({ ok: true });
+          return;
+        case 'bn:drafting':
+          sendResponse({ drafting: this.popover.hasDraft || this.delivering > 0 });
           return;
         case 'bn:flash':
           sendResponse({ found: this.flash(msg.selector, msg.uid) });
@@ -682,6 +687,7 @@ class Picker {
 
   /** 패널로 보낸다. 페이지에는 마커(패널이 상태를 돌려줄 때)와 경고만 보인다 */
   private async deliver(evidence: Evidence, category?: string) {
+    this.delivering++;
     try {
       await this.send({ type: 'bn:captured', evidence, category });
       if (this.pendingWarning) {
@@ -690,6 +696,8 @@ class Picker {
       }
     } catch {
       this.toast(`${BRAND} 사이드 패널을 먼저 열어주세요`, 'warn');
+    } finally {
+      this.delivering--;
     }
   }
 

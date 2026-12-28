@@ -412,6 +412,10 @@
 .send-target:focus-within { border-color: var(--color-ink); }
 .runner-link { margin-left: auto; height: 26px; padding: 0 10px; font-size: 12px; flex: none; }
 .version { margin: 0; font-size: var(--text-label); line-height: 1.5; color: var(--color-ink-soft); }
+/* 새 버전 적용: 폴더에 새 빌드가 있을 때만 버전 옆에. 좁으면 아래 줄로 내려간다 */
+.version-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.version-apply { height: 22px; padding: 0 8px; font-size: var(--text-label); flex: none; }
+.version-blocked { margin: 0; font-size: var(--text-label); line-height: 1.5; color: var(--color-ink); }
 @keyframes pp-notice-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* 저장하는 동안 꺼 둔 버튼: 글자를 투명하게만 해 크기를 지키고 그 자리에 스피너를 돌린다. 바로 끝나는 저장이 깜빡이지 않게 잠깐 늦춰 바꾼다 */

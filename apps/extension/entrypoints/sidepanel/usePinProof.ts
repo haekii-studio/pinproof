@@ -1269,6 +1269,8 @@ export function usePinProof() {
     itemSaving: (summary: ItemSummary) => isItemSaving(activeSaves, summary),
     categorySaving: (name: string, list: ItemView[]) => isCategorySaving(activeSaves, origin, name, list.map((v) => v.summary)),
     savingUids,
+    /** 진행 중이거나 남은 저장이 하나라도 있는지 */
+    saving: pendingSaves.length > 0 || activeSaves.length > 0,
     retrySave,
     freshUid,
     workflow,

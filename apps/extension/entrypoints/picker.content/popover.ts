@@ -76,6 +76,12 @@ export class Popover {
     return this.card !== null;
   }
 
+  /** 메모를 쓰거나 고치고 아직 담지(저장하지) 않았는지 */
+  get hasDraft() {
+    const ta = this.card?.querySelector('textarea');
+    return !!ta && ta.value.trim() !== ta.defaultValue.trim();
+  }
+
   openNew(o: NewOptions) {
     this.close(false);
     const to = o.to
@@ -150,7 +156,7 @@ export class Popover {
        </div>`,
     );
     const ta = card.querySelector('textarea')!;
-    ta.value = m.note;
+    ta.defaultValue = m.note;
     const ok = card.querySelector<HTMLButtonElement>('[data-act="ok"]')!;
     ta.addEventListener('input', () => {
       const changed = ta.value.trim() !== m.note.trim();

@@ -57,6 +57,8 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 | `exportOpfs(폴더)` | 저장 파일을 증거 폴더 `opfs/` 로 내보낸다. `close()` 가 `.pinproof` 를 자동으로 내보낸다 |
 | `dialogs` | 확인 창 기록(`dialogs.messages`). 기본은 수락, `dialogs.answer = false` 면 취소 |
 | `notices()` · `clipboard()` | 패널 알림 모음 · 프롬프트 복사로 쓴 내용 |
+| `pressIcon({ inPanel })` | 확장 아이콘을 눌러 실제 사이드 패널을 열고 닫는다. `inPanel(run, isOpen)` 을 주면 닫기 전에 그 안에서 식을 실행한다 |
+| `rebuild()` · `stopWorker()` · `enableDevMode()` | 새로 빌드해 올린 폴더에 덮어쓰기(`finish: false` 면 빌드하는 중) · 쉬는 서비스 워커 · 다시 켜기에 필요한 개발자 모드 |
 | `snap(이름)` · `log(문장)` | 앱 · 패널 스크린샷 · 단계 기록 |
 
 검사는 `checker(h.log)` 의 `check(조건, 설명)` 으로 하고, 끝에 `process.exitCode` 로 알린다. `process.exit` 를 부르면 정리가 건너뛰어진다.
@@ -93,6 +95,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 | `scripts/journeys/permission.mjs` | 설치용 빌드와 같은 권한에서 아이콘 · 담을 때 스크린샷을 확인한다. 아이콘, 권한, 촬영 코드를 고치면 돌린다 |
 | `scripts/journeys/server-connect.mjs` | 실제 `apps/server` 를 띄워 [서버 연결] · 넘길 때 보내기 · 쌓아 두고 다시 보내기를 MCP 로 확인한다. 수집 코드(`lib/collect.ts`)나 서버를 고치면 돌린다. `PINPROOF_SERVER_IMAGE=<이미지>` 를 주면 Docker 컨테이너(빈 볼륨)로 같은 여정을 본다 |
 | `scripts/journeys/saving.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs` (exit 0 = 통과) |
+| `scripts/journeys/apply-build.mjs` | 새로 빌드했을 때의 [새 버전 적용] 을 확인한다. 빌드 설정(`wxt.config.ts`), `lib/build.ts`, background 를 고치면 돌린다 |
 | `scripts/journeys/_template.mjs` | 복사해서 새 여정을 만든다 |
 | `scripts/harness.mjs` | 여정이 import 하는 라이브러리(`launch` · `checker` · `listProcesses`) |
 

@@ -32,7 +32,7 @@ node .claude/skills/update-pinproof/scripts/update-local.mjs
 
 ## 2. Chrome 에서 새 빌드 열기
 
-1. `chrome://extensions` 의 PINProof 카드에서 새로고침 버튼을 누릅니다
+1. 패널 맨 아래의 [새 버전 적용] 을 누르고 패널을 다시 엽니다([새 버전 적용](install-update.md#새-버전-적용))
 2. 패널 맨 아래의 버전이 방금 만든 빌드와 같은지 봅니다
 3. 시험용 화면을 엽니다. 평소 개발 중인 프로젝트의 `localhost` 화면을 써도 되고, 없으면 저장소 폴더에서 아래 명령으로 웹사이트 개발 서버를 켜고 `http://localhost:4420` 을 엽니다
 
