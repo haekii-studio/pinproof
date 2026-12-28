@@ -40,7 +40,7 @@ PINProof 의 사용자 기능마다 기대 동작과 검증 방법을 적은 정
 
 | 파일 | 다루는 것 | 헬퍼 여정 |
 |---|---|---|
-| [connect-folder.md](./connect-folder.md) | 프로젝트 폴더 연결, WORKFLOW.md 생성 · 업데이트, git 무시 설정, 점검 스킬 선택 설치 | `connect()` 만 위 여정에서 돌림. 나머지는 run.mjs 의 연결 · 선택 스킬 구역에서 통과 |
+| [connect-folder.md](./connect-folder.md) | 프로젝트 폴더 연결, WORKFLOW.md 생성 · 업데이트, git 무시 설정, 점검 스킬 선택 설치 | 권한 유지는 `journeys/keep-folder.mjs`, `connect()` 는 위 여정에서 돌림. 나머지는 run.mjs 의 연결 · 선택 스킬 구역에서 통과 |
 | [capture-page.md](./capture-page.md) | 요소 · 텍스트 · 영역 담기, 팝오버 메모, 번호 마커, 항목 삭제 | 아직 없음. run.mjs 의 요소 · 텍스트 · 영역 구역에서 통과 |
 | [saving.md](./saving.md) | 저장하는 동안 꺼지는 버튼과 스피너, 저장에 실패했거나 끝나지 못한 자료의 저장 대기 상자 | `journeys/saving.mjs` 로 끝까지 돌려 통과함 |
 | [apply-build.md](./apply-build.md) | 폴더에 새 빌드가 생기면 뜨는 [새 버전 적용], 다시 켜지 않는 경우, 켠 뒤의 탭 새로고침 | `journeys/apply-build.mjs` 로 끝까지 돌려 통과함 |
