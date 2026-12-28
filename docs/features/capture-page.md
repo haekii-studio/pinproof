@@ -4,9 +4,9 @@
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | `apps/extension/entrypoints/picker.content/`(툴바 · 팝오버 · 마커), `apps/extension/lib/dom.ts`, `apps/extension/lib/style.ts`(적용된 스타일), `apps/extension/lib/gaps.ts` · `entrypoints/picker.content/gapLines.ts`(간격 재기), `apps/extension/lib/adapters/react.ts`, `apps/extension/lib/sourcemap.ts` |
+| 관련 코드 | `apps/extension/entrypoints/picker.content/`(툴바 · 팝오버 · 마커), `apps/extension/lib/dom.ts`, `apps/extension/lib/style.ts`(적용된 스타일), `apps/extension/lib/gaps.ts` · `entrypoints/picker.content/gapLines.ts`(간격 재기), `apps/extension/entrypoints/picker.content/freezer.ts`(화면 멈추기), `apps/extension/lib/adapters/react.ts`, `apps/extension/lib/sourcemap.ts` |
 | 값의 정본 | 담기 단축키 `apps/extension/entrypoints/picker.content/index.ts`, 담는 스타일 속성 `apps/extension/lib/style.ts`, 항목 md 형식 `packages/shared/src/markdown.ts` |
-| 검증 | E2E `apps/extension/tests/e2e/run.mjs` 의 요소 · 텍스트 · 영역 구역, `apps/extension/tests/dom.test.ts`, `apps/extension/tests/style.test.ts`, `apps/extension/tests/gaps.test.ts`, `apps/extension/tests/sourcemap.test.ts`, 스타일 `.claude/skills/verify-pinproof/scripts/journeys/capture-style.mjs`, 간격 `.claude/skills/verify-pinproof/scripts/journeys/measure-gap.mjs` |
+| 검증 | E2E `apps/extension/tests/e2e/run.mjs` 의 요소 · 텍스트 · 영역 구역, `apps/extension/tests/dom.test.ts`, `apps/extension/tests/style.test.ts`, `apps/extension/tests/gaps.test.ts`, `apps/extension/tests/sourcemap.test.ts`, 스타일 `.claude/skills/verify-pinproof/scripts/journeys/capture-style.mjs`, 간격 `.claude/skills/verify-pinproof/scripts/journeys/measure-gap.mjs`, 멈추기 `.claude/skills/verify-pinproof/scripts/journeys/freeze.mjs` |
 
 ## Sub-features
 
@@ -16,6 +16,7 @@
 - `capture-region`: [영역] 모드에서 사각형을 그려 담는다
 - `capture-style`: 요소 · 텍스트로 담으면 md 에 대상의 크기 · 스타일과 부모의 배치 값이 남는다. 기본값과 같은 값은 빠지고, 영역 · 붙여넣기에는 없다. PINProof 서버로는 보내지 않는다
 - `capture-gap`: [요소] 모드에서 가리킨 요소의 네 변에서 가장 가까운 이웃(없으면 부모 안쪽)까지 선과 px 가 보인다. 담으면 md 의 `- 간격:` 에 남고, 팝오버의 간격 버튼을 누르면 메모에 `오른쪽 간격 16px 기대: ` 가 들어가 기대값만 이어 쓴다. 붙어 있는 변(0px)은 md 에만 적는다
+- `capture-freeze`: 툴바 오른쪽 끝의 버튼이나 `Alt+Shift+F` 로 CSS 애니메이션 · transition · Web Animations · 영상을 그 자리에 멈추고, 다시 누르면 멈춘 것만 이어 재생한다. 모드 종료 · 패널 닫기 · 주소 바뀜에도 풀리고, 모드를 바꾸는 동안은 유지된다
 - `capture-marker`: 담은 요소 위에 번호 마커가 보이고, 쿼리만 바뀐 화면에서는 숨는다
 - `capture-delete`: 패널 줄의 ✕ 로 항목과 md 를 지운다(확인 창)
 
@@ -39,11 +40,12 @@ Preconditions:
 - **영역 담기.** `await h.toolbar.region.click(); await h.app.mouse.move(20, 60); await h.app.mouse.down(); await h.app.mouse.move(400, 200, { steps: 5 }); await h.app.mouse.up(); await h.confirmPopover()`. 줄이 하나 는다.
 - **스타일.** `capture-style.mjs` 가 fixture 의 요약 카드와 도움말을 담아 md 의 `- 크기:` · `- 스타일:` · `- 부모 배치:` 를 페이지의 `getComputedStyle` · CSS 와 맞춰 보고, 메모를 고쳐 다시 써도 남는지 본다.
 - **간격.** `measure-gap.mjs` 가 간격을 아는 요소를 가리켜 `.gap` 의 숫자를, 담아서 md 의 `- 간격:` 을 본다.
+- **화면 멈추기.** `freeze.mjs` 가 움직이는 요소 · 영상을 멈춰 자리가 그대로인지, 멈춘 채 담기는지, 풀면 그 자리에서 이어지는지 본다.
 - **마커 숨김.** `await h.app.evaluate(() => history.pushState(null, '', '/dashboard?tab=other'))` 뒤 `await h.pins()` 가 빈 배열이고, `/dashboard` 로 돌아오면 다시 보인다.
 - **삭제.** `await h.panel.locator('.ev.fresh .ev-del').click()`. `h.dialogs.messages` 에 확인 문구가 하나 생기고, 줄이 하나 줄며, 그 번호의 md 를 `readOpfs` 하면 `null` 이다.
 - **저장 확인.** 담은 번호의 md 를 `waitOpfs` 로 읽어 메모가 들어 있는지 본다. frontmatter 에 `note:` 줄이 있다.
 
-스타일과 간격 말고는 아직 헬퍼 여정이 없다. 나머지 조작은 run.mjs 의 `// ---------- 요소 ----------` · `텍스트` · `영역` 구역에서 통과한 것이다.
+스타일 · 간격 · 화면 멈추기 말고는 아직 헬퍼 여정이 없다. 나머지 조작은 run.mjs 의 `// ---------- 요소 ----------` · `텍스트` · `영역` 구역에서 통과한 것이다.
 
 ## Gotchas
 
@@ -51,6 +53,7 @@ Preconditions:
 - 담은 뒤에도 모드는 계속된다. 다른 툴바 버튼을 누르기 전에 `Esc` 로 끝낸다.
 - 스타일은 마우스를 올린 채 읽으므로 hover 스타일이 있으면 그 값이 남는다.
 - 간격은 화면에서 잰 거리라 margin · padding · gap · 정렬이 합쳐진 값이다. 부모와 크기가 같은 요소는 모두 0 이므로 `↑` 로 부모를 골라 잰다. 겹친 이웃은 세지 않는다.
+- 화면 멈추기는 재생 속도(`playbackRate`)를 0 으로 둔다. `pause()` 를 쓰면 그 뒤로 페이지의 `animation-play-state` 가 듣지 않는다. canvas · `requestAnimationFrame` · 타이머로 그리는 움직임, GIF, 다른 출처 iframe, 닫힌 Shadow DOM 은 멈추지 않는다.
 - 같은 요소를 다시 고르면 새로 담지 않고 그 마커의 편집 팝오버가 열린다. 새 항목을 기대하는 검사는 다른 요소를 고른다.
 - 마커는 담은 화면과 주소가 같을 때만 보인다. 쿼리만 바뀌어도 숨으므로, 마커 검사 전에 주소를 확인한다.
 - 선택 막기를 푸는 스타일은 `document.adoptedStyleSheets` 로 붙인다(`<style>` 태그와 달리 페이지 CSP 에 막히지 않음). canvas · 다른 출처 iframe · 이미지로 된 글자는 범위 밖이라 요소 · 영역 담기로 대신한다.

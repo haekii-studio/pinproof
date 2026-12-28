@@ -19,6 +19,7 @@ const MODE_HINT: Record<PickMode, string> = {
 export interface ToolbarHandlers {
   onMode: (mode: PickMode) => void;
   onToggleMarkers: () => void;
+  onToggleFreeze: () => void;
   onStop: () => void;
 }
 
@@ -38,6 +39,8 @@ export class Toolbar {
   private guide: HTMLElement;
   private logo: HTMLElement;
   private eye: HTMLButtonElement;
+  /** 모드 중에도 눌러야 하므로 안내 띠로 바뀌는 자리 밖에 둔다 */
+  private freeze: HTMLButtonElement;
   /** 드래그해서 옮긴 위치. 없으면 아래 가운데(기본) */
   private pos: Pos | null = null;
   private readonly key = `toolbarPos:${location.origin}`;
@@ -69,12 +72,15 @@ export class Toolbar {
         </div>
         <div class="guide" aria-live="polite"></div>
       </div>
+      <button class="tbtn icon" data-act="freeze"></button>
     `;
     this.swap = this.el.querySelector('.swap')!;
     this.tools = this.el.querySelector('.tools')!;
     this.guide = this.el.querySelector('.guide')!;
     this.logo = this.el.querySelector('.logo')!;
     this.eye = this.el.querySelector('[data-act="markers"]')!;
+    this.freeze = this.el.querySelector('[data-act="freeze"]')!;
+    this.setFrozen(false);
     this.menu = document.createElement('div');
     this.menu.className = 'mode-menu';
     this.menu.setAttribute('role', 'menu');
@@ -151,6 +157,14 @@ export class Toolbar {
     this.eye.title = hidden ? '마커 보이기 (Alt+Shift+H)' : '마커 숨기기 (Alt+Shift+H)';
   }
 
+  setFrozen(frozen: boolean) {
+    const name = frozen ? '화면 다시 재생' : '화면 멈추기';
+    this.freeze.setAttribute('aria-pressed', String(frozen));
+    this.freeze.setAttribute('aria-label', name);
+    this.freeze.title = `${name} (Alt+Shift+F)`;
+    this.freeze.innerHTML = frozen ? ICON.play : ICON.pause;
+  }
+
   setState(state: OverlayState) {
     const count = state.markers.length;
     const grew = this.count !== null && count > this.count && !this.el.hidden;
@@ -194,6 +208,7 @@ export class Toolbar {
     }
     if (mode) this.h.onMode(mode);
     else if (act === 'markers') this.h.onToggleMarkers();
+    else if (act === 'freeze') this.h.onToggleFreeze();
     else if (act === 'stop') this.h.onStop();
   };
 
