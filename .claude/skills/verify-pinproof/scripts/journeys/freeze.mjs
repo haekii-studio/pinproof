@@ -22,7 +22,12 @@ const pair = async (wait = 350) => {
 const frozen = ([a, b]) => ['css', 'waapi', 'shadow'].every((k) => a[k] === b[k]) && !a.video && !b.video;
 const playing = ([a, b]) => ['css', 'waapi', 'shadow'].every((k) => a[k] !== b[k]) && b.video;
 const button = h.toolbar.root.locator('[data-act="freeze"]');
-const key = () => app.keyboard.press('Alt+Shift+KeyF');
+const key = async () => {
+  await app.keyboard.press('Alt', { delay: 40 });
+  await app.waitForTimeout(80);
+  await app.keyboard.press('Alt', { delay: 40 });
+};
+const pressed = async () => (await button.getAttribute('aria-pressed')) === 'true';
 
 try {
   await h.connect();
@@ -101,6 +106,30 @@ try {
   await key();
   await app.waitForTimeout(100);
   c.check(frozen(await pair()), '모드 없이도 멈춤');
+  await app.keyboard.press('Alt+Shift+KeyF');
+  c.check(!(await pressed()), 'Alt+Shift+F 로도 풀림');
+  await h.toolbar.element.click();
+  await app.waitForTimeout(600);
+  for (let i = 0; i < 2; i++) {
+    await app.keyboard.down('Alt');
+    await app.mouse.click(700, 300);
+    await app.keyboard.up('Alt');
+  }
+  c.check(!(await pressed()), 'Alt 를 누른 채 페이지를 두 번 눌러도 멈추지 않음');
+  await app.keyboard.press('Alt', { delay: 500 });
+  await app.keyboard.press('Alt', { delay: 500 });
+  c.check(!(await pressed()), '길게 두 번 누르면(페이지 조작) 멈추지 않음');
+  await app.keyboard.press('Escape');
+  await app.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<input id="typing">');
+    document.getElementById('typing').focus();
+  });
+  await key();
+  c.check(!(await pressed()), '입력란에서는 멈추지 않음');
+  await app.evaluate(() => document.getElementById('typing').remove());
+  await key();
+  await app.waitForTimeout(100);
+  c.check(await pressed(), '다시 Alt 두 번으로 멈춤');
   await panel.close();
   await app.waitForTimeout(400);
   c.check(playing(await pair()), '패널을 닫으면 다시 재생');

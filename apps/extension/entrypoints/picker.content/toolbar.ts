@@ -161,7 +161,7 @@ export class Toolbar {
     const name = frozen ? '화면 다시 재생' : '화면 멈추기';
     this.freeze.setAttribute('aria-pressed', String(frozen));
     this.freeze.setAttribute('aria-label', name);
-    this.freeze.title = `${name} (Alt+Shift+F)`;
+    this.freeze.title = `${name} (Alt 두 번)`;
     this.freeze.innerHTML = frozen ? ICON.play : ICON.pause;
   }
 
