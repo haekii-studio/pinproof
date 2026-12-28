@@ -1,7 +1,11 @@
 import { BRAND } from '../../packages/shared/src/brand.mjs';
+import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'wxt';
 import { readBuildCommit } from './build-commit';
+import { BUILD_FILE, buildFileText } from './lib/build';
 
 /**
  * 화면 캡처(chrome.tabs.captureVisibleTab)는 사이트 권한만으로는 안 되고 activeTab 또는 <all_urls>가 필요하다.
@@ -11,18 +15,28 @@ import { readBuildCommit } from './build-commit';
  */
 const e2e = process.env.PINPROOF_E2E === '1';
 
+/** 이 빌드만의 값. 커밋이 같아도(수정 중 빌드) 다시 빌드하면 달라져, 패널이 폴더의 새 빌드를 알아본다 */
+const buildId = randomUUID();
+
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   outDir: e2e ? '.output-e2e' : '.output',
   // 패널이 보여줄 빌드 커밋. 버전 숫자는 package.json 의 값이 manifest 로 들어간다
   vite: () => ({
-    define: { __BUILD_COMMIT__: JSON.stringify(readBuildCommit(fileURLToPath(new URL('../..', import.meta.url)))) },
+    define: {
+      __BUILD_COMMIT__: JSON.stringify(readBuildCommit(fileURLToPath(new URL('../..', import.meta.url)))),
+      __BUILD_ID__: JSON.stringify(buildId),
+    },
   }),
   zip: { artifactTemplate: 'pinproof-{{packageVersion}}.zip' },
   hooks: {
     // MIT 라이선스는 사본에 저작권 표시와 전문을 넣도록 요구한다. 저장소 루트의 파일을 빌드 결과에 넣는다
     'build:publicAssets': (_wxt, files) => {
       files.push({ absoluteSrc: fileURLToPath(new URL('../../LICENSE', import.meta.url)), relativeDest: 'LICENSE' });
+    },
+    // 다른 파일을 모두 쓴 뒤에 불린다. 개발 서버(wxt)는 스스로 다시 불러오므로 넣지 않는다
+    'build:done': (wxt) => {
+      if (wxt.config.command === 'build') writeFileSync(path.join(wxt.config.outDir, BUILD_FILE), buildFileText(buildId));
     },
   },
   manifest: {

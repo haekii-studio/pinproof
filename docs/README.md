@@ -56,6 +56,7 @@ PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 | [프로젝트 폴더 연결](features/connect-folder.md) | 폴더 연결, WORKFLOW.md 생성 · 업데이트, git 무시 설정 |
 | [요소 · 텍스트 · 영역 담기](features/capture-page.md) | 페이지 툴바, 팝오버 메모, 번호 마커 |
 | [저장하는 동안의 패널](features/saving.md) | 저장 중 버튼 · 스피너, 저장 대기 상자 |
+| [새 버전 적용](features/apply-build.md) | 폴더의 새 빌드를 알아보고 패널에서 바로 다시 켜기 |
 | [카테고리](features/categories.md) | 만들기 · 고르기 · 이름 바꾸기 · 삭제, 항목 옮기기 |
 | [PINProof 서버 연결](features/server-connect.md) | 서버 주소 · 토큰으로 연결, 넘길 때 원문 보내기, 쌓아 두고 다시 보내기 |
 | [PINProof Archive 의 로컬과 DB](features/archive-server.md) | Archive 에서 서버 연결, 로컬 항목과 넘김 이력 합치기, 전체 · 로컬 · DB 로 거르기 |

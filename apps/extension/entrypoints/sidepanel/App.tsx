@@ -7,6 +7,7 @@ import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, prog
 import { needsNote, REJECT_TYPES, RejectType } from '@/lib/review';
 import { BuildCommit, versionLabel } from '@/lib/version';
 import { ItemView, PanelModel, usePinProof } from './usePinProof';
+import { useBuildUpdate } from './useBuildUpdate';
 import { CONNECT_ERROR_TEXT, QUEUE_ERROR_TEXT, type ConnectError } from './useCollect';
 import { DEFAULT_HOST, isInsecureHost, normalizeHost, SERVER_COMMAND, SERVER_CONTAINER, TOKEN_COMMAND } from '@/lib/collect';
 
@@ -64,7 +65,7 @@ export function App() {
             <p className="muted">개발 중인 앱 탭(http://localhost:포트 또는 127.0.0.1)을 열면 여기에 기록 도구가 나타납니다. 배포 주소는 그 탭에서 이 패널을 열어 켤 수 있습니다.</p>
           </div>
         )}
-        <PanelMeta host={bn.collect.host || null} />
+        <PanelMeta host={bn.collect.host || null} saving={bn.saving} />
       </div>
     );
   }
@@ -115,7 +116,7 @@ export function App() {
         </div>
       )}
       <footer className="panel-end">
-        <PanelMeta host={bn.collect.host || null} />
+        <PanelMeta host={bn.collect.host || null} saving={bn.saving} />
         <div className="end-actions">
           <ServerConnect bn={bn} />
         {bn.connection === 'granted' && bn.runnerInstalled && bn.runnerLinked && (
@@ -243,6 +244,7 @@ function RejectForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () 
       <input
         className="cat-input"
         aria-label="반려 메모"
+        data-draft
         autoComplete="off"
         placeholder={type && needsNote(type) ? '무엇이 문제인지(필수)' : '덧붙일 말(선택)'}
         value={note}
@@ -427,14 +429,27 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
 }
 
 /** Archive 로 가는 링크와 지금 쓰는 빌드를 구분하는 줄. 연결 상태와 관계없이 패널 맨 아래에 둔다 */
-function PanelMeta({ host }: { host: string | null }) {
+function PanelMeta({ host, saving }: { host: string | null; saving: boolean }) {
+  const update = useBuildUpdate(saving);
   return (
     <div className="panel-meta">
       <a className="archive-link" href={archiveUrl(host)} target="_blank" rel="noreferrer" title={`${ARCHIVE_NAME} 를 새 탭에서 엽니다`}>
         Archive 이동
         <Icon name="external" size={11} />
       </a>
-      <p className="version">버전 {versionLabel(chrome.runtime.getManifest().version, __BUILD_COMMIT__)}</p>
+      <div className="version-row">
+        <p className="version">버전 {versionLabel(chrome.runtime.getManifest().version, __BUILD_COMMIT__)}</p>
+        {update.ready && (
+          <button className="btn version-apply" onClick={() => void update.apply()} title={`${BRAND} 를 다시 켜고 개발 화면 탭을 새로고침합니다. 패널은 닫힙니다`}>
+            새 버전 적용
+          </button>
+        )}
+      </div>
+      {update.blocked && (
+        <p className="version-blocked" role="alert">
+          {update.blocked}
+        </p>
+      )}
     </div>
   );
 }

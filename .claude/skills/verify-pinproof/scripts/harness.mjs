@@ -28,14 +28,23 @@ export const RUN_PREFIX = 'pinproof-verify-';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** 폴더를 통째로 복사한다. fs.cpSync 는 Node 22(Windows)에서 한글이 든 경로로 복사할 때 Segmentation fault 로 프로세스째 죽어서 쓰지 않는다 */
-function copyDir(src, dest) {
+function copyDir(src, dest, skip = []) {
   fs.mkdirSync(dest, { recursive: true });
   for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    if (skip.includes(e.name)) continue;
     const s = path.join(src, e.name);
     const d = path.join(dest, e.name);
     if (e.isDirectory()) copyDir(s, d);
     else fs.copyFileSync(s, d);
   }
+}
+
+/** 올릴 폴더의 manifest 에서 <all_urls> 를 빼 설치용 빌드와 같은 권한으로 만든다 */
+function dropAllUrls(dir) {
+  const file = path.join(dir, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  manifest.host_permissions = manifest.host_permissions.filter((p) => p !== '<all_urls>');
+  fs.writeFileSync(file, JSON.stringify(manifest));
 }
 
 /** E2E 빌드(<all_urls> 포함)를 .output-e2e 에 만든다. 셸 없이 wxt 를 직접 띄워 Windows · 한글 경로 문제를 피한다 */
@@ -205,12 +214,7 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
       }
       if (!fs.existsSync(path.join(BUILT, 'manifest.json'))) throw new Error(`E2E 빌드가 없음: ${BUILT} (build: false 로는 쓸 수 없다)`);
       copyDir(BUILT, ext);
-      if (activeTab) {
-        const file = path.join(ext, 'manifest.json');
-        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
-        manifest.host_permissions = manifest.host_permissions.filter((p) => p !== '<all_urls>');
-        fs.writeFileSync(file, JSON.stringify(manifest));
-      }
+      if (activeTab) dropAllUrls(ext);
     });
 
     let base = url?.replace(/\/$/, '');
@@ -235,8 +239,8 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
     const tabId = await sw.evaluate(async (b) => (await chrome.tabs.query({ url: `${b}/*` }))[0]?.id, base);
     if (tabId == null) throw new Error(`앱 탭을 찾지 못함: ${base}`);
 
-    /** 앱 탭에서 툴바의 확장 아이콘을 누른다. 실제 사이드 패널이 열렸는지 돌려주고, 팝업 창 패널과 겹치지 않게 닫는다 */
-    const pressIcon = async () => {
+    /** 앱 탭에서 툴바의 확장 아이콘을 누른다. 실제 사이드 패널이 열렸는지 돌려주고, 팝업 창 패널과 겹치지 않게 닫는다. inPanel(evaluate, isOpen) 을 주면 닫기 전에 그 패널 안에서 조작한다 */
+    const pressIcon = async ({ inPanel } = {}) => {
       await app.bringToFront();
       const cdp = await ctx.browser().newBrowserCDPSession();
       const { targetInfos: tabs } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
@@ -248,7 +252,28 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
       }
       if (side) {
         await sleep(500);
-        await cdp.send('Target.closeTarget', { targetId: side.targetId });
+        // Playwright 는 실제 사이드 패널을 페이지로 주지 않으므로 CDP 로 붙어 식을 실행한다
+        const evaluator = async (targetId) => {
+          const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: false });
+          let id = 0;
+          return (expression) =>
+            new Promise((resolve, reject) => {
+              const mine = ++id;
+              const timer = setTimeout(() => reject(new Error('사이드 패널이 답하지 않음')), 5000);
+              const onMessage = (e) => {
+                const m = JSON.parse(e.message);
+                if (e.sessionId !== sessionId || m.id !== mine) return;
+                clearTimeout(timer);
+                cdp.off('Target.receivedMessageFromTarget', onMessage);
+                resolve(m.result?.result?.value);
+              };
+              cdp.on('Target.receivedMessageFromTarget', onMessage);
+              cdp.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id: mine, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }) }).catch(reject);
+            });
+        };
+        const isOpen = async () => (await cdp.send('Target.getTargets')).targetInfos.some((t) => t.targetId === side.targetId);
+        if (inPanel) await inPanel(await evaluator(side.targetId), isOpen);
+        if (await isOpen()) await cdp.send('Target.closeTarget', { targetId: side.targetId });
         // 닫히는 패널이 페이지의 연결을 끊는다. 그 뒤에 팝업 창 패널이 다시 이어지게 앱을 새로 연다
         await sleep(700);
         await app.reload();
@@ -373,10 +398,40 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
         .evaluate((h) => [...h.shadowRoot.querySelectorAll('.pin:not(.temp):not(.leaving):not([hidden])')].map((p) => (p.classList.contains('loose') ? '·' : p.firstChild?.textContent ?? '')));
     /** 지금 담는 카테고리 상자의 항목 줄 */
     const rows = () => panel.locator('.cat.current .ev');
+    /**
+     * 새 버전을 다시 빌드한 것처럼, 새로 빌드해 지금 올린 폴더에 덮어쓴다. build.json(빌드가 마지막에 쓰는 파일)은 끝에 복사한다.
+     * finish: false 면 build.json 을 지운 채로 두어 빌드하는 중인 폴더를 만든다
+     */
+    const rebuild = async ({ finish = true } = {}) => {
+      fs.rmSync(path.join(ext, 'build.json'), { force: true });
+      if (!finish) return log('빌드하는 중인 폴더(build.json 없음)');
+      await withBuildLock(async () => {
+        buildE2E();
+        copyDir(BUILT, ext, ['build.json']);
+        if (activeTab) dropAllUrls(ext);
+        fs.copyFileSync(path.join(BUILT, 'build.json'), path.join(ext, 'build.json'));
+      });
+      log('새로 빌드해 올린 폴더에 덮어씀');
+    };
+    /** 확장 관리 화면의 개발자 모드를 켠다. 꺼져 있으면 압축해제 확장이 다시 켜질 때 Chrome 이 막는다(사용자는 로드할 때 이미 켰다) */
+    const enableDevMode = async () => {
+      const page = await ctx.newPage();
+      await page.goto('chrome://extensions');
+      await page.evaluate(() => chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }));
+      await page.close();
+    };
+    /** 쉬는 동안 Chrome 이 서비스 워커를 멈춘 상태를 만든다. 다음 메시지에서 다시 뜬다 */
+    const stopWorker = async () => {
+      const cdp = await ctx.newCDPSession(app);
+      await cdp.send('ServiceWorker.enable');
+      await cdp.send('ServiceWorker.stopAllWorkers');
+      await cdp.detach();
+      log('서비스 워커를 멈춤');
+    };
     const notices = () => panel.evaluate(() => window.__notices);
     const clipboard = () => panel.evaluate(() => window.__clip ?? null);
 
-    return { ctx, sw, extId, app, panel, base, evidence, profile, log, snap, readOpfs, waitOpfs, writeOpfs, exportOpfs, connect, toolbar, popover, confirmPopover, pins, rows, notices, clipboard, dialogs, pressIcon, close };
+    return { ctx, sw, extId, app, panel, base, evidence, profile, log, snap, readOpfs, waitOpfs, writeOpfs, exportOpfs, connect, toolbar, popover, confirmPopover, pins, rows, notices, clipboard, dialogs, pressIcon, rebuild, enableDevMode, stopWorker, close };
   } catch (e) {
     log(`실행 준비 실패: ${e.message}`);
     await close();
