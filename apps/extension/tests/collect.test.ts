@@ -39,6 +39,7 @@ const item = (over: Partial<Item['evidence']> = {}, app = 'http://localhost:3000
     tag: 'SPAN',
     text: '합계 12,400원',
     html: '<span id="total">합계 12,400원</span>',
+    style: { width: 90, height: 21, css: { 'font-size': '14px' }, parent: { tag: 'div', css: { display: 'flex' } } },
     component: { framework: 'react', chain: ['Total'], source: 'src/Total.tsx:12' },
     screenshot: 'data:image/png;base64,AAAA',
     ...over,

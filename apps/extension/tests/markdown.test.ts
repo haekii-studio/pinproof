@@ -120,6 +120,14 @@ describe('renderRecord', () => {
     expect(md).toContain('…오류: 【미설치 VM 목록 조회에 실패했습니다】. 다시…');
   });
 
+  it('스타일은 대상과 부모를 나눠 쓰고, 없던 예전 증거는 줄을 만들지 않는다', () => {
+    expect(md).not.toContain('- 스타일:');
+    const [first] = record.evidence;
+    const style = { width: 140, height: 48.5, css: { display: 'block', padding: '12px 16px' }, parent: { tag: 'div', css: { display: 'flex', gap: '12px' } } };
+    const out = renderRecord({ ...record, evidence: [{ ...first, style }] });
+    expect(out).toContain('- 크기: 140×48.5px\n- 스타일: `display: block; padding: 12px 16px`\n- 부모 배치: <div> `display: flex; gap: 12px`\n- 화면 폭:');
+  });
+
   it('HTML에 백틱이 있어도 펜스가 깨지지 않는다', () => {
     const r = { ...record, evidence: [{ ...record.evidence[0], html: '<pre>```js\nx```</pre>' }] };
     expect(renderRecord(r)).toContain('````html\n<pre>```js\nx```</pre>\n````');

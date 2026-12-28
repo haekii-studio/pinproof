@@ -47,6 +47,16 @@ export interface RegionChild {
   text: string;
 }
 
+/** 담을 때 화면에 실제로 적용된 스타일. css 의 키는 CSS 속성 이름, 값은 브라우저가 계산한 그대로이고 기본값과 같은 것은 없다 */
+export interface ElementStyle {
+  /** 화면에 보인 크기(px) */
+  width: number;
+  height: number;
+  css: Record<string, string>;
+  /** 대상을 배치하는 부모. 자리에 영향을 주는 값만 */
+  parent?: { tag: string; css: Record<string, string> };
+}
+
 export interface Evidence {
   /** 기록 건 안에서의 문자(A, B, …). 기본 카테고리에서는 비어 있음 */
   letter?: string;
@@ -65,6 +75,8 @@ export interface Evidence {
   label?: string;
   text?: string;
   html?: string;
+  /** 0.4.0 까지 담은 항목에는 없다 */
+  style?: ElementStyle;
   component?: ComponentInfo;
   table?: TableSummary;
   /** text 전용 */
