@@ -215,6 +215,8 @@ export interface ArchiveItemDetail extends ItemSummary {
   url?: string;
   reference?: string;
   selector?: string;
+  /** 함께 고른 요소(요소 2 부터) */
+  others?: { reference?: string; selector?: string }[];
   screenshotRelPath?: string;
   /** 브라우저 표시용 Blob URL 또는 Data URL */
   screenshotUrl?: string;

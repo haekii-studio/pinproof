@@ -1,7 +1,7 @@
 import { clusterItemsByIssue } from '@pinproof/shared';
 import { mergeHandoffs, type ArchiveEntry } from '@/entities/handoff/model/archive-entry';
 import { describe, expect, it } from 'vitest';
-import { EMPTY_FILTERS, dateOf, filterItems, issueGroupKey, kindOf } from './filter-items';
+import { EMPTY_FILTERS, dateOf, filterItems, issueGroupKey, kindOf, type StatusFilter } from './filter-items';
 
 function item(id: number, over: Partial<ArchiveEntry> = {}): ArchiveEntry {
   return {
@@ -37,12 +37,13 @@ describe('filterItems', () => {
     expect(filterItems(items, EMPTY_FILTERS)).toEqual(items);
   });
 
-  it('대기와 보관함은 겹치지 않고 합치면 전체다', () => {
-    const pending = filterItems(items, { ...EMPTY_FILTERS, status: 'pending' });
-    const archived = filterItems(items, { ...EMPTY_FILTERS, status: 'archived' });
-    expect(pending.length).toBeGreaterThan(0);
-    expect(archived.length).toBeGreaterThan(0);
-    expect(pending.length + archived.length).toBe(items.length);
+  it('대기, 검수 대기, 보관함은 겹치지 않고 합치면 전체다', () => {
+    const all = [...items, item(5, { status: '완료' })];
+    const idsOf = (status: StatusFilter) =>
+      filterItems(all, { ...EMPTY_FILTERS, status }).map((i) => i.id);
+    expect(idsOf('pending')).toEqual([1, 3, 4]);
+    expect(idsOf('review')).toEqual([5]);
+    expect(idsOf('archived')).toEqual([2]);
   });
 
   it('카테고리 · 유형 · 날짜 · 검색어를 함께 건다', () => {

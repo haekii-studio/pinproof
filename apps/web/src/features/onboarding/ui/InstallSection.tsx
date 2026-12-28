@@ -1,3 +1,4 @@
+import { BRAND } from '@pinproof/shared';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { LINKS } from '../model/links';
 import { PushPin } from './PushPin';
@@ -20,9 +21,10 @@ const FIRST_PINS: DroppedPin[] = [
 const MAX_PINS = 24;
 
 const STEPS = [
-  { title: '압축 풀기', detail: '전용 폴더를 만들어 풉니다' },
+  { title: '압축 풀기', detail: 'pinproof-<버전>.zip 을 지우지 않을 폴더에' },
   { title: '개발자 모드 켜기', detail: 'chrome://extensions' },
-  { title: '폴더 불러오기', detail: '압축해제된 확장 프로그램 로드' },
+  { title: '압축해제된 확장 프로그램 로드', detail: 'manifest.json 이 있는 폴더 고르기' },
+  { title: '프로젝트 폴더 연결', detail: `개발 화면에서 ${BRAND} 아이콘 누르기` },
 ];
 
 export function InstallSection() {

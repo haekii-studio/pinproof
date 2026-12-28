@@ -595,6 +595,9 @@ export function parseItemDetail(
     url: extractFieldLine(evidenceMarkdown, 'URL'),
     reference: extractFieldLine(evidenceMarkdown, '참조'),
     selector: extractFieldLine(evidenceMarkdown, 'selector'),
+    others: pickedBodies(evidenceMarkdown)
+      .slice(1)
+      .map((body) => ({ reference: extractFieldLine(body, '참조'), selector: extractFieldLine(body, 'selector') })),
     screenshotRelPath,
     evidenceMarkdown,
     resultMarkdown,

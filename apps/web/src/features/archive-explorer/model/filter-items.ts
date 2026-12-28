@@ -1,7 +1,16 @@
 import { padId, type EvidenceKind } from '@pinproof/shared';
 import type { ArchiveEntry } from '@/entities/handoff/model/archive-entry';
 
-export type StatusFilter = 'all' | 'pending' | 'archived' | 'with-shot';
+/** 항목이 지금 있는 자리. 에이전트가 끝낸 항목은 승인하기 전까지 검수 대기다 */
+export type ItemState = 'pending' | 'review' | 'archived';
+
+export const STATE_LABEL: Record<ItemState, string> = {
+  pending: '대기',
+  review: '검수 대기',
+  archived: '보관',
+};
+
+export type StatusFilter = 'all' | ItemState | 'with-shot';
 
 /** 데이터가 있는 곳. 로컬과 DB 양쪽에 있는 항목은 어느 쪽으로 걸러도 나온다 */
 export type SourceFilter = 'all' | 'local' | 'db';
@@ -42,6 +51,11 @@ export function issueGroupKey(item: ArchiveEntry): string {
   return `${item.projectId}::${item.issueKey || `CAT:${item.category}`}`;
 }
 
+export function stateOf(item: ArchiveEntry): ItemState {
+  if (item.archived) return 'archived';
+  return item.status === '완료' ? 'review' : 'pending';
+}
+
 /** 유형을 적지 않은 옛 항목은 요소로 본다 */
 export function kindOf(item: ArchiveEntry): EvidenceKind {
   return item.kind ?? 'element';
@@ -60,9 +74,12 @@ export function filterItems(items: ArchiveEntry[], filters: ItemFilters): Archiv
     if (filters.kind && kindOf(item) !== filters.kind) return false;
     if (filters.issue && issueGroupKey(item) !== filters.issue) return false;
     if (filters.date && dateOf(item) !== filters.date) return false;
-    if (filters.status === 'pending' && (!item.local || item.archived)) return false;
-    if (filters.status === 'archived' && !item.archived) return false;
-    if (filters.status === 'with-shot' && !item.screenshotUrl) return false;
+    if (filters.status === 'with-shot') {
+      if (!item.screenshotUrl) return false;
+    } else if (filters.status !== 'all') {
+      // 서버에만 있는 항목은 상태를 모른다
+      if (!item.local || stateOf(item) !== filters.status) return false;
+    }
     if (!query) return true;
     return [
       item.local ? `#${padId(item.id)}` : '',
@@ -71,6 +88,7 @@ export function filterItems(items: ArchiveEntry[], filters: ItemFilters): Archiv
       item.page,
       item.reference,
       item.selector,
+      ...(item.others ?? []).flatMap((o) => [o.reference, o.selector]),
       item.issueKey,
       item.issueReason,
       item.projectName,

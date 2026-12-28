@@ -576,35 +576,20 @@
     opacity: 0;
   }
   .ab {
-    left: 220px;
+    left: 200px;
     top: 28px;
-    width: 200px;
-    display: flex;
+    width: 240px;
     border: 1.5px solid var(--ink);
     background: var(--surface);
     border-radius: 2px;
-    opacity: 0;
-  }
-  .ab span {
-    flex: 1;
     text-align: center;
     font-weight: 600;
     font-size: 16px;
     line-height: 38px;
-    mix-blend-mode: difference;
-    color: #fff;
-    z-index: 1;
+    opacity: 0;
   }
-  .ab {
-    isolation: isolate;
-  }
-  .ab i {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 50%;
-    background: var(--ink);
+  .ab ins {
+    text-decoration: none;
   }
   .boxback {
     left: 90px;
@@ -948,7 +933,7 @@
   }
   .steps {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     margin-top: clamp(64px, 9vw, 120px);
     border: 1.5px solid var(--ink);
     border-radius: 2px;
@@ -958,6 +943,7 @@
   .steps li {
     padding: 22px 24px;
     display: grid;
+    align-content: start;
     gap: 3px;
   }
   .steps li + li {
@@ -1055,6 +1041,15 @@
     }
     .film {
       height: 540vh;
+    }
+    .steps {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .steps li:nth-child(odd) {
+      border-left: 0;
+    }
+    .steps li:nth-child(n + 3) {
+      border-top: 1.5px dashed var(--ink);
     }
     .wall {
       grid-template-columns: repeat(2, minmax(0, 1fr));

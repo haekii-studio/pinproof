@@ -5,7 +5,7 @@ import type { Handoff } from '@/entities/handoff/api/pinproof-server';
 import type { ArchiveEntry } from '@/entities/handoff/model/archive-entry';
 import { useModal } from '@/shared/ui/kit/use-modal';
 import { ArchiveIcon, CopyIcon, RestoreIcon, TrashIcon, XIcon } from '@/shared/ui/kit/icon';
-import { itemLabel } from '../model/filter-items';
+import { STATE_LABEL, itemLabel, stateOf } from '../model/filter-items';
 import type { ItemAction } from './ItemActionDialog';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -96,7 +96,7 @@ export function ItemDetail({
             <>
               <span className="mr-1 font-mono text-sm font-bold">{itemLabel(item)}</span>
               <Badge size="s" variant={item.archived ? 'accent' : 'outlined'}>
-                {item.archived ? '보관' : '대기'}
+                {STATE_LABEL[stateOf(item)]}
               </Badge>
             </>
           )}
@@ -185,6 +185,12 @@ export function ItemDetail({
           <Fact label="담은 시각">{item.created || '-'}</Fact>
           {item.reference && <Fact label="소스 참조">{item.reference}</Fact>}
           {item.selector && <Fact label="셀렉터">{item.selector}</Fact>}
+          {item.others?.map((other, i) => (
+            <Fact key={i} label={`요소 ${i + 2}`}>
+              {other.reference && <span className="block">{other.reference}</span>}
+              {other.selector && <span className="block">{other.selector}</span>}
+            </Fact>
+          ))}
         </dl>
       )}
 
