@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { appendResult, renderItem } from '../lib/markdown';
 import { hoverProps } from '../lib/style';
-import { compareStyle, MeasuredStyle, savedStyleOf } from '../lib/styleDiff';
+import { compareStyle, compareStyles, MeasuredStyle, savedStylesOf } from '../lib/styleDiff';
 import type { ElementStyle, Item } from '../lib/types';
 
 const style: ElementStyle = {
@@ -21,7 +21,7 @@ const item = (over: Partial<Item['evidence']> = {}): Item => ({
   evidence: { uid: 'u', kind: 'element', url: 'http://localhost:3000/', route: '/', capturedAt: 1, viewportWidth: 1280, note: '간격', selector: '#a', tag: 'div', text: 'x', style, ...over },
 });
 const now = (over: Partial<ElementStyle> = {}, rest: Partial<MeasuredStyle> = {}): MeasuredStyle => ({ style: { ...style, ...over }, viewportWidth: 1280, hover: { own: [], parent: [] }, ...rest });
-const saved = savedStyleOf(renderItem(item()))!;
+const saved = savedStylesOf(renderItem(item()))[0];
 const changes = (m: MeasuredStyle) => {
   const r = compareStyle(saved, m);
   return r.state === 'done' ? r.changes : [];
@@ -29,14 +29,33 @@ const changes = (m: MeasuredStyle) => {
 
 describe('담을 때의 스타일 읽기', () => {
   it('md 에 쓴 값을 그대로 되읽는다', () => {
-    expect(saved).toEqual({ style, viewportWidth: 1280, tag: 'div' });
-    expect(savedStyleOf(renderItem(item({ style: { ...style, parent: undefined } })))!.style.parent).toBeUndefined();
+    expect(saved).toEqual({ num: 1, selector: '#a', style, viewportWidth: 1280, tag: 'div' });
+    expect(savedStylesOf(renderItem(item({ style: { ...style, parent: undefined } })))[0].style.parent).toBeUndefined();
   });
 
-  it('스타일이 없는 항목은 null, 처리 기록에 적힌 같은 모양의 줄은 읽지 않는다', () => {
+  it('스타일이 없는 항목은 비어 있고, 처리 기록에 적힌 같은 모양의 줄은 읽지 않는다', () => {
     const old = renderItem(item({ style: undefined }));
-    expect(savedStyleOf(old)).toBeNull();
-    expect(savedStyleOf(appendResult(old, '- 크기: 1×1px\n- 스타일: `display: block`\n- 화면 폭: 10px'))).toBeNull();
+    expect(savedStylesOf(old)).toEqual([]);
+    expect(savedStylesOf(appendResult(old, '- 크기: 1×1px\n- 스타일: `display: block`\n- 화면 폭: 10px'))).toEqual([]);
+  });
+});
+
+describe('함께 고른 요소의 비교', () => {
+  const both = savedStylesOf(renderItem(item({ others: [{ selector: '#b', tag: 'p', text: 'y', html: '<p>- 크기: 1×1px</p>', style: { ...style, parent: undefined, gaps: undefined } }] })));
+
+  it('요소마다 되읽고, 어느 요소가 달라졌는지 번호를 붙인다', () => {
+    expect(both.map(({ num, selector, tag, viewportWidth }) => ({ num, selector, tag, viewportWidth }))).toEqual([
+      { num: 1, selector: '#a', tag: 'div', viewportWidth: 1280 },
+      { num: 2, selector: '#b', tag: 'p', viewportWidth: 1280 },
+    ]);
+    const second = now({ css: { ...style.css, padding: '20px' } });
+    expect(compareStyles(both, [now(), second])).toMatchObject({ changes: [{ label: '요소 2 padding', before: '12px 16px', after: '20px' }] });
+    expect(compareStyles([both[0]], [second])).toMatchObject({ changes: [{ label: 'padding' }] });
+  });
+
+  it('일부만 없어졌으면 그 번호를, 모두 없어졌으면 찾지 못함으로', () => {
+    expect(compareStyles(both, [now(), null])).toMatchObject({ state: 'done', changes: [], missing: [2] });
+    expect(compareStyles(both, [null, null])).toEqual({ state: 'missing' });
   });
 });
 
@@ -51,7 +70,7 @@ describe('전후 비교', () => {
     const gaps: ElementStyle['gaps'] = [{ side: 'top', px: 24, to: '<h2 "바뀐 제목">' }, { side: 'right', px: 12.9, to: '글자' }, { side: 'bottom', px: 5, to: '부모' }];
     expect(changes(now({ gaps })).map((c) => `${c.label} ${c.before} → ${c.after}`)).toEqual(['위 간격 16px → 24px']);
     expect(changes(now({ gaps: [{ side: 'top', px: 60, to: '부모' }] }))).toEqual([]);
-    const old = savedStyleOf(renderItem(item({ style: { ...style, gaps: undefined } })))!;
+    const old = savedStylesOf(renderItem(item({ style: { ...style, gaps: undefined } })))[0];
     expect(old.style.gaps).toBeUndefined();
     expect(compareStyle(old, now({ gaps }))).toMatchObject({ changes: [] });
   });

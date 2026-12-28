@@ -69,6 +69,9 @@ export interface ElementStyle {
   gaps?: ElementGap[];
 }
 
+/** 함께 고른 요소 하나. 첫 요소는 Evidence 자신이다 */
+export type PickedElement = Pick<Evidence, 'selector' | 'tag' | 'label' | 'text' | 'html' | 'style' | 'component' | 'table'>;
+
 export interface Evidence {
   /** 기록 건 안에서의 문자(A, B, …). 기본 카테고리에서는 비어 있음 */
   letter?: string;
@@ -91,6 +94,10 @@ export interface Evidence {
   style?: ElementStyle;
   component?: ComponentInfo;
   table?: TableSummary;
+  /** element · container 전용: 한 메모로 함께 고른 나머지 요소(고른 순서, 요소 2 부터) */
+  others?: PickedElement[];
+  /** 함께 고른 요소 중 담을 때 화면 밖이라 스크린샷에 없는 것의 번호(1 부터) */
+  unseen?: number[];
   /** text 전용 */
   quote?: { exact: string; prefix: string; suffix: string };
   /** region 전용 */

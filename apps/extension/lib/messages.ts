@@ -9,7 +9,8 @@ export type ToContent =
   | { type: 'bn:stop' }
   /** 팝오버에 쓰다 만 메모가 있거나 담은 것을 보내는 중인지 */
   | { type: 'bn:drafting' }
-  | { type: 'bn:flash'; selector: string; uid?: string }
+  /** selectors: 함께 고른 요소까지, 고른 순서대로 */
+  | { type: 'bn:flash'; selectors: string[]; uid?: string }
   /** 검수: 담은 요소의 지금 스타일을 읽는다(답은 MeasureReply). 화면이 다 그려져 값이 멈출 때까지 기다린다 */
   | { type: 'bn:measure'; selector: string; tag?: string };
 
@@ -39,6 +40,8 @@ export interface MarkerInfo {
   anchor?: { x: number; y: number };
   label?: string;
   tag?: string;
+  /** 함께 고른 나머지 요소. 마커는 첫 요소에만 선다 */
+  others?: { selector?: string; label?: string; tag?: string }[];
   /** text 전용: 담은 글자 */
   quote?: string;
   rect?: { width: number; height: number };

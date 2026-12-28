@@ -226,7 +226,7 @@ function ReviewTicket({ review }: { review: PanelModel['review'] }) {
 function StyleChanges({ result }: { result: StyleComparison }) {
   if (result.state === 'reading') return null;
   if (result.state === 'missing') return <p className="review-diff small muted">담은 요소를 찾지 못해 스타일을 비교하지 않았습니다.</p>;
-  const { changes, width } = result;
+  const { changes, width, missing } = result;
   return (
     <div className="review-diff small" role="group" aria-label="달라진 스타일">
       {changes.length === 0 && <p className="muted">기록한 스타일 값은 그대로입니다.</p>}
@@ -243,6 +243,7 @@ function StyleChanges({ result }: { result: StyleComparison }) {
           ))}
         </dl>
       )}
+      {missing && <p className="muted">찾지 못해 비교하지 않은 요소: {missing.join(', ')}</p>}
       {width && (
         <p className="muted">
           화면 폭이 {width.before}px → {width.after}px 로 달라 값이 함께 바뀌었을 수 있습니다.
@@ -1121,7 +1122,7 @@ function evidenceSummary(e: Evidence): string {
   return e.text ? `"${e.text.slice(0, 80)}"` : '(텍스트 없음)';
 }
 
-function componentLine(ev: Evidence): string | null {
+function componentLine(ev: Pick<Evidence, 'component'>): string | null {
   const c = ev.component;
   if (!c) return null;
   const chain = c.chain.length ? `in ${c.chain.slice(0, 3).join(' › ')}` : '';
@@ -1164,6 +1165,18 @@ function Target({ ev }: { ev: Evidence }) {
       </div>
     );
   }
+  if (ev.others?.length) {
+    return (
+      <div className="target">
+        {[ev, ...ev.others].map((e, i) => (
+          <div key={i} className="target-name mono">
+            {i + 1} &lt;{e.label ?? e.tag}&gt;
+          </div>
+        ))}
+        <PageLine ev={ev} />
+      </div>
+    );
+  }
   const sum = evidenceSummary(ev);
   return (
     <div className="target">
@@ -1183,6 +1196,17 @@ function TargetMeta({ ev }: { ev: Evidence }) {
         {ev.children.slice(0, 3).map((c, i) => (
           <div key={i} className="target-sel mono">
             &lt;{c.tag}&gt; {c.text}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (ev.others?.length) {
+    return (
+      <div className="ev-meta">
+        {[ev, ...ev.others].map((e, i) => (
+          <div key={i} className="target-sel mono" title={e.selector}>
+            {i + 1} {componentLine(e) ?? e.selector}
           </div>
         ))}
       </div>
@@ -1215,6 +1239,7 @@ function rowWhat(e: Evidence): { text: string; bad?: number } {
   if (e.kind === 'text') return { text: `"${e.quote?.exact.replace(/\s+/g, ' ').trim().slice(0, 60) ?? ''}"` };
   if (e.kind === 'region') return { text: `${e.rect?.width}×${e.rect?.height}` };
   const name = `<${e.label ?? e.tag}>`;
+  if (e.others?.length) return { text: `${name} 외 ${e.others.length}개` };
   return { text: e.text ? `${name} "${e.text.replace(/\s+/g, ' ').slice(0, 40)}"` : name };
 }
 

@@ -1,10 +1,10 @@
-import { BRAND } from '@pinproof/shared';
+import { BRAND, pickedSelectors } from '@pinproof/shared';
 import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import * as db from '@/lib/db';
 import { changeItem, ItemChange, readItemFiles, undoItemChange } from '@/lib/fs';
 import { padId, parseItemDetail } from '@/lib/markdown';
 import { approvedText, fixPlaceOf, itemUidOf, latestOf, placeLabel, quotedTextOf, recordLines, rejectedText, RejectType } from '@/lib/review';
-import { compareStyle, MeasuredStyle, SavedStyle, savedStyleOf, StyleComparison } from '@/lib/styleDiff';
+import { compareStyles, MeasuredStyle, SavedElement, savedStylesOf, StyleComparison } from '@/lib/styleDiff';
 import { ItemSummary } from '@/lib/types';
 
 /** 패널에서 검수하는 항목 하나: 담을 때 찍은 화면과, 그 화면으로 가는 데 필요한 것 */
@@ -12,7 +12,8 @@ export interface ReviewDetail {
   id: number;
   summary: ItemSummary;
   url?: string;
-  selector?: string;
+  /** 고른 순서대로. 영역 · 붙여넣기는 비어 있다 */
+  selectors: string[];
   uid: string;
   /** 담을 때 찍은 화면(메모리에 복사한 주소). 판정하면 그림 파일이 옮겨져도 보이게 */
   before?: string;
@@ -20,8 +21,8 @@ export interface ReviewDetail {
   quote?: string;
   /** 처리 기록의 수정 위치(브랜치 · 워크트리) */
   place?: string;
-  /** 담을 때의 스타일. 영역 · 예전 항목에는 없다 */
-  style: SavedStyle | null;
+  /** 고른 요소마다 담을 때의 스타일. 영역 · 예전 항목은 비어 있다 */
+  styles: SavedElement[];
   /** 마지막 반려 뒤에 적힌 처리 기록 */
   latest: string[];
   /** 읽은 md 전문. 판정할 때 그 사이 파일이 바뀌었는지 본다 */
@@ -30,7 +31,7 @@ export interface ReviewDetail {
 
 export interface ReviewTarget {
   url: string;
-  selector?: string;
+  selectors: string[];
   uid: string;
   /** 그 화면이 다 떠서 요소를 반짝일 때 부른다 */
   arrived?: () => void;
@@ -60,11 +61,11 @@ async function readDetail(folder: FileSystemDirectoryHandle, summary: ItemSummar
     id: summary.id,
     summary,
     url: detail.url,
-    selector: detail.selector,
+    selectors: pickedSelectors(files.text),
     uid: itemUidOf(files.text),
     before: files.before ? await pictureUrl(files.before) : undefined,
     quote: quotedTextOf(files.text),
-    style: savedStyleOf(files.text),
+    styles: savedStylesOf(files.text),
     place: place ? placeLabel(place) : undefined,
     // 수정 위치는 따로 보이므로 기록 줄에서는 뺀다
     latest: latestOf(recordLines(files.text)).filter((line) => !line.startsWith('- 수정 위치:')),
@@ -124,19 +125,19 @@ export function useReview({ folder, waiting, say, reload, open, measure }: Optio
   const openPage = useCallback(() => {
     const item = detail;
     if (!item?.url) return;
-    const { url, selector, uid, style } = item;
+    const { url, selectors, uid, styles } = item;
     setComparison(null);
     const arrived =
-      selector && style
+      styles.length
         ? async () => {
             // 기다리는 사이 다시 이동했으면 뒤의 결과만 남긴다
             const mine = { of: item, result: { state: 'reading' } as StyleComparison };
             setComparison(mine);
-            const now = await measure(selector, style.tag);
-            setComparison((cur) => (cur === mine ? { of: item, result: now ? compareStyle(style, now) : { state: 'missing' } } : cur));
+            const now = await Promise.all(styles.map((s) => measure(s.selector, s.tag)));
+            setComparison((cur) => (cur === mine ? { of: item, result: compareStyles(styles, now) } : cur));
           }
         : undefined;
-    void open({ url, selector, uid, arrived });
+    void open({ url, selectors, uid, arrived });
   }, [detail, open, measure]);
 
   const judge = useCallback(

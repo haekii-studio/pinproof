@@ -3,7 +3,9 @@ import {
   copyPrompt,
   isEmptyRecord,
   itemsPrompt,
+  parseItemDetail,
   parseItemSummary,
+  pickedSelectors,
   renderItem,
   statusOf,
   withStatus,
@@ -193,6 +195,31 @@ describe('appendExclude', () => {
     // 사용자가 직접 다른 주석과 함께 적어 둔 줄도 인정한다
     expect(appendExclude('# 개인 도구\n  /.pinproof  \n')).toBeNull();
     expect(appendExclude('.pinproof-old/')).not.toBeNull();
+  });
+});
+
+describe('함께 고른 요소', () => {
+  const [a] = record.evidence;
+  const other = { selector: '[title="`x`"]', tag: 'button', label: 'button "저장"', text: '저장', html: '<button>저장</button>', component: { framework: 'React', chain: ['Save'], source: 'src/Save.tsx:3' } };
+  const picked = { ...a, others: [other], unseen: [2] };
+  const text = renderItem({ id: 13, category: 'UI', status: '대기', created: '2026-12-28T10:00', app: 'http://localhost:5190', evidence: picked });
+
+  it('첫 요소는 본문에, 나머지는 제목마다 적는다', () => {
+    expect(text).toContain('- 함께 고른 요소: 2개');
+    expect(text).toContain('- 스크린샷에 없는 요소: 2 (담을 때 화면 밖)');
+    expect(text).toContain('### 요소 2\n- 참조: `<button> in Save (src/Save.tsx:3)`\n- selector: ``[title="`x`"]``\n- 텍스트: "저장"');
+    expect(text.match(/^- 스크린샷:/gm)).toHaveLength(1);
+  });
+
+  it('selector 를 순서대로 되읽고, 한 요소만 읽는 쪽에는 첫 요소가 보인다', () => {
+    expect(pickedSelectors(`${text}\n## 처리 기록\n\n### 요소 3\n- selector: \`#z\`\n`)).toEqual([a.selector, other.selector]);
+    expect(parseItemDetail(text, '013.md', false, '', '')!.selector).toBe(a.selector);
+  });
+
+  it('고른 순서가 달라도 같은 대상이고, 하나라도 다르면 다른 대상이다', () => {
+    expect(sameTarget(picked, { ...a, selector: other.selector, others: [{ selector: a.selector }] })).toBe(true);
+    expect(sameTarget(picked, a)).toBe(false);
+    expect(sameTarget(picked, { ...picked, others: [{ selector: '#z' }] })).toBe(false);
   });
 });
 

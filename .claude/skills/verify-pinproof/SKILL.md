@@ -100,6 +100,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 | `scripts/journeys/capture-style.mjs` | 담은 md 의 크기 · 스타일 · 부모 배치를 페이지의 실제 값과 맞춰 본다. `lib/style.ts` 를 고치면 돌린다 |
 | `scripts/journeys/freeze.mjs` | 애니메이션 · 영상을 멈춰 담고 다시 재생되는지 확인한다. `picker.content/freezer.ts` 나 모드 시작 · 종료를 고치면 돌린다 |
 | `scripts/journeys/measure-gap.mjs` | 요소를 가리킬 때의 간격 선, 메모에 넣기, md 의 `- 간격:` 을 확인한다. `lib/gaps.ts` · 팝오버를 고치면 돌린다 |
+| `scripts/journeys/multi-pick.mjs` | `Shift` 로 여러 요소를 골라 항목 하나로 담고, 다시 고르기 · 이동 · 검수 비교까지 확인한다. 요소 고르기 · 스크린샷 · 항목 형식을 고치면 돌린다 |
 | `scripts/journeys/review-style.mjs` | 검수에서 [페이지로 이동] 뒤 달라진 스타일 값만 보이는지 확인한다. `lib/styleDiff.ts` · `lib/style.ts` 를 고치면 돌린다 |
 | `scripts/journeys/_template.mjs` | 복사해서 새 여정을 만든다 |
 | `scripts/harness.mjs` | 여정이 import 하는 라이브러리(`launch` · `checker` · `listProcesses`) |
