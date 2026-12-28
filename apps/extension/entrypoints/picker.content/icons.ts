@@ -18,6 +18,8 @@ export const ICON = {
   eyeOff: svg(
     `<path d="M1.8 8s2.3-4.3 6.2-4.3S14.2 8 14.2 8s-2.3 4.3-6.2 4.3S1.8 8 1.8 8z" ${line}/><circle cx="8" cy="8" r="1.8" ${line}/><path d="M3 13L13 3" ${line}/>`,
   ),
+  pause: svg(`<path d="M5.5 3.5v9M10.5 3.5v9" ${line}/>`),
+  play: svg(`<path d="M5 3.2v9.6L12.5 8z" ${line}/>`),
   grip:
     '<svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor" aria-hidden="true">' +
     '<circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>',
