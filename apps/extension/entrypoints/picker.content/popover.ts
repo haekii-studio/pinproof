@@ -1,3 +1,4 @@
+import { ElementGap, GAP_LABEL } from '@pinproof/shared';
 import { MarkerInfo } from '@/lib/messages';
 import { ICON } from './icons';
 
@@ -30,6 +31,8 @@ export interface NewOptions {
   el?: Element;
   /** 임시 마커를 세울 자리 */
   pin?: { x: number; y: number };
+  /** 잰 간격. 누르면 메모에 기대값을 쓸 자리까지 넣는다 */
+  gaps?: ElementGap[];
   onSubmit: (note: string, category: string | undefined) => void;
   onCancel: () => void;
 }
@@ -98,6 +101,7 @@ export class Popover {
          <textarea rows="1" maxlength="1000" placeholder="한 줄 메모 (선택)"></textarea>
          <div class="field-foot"><span class="sp"></span><kbd>Enter</kbd> 담기<span class="dot3"></span><kbd>Esc</kbd> 취소</div>
        </div>
+       ${gapsHtml(o.gaps)}
        <div class="p-foot">
          <span class="vw" title="담을 때의 창 폭">${ICON.monitor}${innerWidth}w</span>
          <span class="sp"></span>
@@ -107,6 +111,15 @@ export class Popover {
     );
     const ta = card.querySelector('textarea')!;
     const cat = card.querySelector<HTMLSelectElement>('select.p-cat');
+    card.querySelectorAll<HTMLButtonElement>('.p-gap').forEach((button) =>
+      button.addEventListener('click', () => {
+        const before = ta.value.trim();
+        ta.value = `${before}${before ? ' ' : ''}${button.dataset.text} 기대: `;
+        ta.dispatchEvent(new Event('input'));
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      }),
+    );
     const submit = () => {
       const note = ta.value.replace(/\s*\n\s*/g, ' ').trim();
       this.close(true);
@@ -303,6 +316,16 @@ export class Popover {
 
 function pad(n: number) {
   return String(n).padStart(3, '0');
+}
+
+function gapsHtml(gaps: ElementGap[] = []): string {
+  const buttons = gaps
+    .filter((g) => g.px > 0)
+    .map((g) => {
+      const label = GAP_LABEL[g.side];
+      return `<button type="button" class="p-gap" data-text="${label} 간격 ${g.px}px" title="${esc(g.to)} 까지. 누르면 메모에 넣습니다">${label} ${g.px}</button>`;
+    });
+  return buttons.length ? `<div class="p-gaps" role="group" aria-label="간격(px)">${buttons.join('')}</div>` : '';
 }
 
 function headHtml(h: PopoverHead, right: string): string {

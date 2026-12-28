@@ -1,3 +1,4 @@
+import { measureGaps } from './gaps';
 import type { ElementStyle } from './types';
 
 /**
@@ -78,6 +79,7 @@ export function elementStyle(el: Element): ElementStyle {
     width: px(r.width),
     height: px(r.height),
     css: ownStyles(reader(el)),
+    gaps: measureGaps(el, parent).map(({ side, px, to }) => ({ side, px, to })),
     parent: parent ? { tag: parent.tagName.toLowerCase(), css: parentStyles(reader(parent)) } : undefined,
   };
 }

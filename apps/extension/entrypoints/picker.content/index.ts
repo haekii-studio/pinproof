@@ -26,11 +26,13 @@ import {
   ToContent,
   ToPanel,
 } from '@/lib/messages';
+import { MeasuredGap, measureGaps } from '@/lib/gaps';
 import { pagePath } from '@/lib/markdown';
 import { elementStyle, hoverProps, layoutParent } from '@/lib/style';
 import type { MeasuredStyle } from '@/lib/styleDiff';
 import { currentRoute } from '@/lib/pending-requests';
 import { ComponentInfo, Evidence } from '@/lib/types';
+import { GapLines } from './gapLines';
 import { Markers } from './markers';
 import { Box, Popover, PopoverHead } from './popover';
 import { OVERLAY_CSS } from './style';
@@ -115,6 +117,7 @@ class Picker {
   private root!: ShadowRoot;
   private box!: HTMLElement;
   private label!: HTMLElement;
+  private gapLines!: GapLines;
   private toastEl!: HTMLElement;
   private catcher!: HTMLElement;
   private dragRect!: HTMLElement;
@@ -139,6 +142,9 @@ class Picker {
   private current: Element | null = null;
   private lastMouseTarget: Element | null = null;
   private downPath: Element[] = [];
+  /** 간격을 잰 자리. 매 프레임 다시 재지 않고 대상이 움직였을 때만 잰다 */
+  private boxAt = '';
+  private gaps: MeasuredGap[] = [];
   private labelCache = new WeakMap<Element, string>();
   private dragStart: { x: number; y: number } | null = null;
   private lastUrl = location.href;
@@ -260,6 +266,7 @@ class Picker {
     `;
     this.box = this.root.querySelector('.box')!;
     this.label = this.root.querySelector('.label')!;
+    this.gapLines = new GapLines(this.root, this.label);
     this.catcher = this.root.querySelector('.catcher')!;
     this.dragRect = this.root.querySelector('.drag')!;
     // 쌓이는 순서: 마커 < 툴바 < 팝오버(바깥 막 포함) < 경고
@@ -350,6 +357,12 @@ class Picker {
 
   private positionBox(el: Element) {
     const r = el.getBoundingClientRect();
+    const at = [r.left, r.top, r.width, r.height].join();
+    if (at !== this.boxAt) {
+      this.boxAt = at;
+      this.gaps = measureGaps(el, layoutParent(el));
+      this.gapLines.show(this.gaps);
+    }
     Object.assign(this.box.style, {
       left: `${r.left}px`,
       top: `${r.top}px`,
@@ -357,13 +370,20 @@ class Picker {
       height: `${r.height}px`,
     });
     const labelTop = r.top > 26 ? r.top - 24 : Math.min(r.bottom + 4, innerHeight - 24);
-    Object.assign(this.label.style, { left: `${Math.max(0, Math.min(r.left, innerWidth - 320))}px`, top: `${labelTop}px` });
+    // 이름표가 놓이는 쪽에 간격 숫자가 있으면 그 옆으로 비킨다
+    const line = this.gaps.find((g) => g.side === (labelTop < r.top ? 'top' : 'bottom') && g.px >= 1);
+    const free = innerWidth - 320;
+    let left = Math.min(r.left, free);
+    if (line) left = line.cross + 40 <= free ? Math.max(left, line.cross + 40) : Math.min(left, line.cross - 8 - this.label.offsetWidth);
+    Object.assign(this.label.style, { left: `${Math.max(0, left)}px`, top: `${labelTop}px` });
   }
 
   private async setCurrent(el: Element | null) {
     if (el === this.current) return;
     this.current = el;
+    this.boxAt = '';
     if (!el) {
+      this.gapLines.hide();
       this.box.hidden = true;
       this.label.hidden = true;
       return;
@@ -739,6 +759,7 @@ class Picker {
       target,
       el,
       pin,
+      gaps: ev.style?.gaps,
       onSubmit: (note, category) => {
         this.dropUid = ev.uid;
         this.deliver({ ...ev, note }, category);

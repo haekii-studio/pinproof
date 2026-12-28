@@ -3,6 +3,7 @@ import {
   BugRecord,
   Evidence,
   EvidenceKind,
+  GapSide,
   IssueCluster,
   Item,
   ItemStatus,
@@ -116,6 +117,9 @@ function evidenceSection(record: BugRecord, e: Evidence): string {
   return evidenceBody(e, `### ${e.letter}. ${KIND_LABEL[e.kind]} — ${e.route}`, image);
 }
 
+/** 간격을 화면과 md 에 적는 이름 */
+export const GAP_LABEL: Record<GapSide, string> = { top: '위', right: '오른쪽', bottom: '아래', left: '왼쪽' };
+
 /** 증거 하나의 md 본문. heading 은 제목 줄, image 는 스크린샷·붙여넣은 이미지의 md 링크 */
 function evidenceBody(e: Evidence, heading: string, image: string | undefined): string {
   const lines: string[] = [];
@@ -184,10 +188,11 @@ function evidenceBody(e: Evidence, heading: string, image: string | undefined): 
   }
 
   if (e.style) {
-    const { width, height, css, parent } = e.style;
+    const { width, height, css, parent, gaps } = e.style;
     lines.push(`- 크기: ${width}×${height}px`);
     lines.push(`- 스타일: ${cssText(css)}`);
     if (parent) lines.push(`- 부모 배치: <${parent.tag}> ${cssText(parent.css)}`);
+    if (gaps?.length) lines.push(`- 간격: ${inlineCode(gaps.map((g) => `${GAP_LABEL[g.side]} ${g.px}px ${g.to}`).join('; '))}`);
   }
 
   lines.push(`- 화면 폭: ${e.viewportWidth}px`);

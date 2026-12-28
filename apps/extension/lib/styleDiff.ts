@@ -1,3 +1,5 @@
+import { GAP_LABEL } from '@pinproof/shared';
+import type { ElementGap, GapSide } from '@pinproof/shared';
 import { findResultHeading } from './markdown';
 import type { ElementStyle } from './types';
 
@@ -39,15 +41,24 @@ const cssOf = (text: string): Record<string, string> =>
       .filter(([prop]) => prop),
   );
 
+const SIDE_OF = Object.fromEntries(Object.entries(GAP_LABEL).map(([side, label]) => [label, side as GapSide]));
+
+const gapsOf = (text: string): ElementGap[] =>
+  [...text.matchAll(/(위|오른쪽|아래|왼쪽) ([\d.]+)px (.+?)(?=; (?:위|오른쪽|아래|왼쪽) [\d.]+px |`+$)/g)].map((m) => ({
+    side: SIDE_OF[m[1]],
+    px: Number(m[2]),
+    to: m[3].trim(),
+  }));
+
 /** packages/shared 의 evidenceBody 가 잇달아 쓰는 줄을 읽는다. 스타일을 담지 않은 항목(영역 · 예전 항목)이면 null */
 export function savedStyleOf(text: string): SavedStyle | null {
   const end = findResultHeading(text);
   const body = end === -1 ? text : text.slice(0, end);
-  const m = body.match(/^- 크기: ([\d.]+)×([\d.]+)px\r?\n- 스타일: (.+)\r?\n(?:- 부모 배치: <([^>]+)> (.+)\r?\n)?- 화면 폭: (\d+)px/m);
+  const m = body.match(/^- 크기: ([\d.]+)×([\d.]+)px\r?\n- 스타일: (.+)\r?\n(?:- 부모 배치: <([^>]+)> (.+)\r?\n)?(?:- 간격: (.+)\r?\n)?- 화면 폭: (\d+)px/m);
   if (!m) return null;
   return {
-    style: { width: Number(m[1]), height: Number(m[2]), css: cssOf(m[3]), parent: m[4] ? { tag: m[4], css: cssOf(m[5]) } : undefined },
-    viewportWidth: Number(m[6]),
+    style: { width: Number(m[1]), height: Number(m[2]), css: cssOf(m[3]), parent: m[4] ? { tag: m[4], css: cssOf(m[5]) } : undefined, gaps: m[6] ? gapsOf(m[6]) : undefined },
+    viewportWidth: Number(m[7]),
     tag: body.match(/^- 참조: `+ ?<([^>]+)>/m)?.[1],
   };
 }
@@ -80,6 +91,9 @@ function changed(before: Record<string, string>, after: Record<string, string>, 
     }));
 }
 
+/** 이웃이 없어지거나 아직 그려지지 않았으면 다른 상대까지 잰 값이라 견주지 않는다. 이웃의 글자는 바뀔 수 있어 태그만 본다 */
+const kindOf = (to: string) => to.split(/[\s>]/)[0];
+
 export function compareStyle(saved: SavedStyle, now: MeasuredStyle): StyleComparison {
   const { style: a } = saved;
   const { style: b } = now;
@@ -87,6 +101,12 @@ export function compareStyle(saved: SavedStyle, now: MeasuredStyle): StyleCompar
   // 글자 폭 반올림처럼 1px 이 안 되는 차이는 바뀐 것으로 보지 않는다
   if (Math.abs(a.width - b.width) >= 1 || Math.abs(a.height - b.height) >= 1) {
     changes.push({ label: '크기', before: `${a.width}×${a.height}`, after: `${b.width}×${b.height}`, hover: false });
+  }
+  for (const before of a.gaps ?? []) {
+    const after = b.gaps?.find((g) => g.side === before.side && kindOf(g.to) === kindOf(before.to));
+    if (after && Math.abs(before.px - after.px) >= 1) {
+      changes.push({ label: `${GAP_LABEL[before.side]} 간격`, before: `${before.px}px`, after: `${after.px}px`, hover: false });
+    }
   }
   changes.push(...changed(a.css, b.css, now.hover.own));
   if (a.parent && b.parent) changes.push(...changed(a.parent.css, b.parent.css, now.hover.parent, '부모 '));
