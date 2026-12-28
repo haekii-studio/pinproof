@@ -1,4 +1,4 @@
-// PINProof 서버의 HTTP 처리. 확장프로그램이 넘길 때 보낸 사건을 받아 DB 에 쌓는다.
+// PINProof 서버의 HTTP 처리. 확장프로그램이 넘길 때와 검수할 때 보낸 사건을 받아 DB 에 쌓는다.
 // 경로와 응답 형식은 docs/architecture/server.md 에 있다.
 
 import { createServer as createHttpServer } from 'node:http';

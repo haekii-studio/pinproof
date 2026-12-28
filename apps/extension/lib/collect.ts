@@ -1,6 +1,6 @@
 /**
- * 넘긴 항목의 원문 수집: 사용자가 연결한 자기 PINProof 서버로만 보낸다(docs/decisions/collection.md).
- * 기본은 미연결이고, 주소와 토큰을 넣어 연결하면 넘길 때(프롬프트 복사 · 보내기) 항목마다 사건 하나를 대기열에 넣어 보낸다.
+ * 넘긴 항목의 원문과 검수 판정 수집: 사용자가 연결한 자기 PINProof 서버로만 보낸다(docs/decisions/collection.md).
+ * 기본은 미연결이고, 주소와 토큰을 넣어 연결하면 넘길 때(프롬프트 복사 · 보내기) 항목마다, 검수할 때 판정마다 사건 하나를 대기열에 넣어 보낸다.
  * 보내지 못한 사건은 브라우저 저장소에 쌓아 두었다가 다시 보낸다. 넘기기는 전송과 상관없이 그대로 된다.
  * 서버가 받는 필드의 정본은 apps/server/src/fields.mjs 이고, 이 파일은 그 가운데 결정 문서가 정한 필드만 만든다.
  */
@@ -13,7 +13,7 @@ export { DEFAULT_HOST, SERVER_COMMAND, SERVER_CONTAINER, TOKEN_COMMAND, isInsecu
 /** 넘긴 방법: 프롬프트 복사와 [보내기] 의 보내는 곳 */
 export type CollectVia = 'copy' | 'background' | 'terminal' | 'desktop';
 
-/** 서버로 보내는 사건 하나. 키와 값은 apps/server/src/fields.mjs 의 normalizeEvent 와 같다 */
+/** 서버로 보내는 넘김 하나. 키와 값은 apps/server/src/fields.mjs 의 normalizeEvent 와 같다 */
 export interface HandoffEvent {
   id: string;
   type: 'handoff';
@@ -34,6 +34,32 @@ export interface HandoffEvent {
 /** 반려 유형을 서버의 영어 코드로(REJECT_TYPES 와 같은 순서) */
 export const REJECT_CODES = ['unchanged', 'changed-differently', 'broke-elsewhere', 'other'] as const;
 export type RejectCode = (typeof REJECT_CODES)[number];
+
+/** 서버로 보내는 검수 판정 하나. 처리 기록은 파일 경로가 들어 있어 보내지 않는다 */
+export interface VerdictEvent {
+  id: string;
+  type: 'verdict';
+  uid: string;
+  installId: string;
+  at: string;
+  result: 'approved' | 'rejected';
+  rejection?: { type: RejectCode; memo?: string };
+}
+
+/** 앞서 보낸 판정을 되돌렸다는 사건 */
+export interface VerdictUndoneEvent {
+  id: string;
+  type: 'verdict_undone';
+  uid: string;
+  installId: string;
+  at: string;
+  verdictId: string;
+}
+
+export type CollectEvent = HandoffEvent | VerdictEvent | VerdictUndoneEvent;
+
+/** 판정을 받는 서버의 스키마 버전(/health 의 schema, apps/server/src/db.mjs 의 MIGRATIONS). 이보다 옛 서버는 판정을 거절한다 */
+export const VERDICT_SCHEMA = 2;
 
 /** 담은 대상의 글자는 맥락이므로 길면 자른다(서버 상한과 같은 값) */
 export const MAX_TARGET_TEXT = 2000;
@@ -76,8 +102,10 @@ export function pendingRejectionOf(text: string): { type: RejectCode; memo?: str
     else return null; // 반려 뒤에 다시 처리한 기록이 있다
   }
   if (!type) return null;
-  return { type: REJECT_CODES[REJECT_TYPES.indexOf(type)], ...(memo ? { memo } : {}) };
+  return rejectionOf(type, memo);
 }
+
+const rejectionOf = (type: RejectType, memo?: string) => ({ type: REJECT_CODES[REJECT_TYPES.indexOf(type)], ...(memo ? { memo } : {}) });
 
 /** 담은 대상의 글자와 태그. 붙여넣기 항목은 붙인 자료를 보내지 않는다 */
 function targetOf(item: Item): HandoffEvent['target'] {
@@ -135,6 +163,31 @@ export function buildHandoffEvent(args: {
   };
 }
 
+/** 검수 판정 하나를 사건으로 만든다. rejected 가 없으면 승인 */
+export function buildVerdictEvent(args: {
+  uid: string;
+  installId: string;
+  rejected?: { type: RejectType; memo?: string };
+  id?: string;
+  now?: Date;
+}): VerdictEvent {
+  const { uid, installId, rejected } = args;
+  return {
+    id: args.id ?? crypto.randomUUID(),
+    type: 'verdict',
+    uid,
+    installId,
+    at: isoWithOffset(args.now),
+    result: rejected ? 'rejected' : 'approved',
+    ...(rejected ? { rejection: rejectionOf(rejected.type, rejected.memo) } : {}),
+  };
+}
+
+/** 보낸 판정을 되돌린 사건 */
+export function buildUndoneEvent(verdict: { id: string; uid: string }, installId: string): VerdictUndoneEvent {
+  return { id: crypto.randomUUID(), type: 'verdict_undone', uid: verdict.uid, installId, at: isoWithOffset(), verdictId: verdict.id };
+}
+
 // ── 설정과 대기열 ─────────────────────────────────────────────
 
 export interface CollectSettings {
@@ -148,7 +201,7 @@ export interface CollectSettings {
 }
 
 export interface CollectQueue {
-  events: HandoffEvent[];
+  events: CollectEvent[];
   /** 마지막으로 보내지 못한 이유. 보내면 지운다 */
   error?: CollectError;
   /** 마지막으로 보낸 시각(ms) */
@@ -157,7 +210,8 @@ export interface CollectQueue {
   refused?: number;
 }
 
-export type CollectError = 'unauthorized' | 'unreachable' | 'server' | 'rate_limited';
+/** outdated: 서버가 판정을 모르는 옛 버전이라 판정만 쌓아 두었다 */
+export type CollectError = 'unauthorized' | 'unreachable' | 'server' | 'rate_limited' | 'outdated';
 
 export const SETTINGS_KEY = 'pinproof.collect';
 export const QUEUE_KEY = 'pinproof.collectQueue';
@@ -191,7 +245,7 @@ async function writeQueue(q: CollectQueue, store: KeyValueStore): Promise<void> 
 }
 
 /** 사건을 대기열 끝에 넣는다. 넘치면 오래된 것부터 버린다 */
-export async function enqueue(events: HandoffEvent[], store: KeyValueStore = localStore()): Promise<CollectQueue> {
+export async function enqueue(events: CollectEvent[], store: KeyValueStore = localStore()): Promise<CollectQueue> {
   const q = await readQueue(store);
   const next = { ...q, events: [...q.events, ...events].slice(-MAX_QUEUE) };
   await writeQueue(next, store);
@@ -239,7 +293,13 @@ export async function checkConnection(
   return { ok: true, version };
 }
 
-function postEvents(host: string, token: string, events: HandoffEvent[], doFetch: Fetch) {
+/** 서버가 판정을 받는 버전인지. 닿지 않으면 던진다 */
+async function takesVerdicts(host: string, doFetch: Fetch): Promise<boolean> {
+  const body = (await (await doFetch(`${host}/health`, { cache: 'no-store' })).json().catch(() => null)) as { schema?: unknown } | null;
+  return typeof body?.schema === 'number' && body.schema >= VERDICT_SCHEMA;
+}
+
+function postEvents(host: string, token: string, events: CollectEvent[], doFetch: Fetch) {
   return doFetch(`${host}/v1/events`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -252,7 +312,7 @@ let flushing: Promise<CollectQueue> | null = null;
 
 /**
  * 대기열을 서버로 보낸다. 받은 사건(저장 · 중복 · 형식이 틀려 거절)은 대기열에서 지우고,
- * 서버가 꺼졌거나 바쁘면 남겨 두었다가 다음에 다시 보낸다. 동시에 두 번 돌지 않는다.
+ * 서버가 꺼졌거나 바쁘면 남겨 두었다가 다음에 다시 보낸다. 옛 서버면 넘김만 보내고 판정은 남겨 둔다. 동시에 두 번 돌지 않는다.
  */
 export function flushQueue(settings: CollectSettings, store: KeyValueStore = localStore(), doFetch: Fetch = toServer): Promise<CollectQueue> {
   if (flushing) return flushing;
@@ -266,8 +326,17 @@ async function flush(settings: CollectSettings, store: KeyValueStore, doFetch: F
   let q = await readQueue(store);
   if (!settings.enabled || !settings.host || !settings.token) return q;
   let size = BATCH_SIZE;
+  let verdicts: boolean | undefined; // 보내는 동안 판정이 들어올 수 있어, 판정을 처음 만났을 때 서버에 묻는다
   while (q.events.length) {
-    const batch = q.events.slice(0, size);
+    if (verdicts === undefined && q.events.some((e) => e.type !== 'handoff')) {
+      try {
+        verdicts = await takesVerdicts(settings.host, doFetch);
+      } catch {
+        return save({ ...q, error: 'unreachable' });
+      }
+    }
+    const batch = (verdicts ? q.events : q.events.filter((e) => e.type === 'handoff')).slice(0, size);
+    if (!batch.length) return save({ ...q, error: 'outdated' });
     let status: number;
     let refused = 0;
     try {

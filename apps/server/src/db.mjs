@@ -3,7 +3,7 @@
 
 import { DatabaseSync } from 'node:sqlite';
 import { copyFileSync, existsSync, rmSync } from 'node:fs';
-import { EVENT_TYPES, KINDS, ENVS, VIAS, REJECTION_TYPES } from './fields.mjs';
+import { KINDS, ENVS, VIAS, REJECTION_TYPES, VERDICT_RESULTS } from './fields.mjs';
 
 /** @param {string[]} list */
 const inList = (list) => list.map((v) => `'${v}'`).join(', ');
@@ -12,7 +12,7 @@ const inList = (list) => list.map((v) => `'${v}'`).join(', ');
 const MIGRATIONS = [
   `CREATE TABLE events (
     id TEXT PRIMARY KEY,
-    type TEXT NOT NULL CHECK (type IN (${inList(EVENT_TYPES)})),
+    type TEXT NOT NULL CHECK (type IN ('handoff')),
     uid TEXT NOT NULL,
     install_id TEXT NOT NULL,
     occurred_at TEXT NOT NULL,
@@ -32,9 +32,31 @@ const MIGRATIONS = [
   CREATE INDEX events_uid ON events (uid, occurred_at);
   CREATE INDEX events_install ON events (install_id);
   CREATE INDEX events_received ON events (received_at);`,
+  `CREATE TABLE verdicts (
+    id TEXT PRIMARY KEY,
+    uid TEXT NOT NULL,
+    install_id TEXT NOT NULL,
+    handoff_id TEXT,
+    occurred_at TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    result TEXT NOT NULL CHECK (result IN (${inList(VERDICT_RESULTS)})),
+    rejection_type TEXT CHECK (rejection_type IN (${inList(REJECTION_TYPES)})),
+    rejection_memo TEXT,
+    undone_at TEXT
+  ) STRICT;
+  CREATE INDEX verdicts_handoff ON verdicts (handoff_id);
+  CREATE INDEX verdicts_uid ON verdicts (uid);
+  CREATE INDEX verdicts_install ON verdicts (install_id);
+  CREATE INDEX verdicts_received ON verdicts (received_at);`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
+
+/** 넘김마다 그 넘김을 검수한 마지막 판정을 붙인 표. 되돌린 판정은 붙이지 않는다 */
+const HANDOFFS = `(SELECT e.*, v.result AS verdict, v.rejection_type AS verdict_rejection_type, v.rejection_memo AS verdict_rejection_memo, v.occurred_at AS verdict_at
+  FROM events e LEFT JOIN verdicts v ON v.id = (
+    SELECT id FROM verdicts WHERE handoff_id = e.id AND undone_at IS NULL ORDER BY received_at DESC, occurred_at DESC LIMIT 1
+  )) AS handoffs`;
 
 /**
  * DB 를 열고 스키마를 최신으로 올린다.
@@ -101,9 +123,39 @@ function createStore(db) {
       target_text, target_tag, category, rejection_type, rejection_memo, env, via, agent
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO NOTHING`);
-  const deleteInstallStmt = db.prepare('DELETE FROM events WHERE install_id = ?');
-  const pruneStmt = db.prepare('DELETE FROM events WHERE received_at < ?');
-  const countStmt = db.prepare('SELECT COUNT(*) AS n FROM events');
+  const insertVerdict = db.prepare(`INSERT INTO verdicts (
+      id, uid, install_id, handoff_id, occurred_at, received_at, result, rejection_type, rejection_memo
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (id) DO NOTHING`);
+  const undoVerdict = db.prepare('UPDATE verdicts SET undone_at = ? WHERE id = ? AND install_id = ? AND undone_at IS NULL');
+  const handoffTimes = db.prepare('SELECT id, occurred_at FROM events WHERE uid = ? ORDER BY received_at');
+  const deleteInstallStmts = ['events', 'verdicts'].map((t) => db.prepare(`DELETE FROM ${t} WHERE install_id = ?`));
+  const pruneStmts = ['events', 'verdicts'].map((t) => db.prepare(`DELETE FROM ${t} WHERE received_at < ?`));
+  const countStmt = db.prepare('SELECT (SELECT COUNT(*) FROM events) + (SELECT COUNT(*) FROM verdicts) AS n');
+
+  /**
+   * 판정이 검수한 넘김: 같은 항목의, 판정보다 늦지 않은 마지막 넘김. 시간대가 다를 수 있어 글자가 아니라 시각으로 견준다
+   * @param {import('./fields.mjs').StoredVerdict} v
+   */
+  function handoffOf(v) {
+    /** @type {{ id: string, at: number } | null} */
+    let last = null;
+    for (const row of /** @type {{ id: string, occurred_at: string }[]} */ (handoffTimes.all(v.uid))) {
+      const at = Date.parse(row.occurred_at);
+      if (at <= Date.parse(v.at) && (!last || at >= last.at)) last = { id: row.id, at };
+    }
+    return last?.id ?? null;
+  }
+
+  /** 사건 하나를 넣고 바뀐 줄 수를 돌려준다 @param {import('./fields.mjs').StoredEvent} e @param {string} receivedAt */
+  function insertOne(e, receivedAt) {
+    if (e.type === 'verdict') return insertVerdict.run(e.id, e.uid, e.installId, handoffOf(e), e.at, receivedAt, e.result, e.rejectionType, e.rejectionMemo).changes;
+    if (e.type === 'verdict_undone') return undoVerdict.run(e.at, e.verdictId, e.installId).changes;
+    return insert.run(
+      e.id, e.type, e.uid, e.installId, e.at, receivedAt, e.memo, e.expected, e.kind,
+      e.targetText, e.targetTag, e.category, e.rejectionType, e.rejectionMemo, e.env, e.via, e.agent,
+    ).changes;
+  }
 
   /**
    * 거르기 조건을 WHERE 절로 바꾼다. 값은 모두 자리표시자로 넘긴다.
@@ -116,8 +168,8 @@ function createStore(db) {
     const params = [];
     if (f.query) {
       const like = `%${f.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      clauses.push("(memo LIKE ? ESCAPE '\\' OR expected LIKE ? ESCAPE '\\' OR target_text LIKE ? ESCAPE '\\' OR rejection_memo LIKE ? ESCAPE '\\')");
-      params.push(like, like, like, like);
+      clauses.push("(memo LIKE ? ESCAPE '\\' OR expected LIKE ? ESCAPE '\\' OR target_text LIKE ? ESCAPE '\\' OR rejection_memo LIKE ? ESCAPE '\\' OR verdict_rejection_memo LIKE ? ESCAPE '\\')");
+      params.push(like, like, like, like, like);
     }
     for (const [key, column] of /** @type {const} */ ([
       ['category', 'category'],
@@ -126,6 +178,7 @@ function createStore(db) {
       ['via', 'via'],
       ['agent', 'agent'],
       ['installId', 'install_id'],
+      ['verdictRejectionType', 'verdict_rejection_type'],
     ])) {
       if (f[key]) {
         clauses.push(`${column} = ?`);
@@ -137,6 +190,11 @@ function createStore(db) {
     else if (f.rejectionType) {
       clauses.push('rejection_type = ?');
       params.push(f.rejectionType);
+    }
+    if (f.verdict === 'none') clauses.push('verdict IS NULL');
+    else if (f.verdict) {
+      clauses.push('verdict = ?');
+      params.push(f.verdict);
     }
     if (f.since) {
       clauses.push('received_at >= ?');
@@ -158,15 +216,19 @@ function createStore(db) {
      */
     listEvents(f) {
       const w = where(f);
-      const total = Number(/** @type {{ n: number }} */ (db.prepare(`SELECT COUNT(*) AS n FROM events ${w.sql}`).get(...w.params)).n);
+      const total = Number(/** @type {{ n: number }} */ (db.prepare(`SELECT COUNT(*) AS n FROM ${HANDOFFS} ${w.sql}`).get(...w.params)).n);
       const events = /** @type {EventRow[]} */ (
-        db.prepare(`SELECT * FROM events ${w.sql} ORDER BY received_at DESC, occurred_at DESC, id LIMIT ? OFFSET ?`).all(...w.params, f.limit, f.offset ?? 0)
+        db.prepare(`SELECT * FROM ${HANDOFFS} ${w.sql} ORDER BY received_at DESC, occurred_at DESC, id LIMIT ? OFFSET ?`).all(...w.params, f.limit, f.offset ?? 0)
       );
       return { total, events };
     },
     /** 항목 하나(uid)의 사건을 넘긴 순서대로 @param {string} uid @returns {EventRow[]} */
     itemEvents(uid) {
-      return /** @type {EventRow[]} */ (db.prepare('SELECT * FROM events WHERE uid = ? ORDER BY occurred_at, received_at, id').all(uid.toLowerCase()));
+      return /** @type {EventRow[]} */ (db.prepare(`SELECT * FROM ${HANDOFFS} WHERE uid = ? ORDER BY occurred_at, received_at, id`).all(uid.toLowerCase()));
+    },
+    /** 항목 하나(uid)의 검수 판정을 순서대로. 되돌린 것과 넘김을 찾지 못한 것도 있다 @param {string} uid @returns {VerdictRow[]} */
+    itemVerdicts(uid) {
+      return /** @type {VerdictRow[]} */ (db.prepare('SELECT * FROM verdicts WHERE uid = ? ORDER BY occurred_at, received_at, id').all(uid.toLowerCase()));
     },
     /**
      * 열 하나로 묶어 센다. 많은 것부터
@@ -180,13 +242,13 @@ function createStore(db) {
       return /** @type {any[]} */ (
         db
           .prepare(
-            `SELECT ${column} AS value, COUNT(*) AS count, COUNT(DISTINCT uid) AS items FROM events ${w.sql} GROUP BY value ORDER BY count DESC, value LIMIT ?`,
+            `SELECT ${column} AS value, COUNT(*) AS count, COUNT(DISTINCT uid) AS items FROM ${HANDOFFS} ${w.sql} GROUP BY value ORDER BY count DESC, value LIMIT ?`,
           )
           .all(...w.params, f.limit)
       ).map((r) => ({ value: r.value, count: Number(r.count), items: Number(r.items) }));
     },
     /**
-     * 사건을 한 트랜잭션으로 넣는다. 이미 있는 사건 id 는 건너뛴다(재시도로 두 번 와도 하나만 남음).
+     * 사건을 한 트랜잭션으로 넣는다. 이미 있는 사건 id 와 이미 되돌린 판정은 건너뛴다(재시도로 두 번 와도 하나만 남음).
      * @param {import('./fields.mjs').StoredEvent[]} events
      * @param {string} receivedAt
      * @returns {{ accepted: number, duplicate: number }}
@@ -195,13 +257,7 @@ function createStore(db) {
       let accepted = 0;
       db.exec('BEGIN');
       try {
-        for (const e of events) {
-          const { changes } = insert.run(
-            e.id, e.type, e.uid, e.installId, e.at, receivedAt, e.memo, e.expected, e.kind,
-            e.targetText, e.targetTag, e.category, e.rejectionType, e.rejectionMemo, e.env, e.via, e.agent,
-          );
-          accepted += Number(changes);
-        }
+        for (const e of events) accepted += Number(insertOne(e, receivedAt));
         db.exec('COMMIT');
       } catch (err) {
         db.exec('ROLLBACK');
@@ -211,12 +267,13 @@ function createStore(db) {
     },
     /** 설치 id 로 보낸 사건을 모두 지운다. 지운 수를 돌려준다 @param {string} installId */
     deleteInstall(installId) {
-      return Number(deleteInstallStmt.run(installId.toLowerCase()).changes);
+      return deleteInstallStmts.reduce((n, s) => n + Number(s.run(installId.toLowerCase()).changes), 0);
     },
     /** 받은 시각이 before 보다 이른 사건을 지운다 @param {string} before */
     prune(before) {
-      return Number(pruneStmt.run(before).changes);
+      return pruneStmts.reduce((n, s) => n + Number(s.run(before).changes), 0);
     },
+    /** 쌓인 넘김과 판정의 수 */
     count() {
       return Number(/** @type {{ n: number }} */ (countStmt.get()).n);
     },
@@ -238,6 +295,8 @@ export const GROUP_COLUMNS = {
   category: 'category',
   kind: 'kind',
   rejection_type: 'rejection_type',
+  verdict: 'verdict',
+  verdict_rejection_type: 'verdict_rejection_type',
   env: 'env',
   via: 'via',
   agent: 'agent',
@@ -258,6 +317,8 @@ export const GROUP_COLUMNS = {
  * @property {string} [agent]
  * @property {string} [installId]
  * @property {string} [rejectionType] 반려 유형, 'none'(처음 넘김) 또는 'any'(다시 넘김)
+ * @property {string} [verdict] 이 넘김의 검수 결과. 'none' 은 아직 판정이 없는 것
+ * @property {string} [verdictRejectionType] 이 넘김이 반려된 유형
  * @property {string} [since] 받은 시각이 이 시각 이후
  * @property {string} [until] 받은 시각이 이 시각 이전
  */
@@ -281,6 +342,21 @@ export const GROUP_COLUMNS = {
  * @property {string | null} env
  * @property {string | null} via
  * @property {string | null} agent
+ * @property {string | null} verdict
+ * @property {string | null} verdict_rejection_type
+ * @property {string | null} verdict_rejection_memo
+ * @property {string | null} verdict_at
+ */
+
+/**
+ * @typedef {object} VerdictRow
+ * @property {string} id
+ * @property {string | null} handoff_id
+ * @property {string} occurred_at
+ * @property {string} result
+ * @property {string | null} rejection_type
+ * @property {string | null} rejection_memo
+ * @property {string | null} undone_at
  */
 
 /** @typedef {ReturnType<typeof openDb>} Store */

@@ -36,7 +36,7 @@ import { DEFAULT_CATEGORY, Evidence, isRunnerReady, SEND_TARGET_LABEL, SEND_TARG
 import { nowStamp } from '@/lib/stamp';
 import { ReviewTarget, useReview } from './useReview';
 import { useCollect } from './useCollect';
-import { buildHandoffEvent, type CollectVia } from '@/lib/collect';
+import { buildHandoffEvent, buildVerdictEvent, type CollectVia } from '@/lib/collect';
 import { isCategorySaving, isItemSaving, leftoverSaves, useActiveSaves } from './useActiveSaves';
 
 export type Connection = 'none' | 'prompt' | 'granted';
@@ -83,7 +83,7 @@ export function usePinProof() {
   /** 러너(apps/runner)의 연결 표시와 최근 요청. 러너가 없으면 null · [] */
   const [runnerStatus, setRunnerStatus] = useState<RunnerStatus | null>(null);
   const [runnerRequests, setRunnerRequests] = useState<RunnerRequest[]>([]);
-  /** 연결한 PINProof 서버로 넘긴 항목의 원문을 보낸다(docs/decisions/collection.md). 미연결이면 아무것도 하지 않는다 */
+  /** 연결한 PINProof 서버로 넘긴 항목의 원문과 검수 판정을 보낸다(docs/decisions/collection.md). 미연결이면 아무것도 하지 않는다 */
   const collect = useCollect();
   const collectOn = collect.connected && collect.enabled;
   const recordHandoff = collect.record;
@@ -502,7 +502,7 @@ export function usePinProof() {
     async (selector: string, tag?: string) => (await toContent<MeasureReply>({ type: 'bn:measure', selector, tag }))?.measured ?? null,
     [toContent],
   );
-  const review = useReview({ folder: handleRef, waiting: views.reviewing, say, reload: refreshRecords, open: openForReview, measure });
+  const review = useReview({ folder: handleRef, waiting: views.reviewing, say, reload: refreshRecords, open: openForReview, measure, recordVerdict: collect.recordVerdict, recordUndone: collect.recordUndone });
 
   /** 지금 담을 카테고리(앱별로 기억) */
   const setCategory = useCallback(
@@ -1349,7 +1349,12 @@ export function usePinProof() {
     collectPreview: () => {
       const v = views.mine[0] ?? views.archived[0];
       const item = v && modelsRef.current.get(v.summary.id);
-      return item ? buildHandoffEvent({ item, text: '', via: 'copy', installId: '(처음 연결할 때 만듦)', id: '(넘길 때마다 새로 만듦)' }) : null;
+      if (!item) return null;
+      const installId = '(처음 연결할 때 만듦)';
+      return [
+        buildHandoffEvent({ item, text: '', via: 'copy', installId, id: '(넘길 때마다 새로 만듦)' }),
+        buildVerdictEvent({ uid: item.evidence.uid, installId, id: '(검수할 때마다 새로 만듦)', rejected: { type: '기타', memo: '(반려할 때 쓴 메모)' } }),
+      ];
     },
   };
 }

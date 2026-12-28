@@ -1,5 +1,18 @@
 import { randomUUID } from 'node:crypto';
 
+/** 검수 판정 사건. 승인이 기본 */
+export function verdict(overrides = {}) {
+  return {
+    id: randomUUID(),
+    type: 'verdict',
+    uid: 'mxvr6cns-b3lmlx',
+    installId: '11111111-2222-4333-8444-555555555555',
+    at: '2026-12-20T11:00:00+09:00',
+    result: 'approved',
+    ...overrides,
+  };
+}
+
 /** 결정 문서의 필드를 모두 채운 넘김 사건 */
 export function handoff(overrides = {}) {
   return {
