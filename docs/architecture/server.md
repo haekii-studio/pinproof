@@ -4,9 +4,9 @@ PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우�
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | 실행 `apps/server/bin/pinproof-server.mjs` · HTTP `apps/server/src/server.mjs` · 필드 검사 `apps/server/src/fields.mjs` · DB `apps/server/src/db.mjs` · 설정과 토큰 `apps/server/src/config.mjs` · 요청 제한 `apps/server/src/rate-limit.mjs` · MCP `apps/server/src/mcp.mjs` · 목록 화면 `apps/server/src/viewer.mjs` · `apps/server/src/viewer.html` · 이미지 `apps/server/Dockerfile` · `apps/server/compose.yaml` |
+| 관련 코드 | 실행 `apps/server/bin/pinproof-server.mjs` · HTTP `apps/server/src/server.mjs` · 필드 검사 `apps/server/src/fields.mjs` · DB `apps/server/src/db.mjs` · 설정과 토큰 `apps/server/src/config.mjs` · 요청 제한 `apps/server/src/rate-limit.mjs` · MCP `apps/server/src/mcp.mjs` · Archive 화면 `apps/server/src/archive.mjs` · `apps/web/src/shared/config/served-host.ts` · 이미지 `apps/server/Dockerfile` · `apps/server/compose.yaml` |
 | 값의 정본 | 받는 필드 · 코드값 · 글자 수 상한 · 한 요청의 사건 수: `apps/server/src/fields.mjs`(무엇을 받을지는 [넘긴 항목의 원문 수집](../decisions/collection.md) 결정 1). 본문 상한 · 요청 제한 기본값: `apps/server/src/server.mjs` 의 `DEFAULT_LIMITS`. 환경 변수와 기본 포트 · 파일 이름: `apps/server/src/config.mjs`. 스키마: `apps/server/src/db.mjs` 의 `MIGRATIONS`. MCP 도구 · 지원 버전 · 한 번에 돌려주는 수: `apps/server/src/mcp.mjs` 의 `TOOLS` · `PROTOCOL_VERSIONS` · `MAX_LIMIT`, 세기 도구로 묶을 수 있는 열: `db.mjs` 의 `GROUP_COLUMNS` |
-| 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답 · 목록 화면), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수), `apps/server/test/mcp.test.mjs`(도구 · 거르기 · HTTP). `npm test` 에 들어 있음 |
+| 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답 · Archive 화면), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수), `apps/server/test/mcp.test.mjs`(도구 · 거르기 · HTTP). `npm test` 에 들어 있음 |
 
 결정 이유와 고려했다가 뺀 방식은 [넘긴 항목의 원문 수집](../decisions/collection.md)에 있습니다.
 
@@ -15,6 +15,7 @@ PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우�
 Node.js 22.13 이상이 필요합니다(`node:sqlite`). 저장소 루트에서 실행합니다. Docker 이미지 안에서는 같은 명령을 `docker compose exec server pinproof-server <명령>` 으로 씁니다.
 
 ```bash
+npm run build:web                      # 서버 주소에서 열 PINProof Archive 를 만듦. 웹을 바꾸면 다시 실행
 npm run server                         # 서버를 켬. 처음이면 토큰을 만들어 로그에 한 번 보여 줌
 npm run server -- token                # 확장프로그램에 넣을 토큰을 다시 봄
 npm run server -- token --rotate       # 토큰을 새로 만듦(켜 둔 서버는 다시 켜야 바뀜)
@@ -34,21 +35,21 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 | `PINPROOF_TOKEN` | 토큰을 직접 정할 때. 없으면 데이터 폴더의 `token` 파일을 쓰고, 그것도 없으면 만듦 |
 | `PINPROOF_RETENTION_DAYS` | 받은 지 이 날수가 지난 사건을 켤 때와 하루마다 지움. 0 이면 지우지 않음 |
 | `PINPROOF_RATE_PER_ADDRESS` · `PINPROOF_RATE_PER_INSTALL` | 1분 동안 주소 하나의 요청 수, 설치 id 하나의 사건 수. 0 이면 제한 없음 |
-| `PINPROOF_WEB_ORIGINS` | 목록을 읽을 수 있는 PINProof Archive 의 출처(예: `https://archive.example`). 여럿이면 쉼표로 나눔. 비우면 이 컴퓨터에서 켠 Archive 만(`server.mjs` 의 `DEFAULT_WEB_ORIGINS`) |
+| `PINPROOF_WEB_ORIGINS` | 따로 띄운 PINProof Archive 의 출처. 서버가 여는 화면은 적지 않아도 됨(예: `https://archive.example`). 여럿이면 쉼표로 나눔. 비우면 이 컴퓨터에서 켠 Archive 만(`server.mjs` 의 `DEFAULT_WEB_ORIGINS`) |
 | `PINPROOF_TRUST_PROXY` | `1` 이면 앞단 리버스 프록시가 붙인 `X-Forwarded-For` 의 첫 주소로 요청 제한을 셈 |
 
 토큰은 원문과 함께 오가므로, 사내망이라도 https 를 붙인 리버스 프록시 뒤에 두기를 권합니다. 확장프로그램은 내 컴퓨터가 아닌 http 주소에 연결하면 경고를 보여 줍니다.
 
 ## API
 
-`/health` 와 목록 화면의 파일(`/` · `/fonts/…`) 말고는 모두 `Authorization: Bearer <토큰>` 이 필요합니다. 응답은 목록 화면의 파일을 빼면 JSON 입니다.
+`/health` 와 Archive 화면의 파일 말고는 모두 `Authorization: Bearer <토큰>` 이 필요합니다. 응답은 Archive 화면의 파일을 빼면 JSON 입니다.
 
 | 경로 | 하는 일 | 응답 |
 | --- | --- | --- |
 | `GET /health` | 살아 있는지, 서버 버전과 스키마 버전 | `{ ok, version, schema }` |
 | `POST /mcp` | 에이전트가 읽는 MCP(아래 "MCP") | JSON-RPC 응답 |
-| `GET /` | 쌓인 넘김을 표로 보는 화면(아래 "목록 화면"). 토큰 없이 열리고 데이터는 들어 있지 않음 | HTML |
-| `GET /v1/events` | 목록 화면과 PINProof Archive 가 읽는 사건 한 쪽(새것부터). `query` · `category` · `limit`(상한은 `server.mjs` 의 `MAX_PAGE`) · `offset` 으로 거르고 나눔 | `{ total, offset, events, categories }` |
+| `GET /archive` 와 화면 파일 | PINProof Archive(아래 "Archive 화면"). 토큰 없이 열리고 데이터는 들어 있지 않음. `/` 는 여기로 보냄 | HTML 등 |
+| `GET /v1/events` | PINProof Archive 가 읽는 사건 한 쪽(새것부터). `query` · `category` · `limit`(상한은 `server.mjs` 의 `MAX_PAGE`) · `offset` 으로 거르고 나눔 | `{ total, offset, events, categories }` |
 | `POST /v1/events` | 사건을 받아 쌓음. 본문은 `{ "events": [사건, …] }` | `{ accepted, duplicate, rejected: [{ index, id, reason }] }` |
 | `DELETE /v1/installs/<설치 id>` | 그 설치 id 로 받은 사건을 모두 지움 | `{ deleted }` |
 
@@ -81,15 +82,14 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 - **요청 전체를 거절하는 경우**: 토큰이 틀리면 401, 본문이 JSON 이 아니거나 `events` 배열이 없으면 400, 본문 · 사건 수가 상한을 넘으면 413, `Content-Type` 이 JSON 이 아니면 415, 요청 제한에 걸리면 429 와 `Retry-After`(초). 429 · 5xx 는 나중에 다시 보내면 받습니다.
 - **CORS**: `chrome-extension://` 출처와 `PINPROOF_WEB_ORIGINS` 에 적은 웹 출처에만 엽니다. 웹 출처에는 읽기(GET)만 허용하고, 토큰은 똑같이 확인합니다. 확장프로그램 패널은 서버 주소의 사이트 권한 없이 이 CORS 로 보냅니다([PINProof 서버 연결](../features/server-connect.md)).
 
-## 목록 화면
+## Archive 화면
 
-브라우저로 서버 주소(예: `http://localhost:8787`)를 열고 토큰을 넣으면 `events` 테이블에 쌓인 넘김이 새것부터 표로 보입니다. 낱말과 카테고리로 거르고, 받은 시각을 누르면 그 줄의 모든 열을 봅니다. 화면이 보이는 동안 새로 온 사건을 스스로 다시 읽습니다.
+브라우저로 서버 주소(예: `http://localhost:8787`)를 열면 PINProof Archive 가 열립니다. 서버가 켜져 있는 동안 늘 열리므로 Archive 를 따로 켜지 않아도 됩니다. 처음 한 번 [서버 연결] 에 토큰만 넣으면 쌓인 넘김이 보이고, 화면이 보이는 동안 새로 온 사건을 스스로 다시 읽습니다. 보여 주는 규칙은 [PINProof Archive 의 로컬과 DB](../features/archive-server.md)와 같습니다.
 
-- **읽기 전용**: 고치거나 지우는 기능은 없습니다. 분류 · 패턴 화면은 [결정 3](../decisions/collection.md)대로 MCP 실험 뒤에 정합니다.
-- **토큰**: 확장프로그램에 넣는 것과 같습니다. 한 번 넣으면 그 브라우저의 `localStorage` 에 남아 다음부터는 바로 열립니다. [잠그기] 를 누르거나 토큰이 틀리면 지워지고, 열어 둔 다른 탭도 함께 잠깁니다. 여럿이 쓰는 컴퓨터에서는 다 본 뒤 [잠그기] 를 누릅니다.
-- **파일**: `apps/server/src/viewer.html` 하나와 `packages/shared` 의 디자인 토큰 · 글꼴입니다. 외부 주소를 부르지 않아 폐쇄망에서도 그대로 보이고, CSP 로 다른 주소 호출과 다른 페이지에 끼워 넣기를 막습니다. 받은 글은 HTML 로 해석하지 않고 글자로만 넣습니다.
-
-PINProof Archive 도 같은 API 로 쌓인 넘김을 읽어 로컬 항목과 함께 보여 줍니다([PINProof Archive 의 로컬과 DB](../features/archive-server.md)).
+- **파일**: `apps/web` 의 빌드 결과입니다. 이미지는 Dockerfile 이 만들어 넣고, 소스로 켤 때는 `npm run build:web` 을 먼저 실행합니다. 빌드하지 않았으면 화면 대신 그 방법을 알려 주고, 받기 · MCP 는 그대로 동작합니다.
+- **자기 서버만 부름**: 화면에 표시(`SERVED_META`)를 넣어 준 서버에 바로 연결하고, CSP 로 다른 주소 호출과 다른 페이지에 끼워 넣기를 막습니다. 그래서 폐쇄망에서도 그대로 보입니다.
+- **토큰**: 확장프로그램에 넣는 것과 같습니다. 그 브라우저의 `localStorage` 에 남아 다음부터는 바로 열리고, [연결 해제] 를 누르면 지워집니다. 여럿이 쓰는 컴퓨터에서는 다 본 뒤 연결을 해제합니다.
+- **폴더 연결**: 브라우저는 `localhost` 나 https 주소에서만 폴더를 열어 줍니다. 다른 컴퓨터의 http 주소로 열면 DB 의 넘김만 보입니다.
 
 ## MCP
 
@@ -124,7 +124,7 @@ claude mcp add --transport http pinproof <서버 주소>/mcp --header "Authoriza
 
 | 위험 | 막는 방법 |
 | --- | --- |
-| 토큰 없이 보내거나 읽음 | `/health` 와 데이터가 없는 목록 화면의 파일 말고는 모두 토큰 확인. 비교는 고정 시간(`timingSafeEqual`) |
+| 토큰 없이 보내거나 읽음 | `/health` 와 데이터가 없는 Archive 화면의 파일 말고는 모두 토큰 확인. 비교는 고정 시간(`timingSafeEqual`) |
 | 토큰 맞히기 · 폭주 | 주소별 요청 수 제한(토큰이 틀린 요청도 셈), 설치 id 별 사건 수 제한 |
 | 큰 본문으로 메모리 채우기 | 본문 상한을 넘으면 읽기를 멈추고 413 |
 | 보내지 않기로 한 정보가 쌓임 | 정해진 필드만 골라 저장하고 나머지는 버림 |

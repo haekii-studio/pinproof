@@ -7,7 +7,7 @@ import { normalizeEvent, MAX_EVENTS_PER_REQUEST } from './fields.mjs';
 import { createLimiter } from './rate-limit.mjs';
 import { SCHEMA_VERSION } from './db.mjs';
 import { createMcp, toEvent, DEFAULT_LIMIT, MAX_LIMIT, PROTOCOL_VERSIONS } from './mcp.mjs';
-import { loadViewer } from './viewer.mjs';
+import { loadArchive } from './archive.mjs';
 import { BRAND } from '../../../packages/shared/src/brand.mjs';
 
 export const DEFAULT_LIMITS = {
@@ -34,18 +34,19 @@ export const DEFAULT_WEB_ORIGINS = ['http://localhost:4420', 'http://127.0.0.1:4
  * @property {Partial<typeof DEFAULT_LIMITS>} [limits]
  * @property {boolean} [trustProxy] 앞에 리버스 프록시가 있으면 X-Forwarded-For 의 첫 주소를 쓴다
  * @property {string[]} [webOrigins] 목록 읽기(GET)를 허용할 웹 출처
+ * @property {string} [archiveDir] PINProof Archive 의 빌드 결과 폴더. 없으면 apps/web/dist
  * @property {() => number} [now]
  * @property {(line: string) => void} [log]
  */
 
 /** @param {AppOptions} options */
-export function createApp({ store, token, version, limits = {}, trustProxy = false, webOrigins = DEFAULT_WEB_ORIGINS, now = Date.now, log = () => {} }) {
+export function createApp({ store, token, version, limits = {}, trustProxy = false, webOrigins = DEFAULT_WEB_ORIGINS, archiveDir, now = Date.now, log = () => {} }) {
   const l = { ...DEFAULT_LIMITS, ...limits };
   const byAddress = createLimiter({ limit: l.requestsPerAddress, windowMs: l.windowMs, now });
   const byInstall = createLimiter({ limit: l.eventsPerInstall, windowMs: l.windowMs, now });
   const tokenHash = sha256(token);
   const mcp = createMcp({ store, version, name: `${BRAND} 서버` });
-  const viewer = loadViewer();
+  const archive = loadArchive(archiveDir);
 
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
   async function handle(req, res) {
@@ -58,10 +59,10 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
       return send(res, 200, { ok: true, version, schema: SCHEMA_VERSION });
     }
 
-    // 목록 화면의 파일. 데이터가 없어 토큰 없이 준다
-    const page = viewer.get(path);
+    // PINProof Archive 의 파일. 데이터가 없어 토큰 없이 준다
+    const page = archive(path);
     if (page && req.method === 'GET') {
-      res.writeHead(200, { ...page.headers, 'Content-Length': page.body.length, 'X-Content-Type-Options': 'nosniff' });
+      res.writeHead(page.status, { ...page.headers, 'Content-Length': page.body.length, 'X-Content-Type-Options': 'nosniff' });
       return void res.end(page.body);
     }
 
@@ -134,7 +135,7 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
   }
 
   /**
-   * 목록 화면이 읽는 사건 한 쪽(새것부터)과 고를 수 있는 카테고리
+   * PINProof Archive 가 읽는 사건 한 쪽(새것부터)과 고를 수 있는 카테고리
    * @param {URLSearchParams} params @param {import('node:http').ServerResponse} res
    */
   function listEvents(params, res) {

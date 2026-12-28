@@ -6,6 +6,7 @@ import {
 } from '@haekii-studio/ui-react';
 import { ARCHIVE_NAME, BRAND, type ArchiveProject } from '@pinproof/shared';
 import { Link } from '@tanstack/react-router';
+import { SERVED_HOST } from '@/shared/config/served-host';
 import { ARCHIVE_VERSION } from '@/shared/config/version';
 import { themeLabel, type ThemePref } from '@/shared/lib/theme';
 import {
@@ -82,11 +83,14 @@ export function ArchiveSidebar({
       header={<ArchiveBrand />}
       footer={
         <>
-          <SidebarNavigationGroup>
-            <SidebarNavigationItem icon={<ArrowRightIcon size={15} />} render={<Link to="/" />}>
-              소개
-            </SidebarNavigationItem>
-          </SidebarNavigationGroup>
+          {/* PINProof 서버가 준 화면은 Archive 만 보여 준다 */}
+          {!SERVED_HOST && (
+            <SidebarNavigationGroup>
+              <SidebarNavigationItem icon={<ArrowRightIcon size={15} />} render={<Link to="/" />}>
+                소개
+              </SidebarNavigationItem>
+            </SidebarNavigationGroup>
+          )}
           <SegmentedControl
             label="테마"
             size="s"

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
+import { SERVED_HOST } from '@/shared/config/served-host';
 import {
   ServerError,
   readHandoffs,
@@ -11,6 +12,8 @@ import {
 /** 연결한 서버의 주소와 토큰. 연결을 끊으면 지운다 */
 const STORAGE_KEY = 'pinproof.archive.server';
 const QUERY_KEY = 'pinproof-server-handoffs';
+/** 화면을 켜 둔 동안 새로 쌓인 넘김을 다시 읽는 주기. 보이지 않는 탭에서는 멈춘다 */
+const REFRESH_MS = 30_000;
 const NO_HANDOFFS: Handoff[] = [];
 
 function readConnection(): ServerConnection | null {
@@ -19,7 +22,7 @@ function readConnection(): ServerConnection | null {
       localStorage.getItem(STORAGE_KEY) ?? 'null',
     ) as Partial<ServerConnection> | null;
     return typeof saved?.host === 'string' && typeof saved.token === 'string'
-      ? { host: saved.host, token: saved.token }
+      ? { host: SERVED_HOST ?? saved.host, token: saved.token }
       : null;
   } catch {
     return null;
@@ -37,6 +40,7 @@ export function useServerHandoffs() {
     // 내 컴퓨터의 서버는 인터넷이 끊겨도 읽을 수 있고, 실패한 이유는 바로 보여 준다
     networkMode: 'always',
     retry: false,
+    refetchInterval: REFRESH_MS,
   });
 
   /** 읽어 본 뒤에만 저장한다. 실패하면 이유를 돌려준다 */

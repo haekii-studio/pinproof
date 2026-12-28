@@ -56,6 +56,8 @@
 
 `apps/web`은 보관된 항목을 모아 보는 웹사이트입니다. 따로 띄울 백엔드 없이 브라우저에서 `.pinproof/` 폴더를 직접 읽고, 연결한 PINProof 서버에 쌓인 넘김도 함께 보여 줍니다.
 
+PINProof 서버를 띄웠으면 서버 주소(`http://localhost:8787`)에서 바로 열립니다. 서버 없이 보거나 개발할 때는 따로 켭니다.
+
 ```bash
 npm run dev:web   # http://localhost:4420
 ```

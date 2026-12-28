@@ -99,7 +99,7 @@ try {
 
   // Archive 로 가는 링크: 새 탭에서 열리고, 바닥 줄의 버튼과 겹치지 않는다
   const archive = panel.getByRole('link', { name: 'Archive 이동' });
-  c.check((await archive.getAttribute('href')) === 'http://localhost:4420/archive' && (await archive.getAttribute('target')) === '_blank', 'archive-link: Archive 를 새 탭으로 여는 링크');
+  c.check((await archive.getAttribute('href')) === 'http://localhost:8787/archive' && (await archive.getAttribute('target')) === '_blank', 'archive-link: Archive 를 새 탭으로 여는 링크');
   const [linkBox, serverBox] = await Promise.all([archive.boundingBox(), serverBtn.boundingBox()]);
   c.check(!!linkBox && !!serverBox && linkBox.x + linkBox.width <= serverBox.x, 'archive-link: 서버 버튼과 겹치지 않음');
   await h.snap('archive-link');

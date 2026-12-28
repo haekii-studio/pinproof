@@ -19,6 +19,7 @@ import {
   type ArchiveView,
 } from '@/features/archive-nav/ui/ArchiveSidebar';
 import { ServerDialog, serverErrorText } from '@/features/server-connect/ui/ServerDialog';
+import { SERVED_HOST } from '@/shared/config/served-host';
 import { cn } from '@/shared/lib/cn';
 import { FolderPlusIcon, MenuIcon, RefreshIcon, ServerIcon } from '@/shared/ui/kit/icon';
 import { useModal } from '@/shared/ui/kit/use-modal';
@@ -122,7 +123,11 @@ function ArchivePage() {
     </Button>
   );
   const connectServerButton = (
-    <Button variant="outlined" start={<ServerIcon size={15} />} onClick={() => setServerOpen(true)}>
+    <Button
+      variant={SERVED_HOST ? undefined : 'outlined'}
+      start={<ServerIcon size={15} />}
+      onClick={() => setServerOpen(true)}
+    >
       서버 연결
     </Button>
   );
@@ -228,13 +233,15 @@ function ArchivePage() {
             className="min-h-[60dvh]"
             title="연결된 폴더나 서버가 없습니다"
             description={
-              archive.supportsFs
-                ? '.pinproof/ 가 있는 프로젝트 폴더를 연결하면 기록이 열립니다.'
-                : '폴더 연결은 Chrome 이나 Edge 에서 할 수 있습니다.'
+              SERVED_HOST
+                ? '서버를 연결하면 쌓인 항목이 열립니다.'
+                : archive.supportsFs
+                  ? '.pinproof/ 가 있는 프로젝트 폴더를 연결하면 기록이 열립니다.'
+                  : '폴더 연결은 Chrome 이나 Edge 에서 할 수 있습니다.'
             }
             actions={
               <>
-                {connectFolderButton}
+                {!SERVED_HOST && connectFolderButton}
                 {connectServerButton}
               </>
             }
