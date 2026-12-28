@@ -23,9 +23,10 @@ const frozen = ([a, b]) => ['css', 'waapi', 'shadow'].every((k) => a[k] === b[k]
 const playing = ([a, b]) => ['css', 'waapi', 'shadow'].every((k) => a[k] !== b[k]) && b.video;
 const button = h.toolbar.root.locator('[data-act="freeze"]');
 const key = async () => {
-  await app.keyboard.press('Alt', { delay: 40 });
-  await app.waitForTimeout(80);
-  await app.keyboard.press('Alt', { delay: 40 });
+  for (let i = 0; i < 2; i++) {
+    await app.keyboard.press('Control+Alt', { delay: 40 });
+    await app.waitForTimeout(80);
+  }
 };
 const pressed = async () => (await button.getAttribute('aria-pressed')) === 'true';
 
@@ -116,9 +117,15 @@ try {
     await app.keyboard.up('Alt');
   }
   c.check(!(await pressed()), 'Alt 를 누른 채 페이지를 두 번 눌러도 멈추지 않음');
-  await app.keyboard.press('Alt', { delay: 500 });
-  await app.keyboard.press('Alt', { delay: 500 });
-  c.check(!(await pressed()), '길게 두 번 누르면(페이지 조작) 멈추지 않음');
+  for (let i = 0; i < 2; i++) await app.keyboard.press('Alt', { delay: 40 });
+  c.check(!(await pressed()), 'Alt 만 두 번 누르면(페이지 조작) 멈추지 않음');
+  await app.keyboard.down('Control');
+  for (let i = 0; i < 2; i++) await app.keyboard.press('Alt', { delay: 40 });
+  await app.keyboard.up('Control');
+  await app.waitForTimeout(600);
+  c.check(await pressed(), 'Ctrl 을 누른 채 Alt 만 두 번 눌러도 멈춤');
+  await key();
+  c.check(!(await pressed()), '요소 모드에서 Ctrl+Alt 두 번으로 풀림');
   await app.keyboard.press('Escape');
   await app.evaluate(() => {
     document.body.insertAdjacentHTML('beforeend', '<input id="typing">');
@@ -129,7 +136,7 @@ try {
   await app.evaluate(() => document.getElementById('typing').remove());
   await key();
   await app.waitForTimeout(100);
-  c.check(await pressed(), '다시 Alt 두 번으로 멈춤');
+  c.check(await pressed(), '다시 Ctrl+Alt 두 번으로 멈춤');
   await panel.close();
   await app.waitForTimeout(400);
   c.check(playing(await pair()), '패널을 닫으면 다시 재생');

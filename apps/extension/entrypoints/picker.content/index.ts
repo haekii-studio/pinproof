@@ -32,7 +32,7 @@ import { elementStyle, hoverProps, layoutParent } from '@/lib/style';
 import type { MeasuredStyle } from '@/lib/styleDiff';
 import { currentRoute } from '@/lib/pending-requests';
 import { ComponentInfo, Evidence } from '@/lib/types';
-import { AltTaps } from './altTaps';
+import { ChordTaps } from './chordTaps';
 import { Freezer } from './freezer';
 import { GapLines } from './gapLines';
 import { Markers } from './markers';
@@ -125,7 +125,7 @@ class Picker {
   private dragRect!: HTMLElement;
   private toolbar!: Toolbar;
   private freezer!: Freezer;
-  private altTaps = new AltTaps();
+  private chordTaps = new ChordTaps();
   private popover!: Popover;
   /** 패널로 보내고 아직 답을 받지 못한 담기 수 */
   private delivering = 0;
@@ -200,12 +200,12 @@ class Picker {
       this.toolbar.show();
     });
 
-    // 단축키: Alt+Shift+E/T/R 모드, H 마커 숨기기, F 또는 Alt 두 번 화면 멈추기 (입력 중에는 무시)
+    // 단축키: Alt+Shift+E/T/R 모드, H 마커 숨기기, F 또는 Ctrl+Alt 두 번 화면 멈추기 (입력 중에는 무시)
     window.addEventListener(
       'keydown',
       (e) => {
-        if (this.isTyping(e)) return this.altTaps.reset();
-        this.altTaps.onDown(e);
+        if (this.isTyping(e)) return this.chordTaps.reset();
+        this.chordTaps.onDown(e);
         if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey) {
           const map: Record<string, PickMode> = { KeyE: 'element', KeyT: 'text', KeyR: 'region' };
           const m = map[e.code];
@@ -226,14 +226,11 @@ class Picker {
     window.addEventListener(
       'keyup',
       (e) => {
-        if (!this.altTaps.onUp(e) || !this.port) return;
-        // Windows 에서 Alt 를 떼면 브라우저 메뉴로 포커스가 옮겨 간다
-        e.preventDefault();
-        this.setFrozen(!this.freezer.on);
+        if (this.chordTaps.onUp(e) && this.port) this.setFrozen(!this.freezer.on);
       },
       true,
     );
-    for (const t of ['pointerdown', 'blur'] as const) window.addEventListener(t, () => this.altTaps.reset(), true);
+    for (const t of ['pointerdown', 'blur'] as const) window.addEventListener(t, () => this.chordTaps.reset(), true);
 
     // SPA route 변경 감지 → 패널에 현재 URL을 알린다
     setInterval(() => {
