@@ -42,6 +42,16 @@ kbd {
   background: var(--color-ink); color: var(--color-inverse); font: 500 11px/1.4 var(--font-mono); box-shadow: var(--ring-paper);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
 }
+/* 이웃 · 부모까지의 간격. 어느 바탕에서도 보이게 선에도 종이 테두리를 두른다 */
+.gap { position: fixed; background: var(--color-ink); box-shadow: var(--ring-paper); pointer-events: none; }
+.gap.v { width: 1px; }
+.gap.h { height: 1px; }
+.gap span {
+  position: absolute; padding: 0 4px; border-radius: var(--radius-s); background: var(--color-surface); color: var(--color-ink);
+  font: 600 11px/16px var(--font-mono); box-shadow: 0 0 0 1px var(--color-ink);
+}
+.gap.v span { left: 5px; top: 50%; transform: translateY(-50%); }
+.gap.h span { top: 5px; left: 50%; transform: translateX(-50%); }
 .catcher { position: fixed; inset: 0; cursor: crosshair; pointer-events: auto; background: rgb(var(--ink-rgb) / 0.03); }
 .drag { position: fixed; border: 1.5px dashed var(--color-ink); background: var(--color-wash); box-shadow: var(--ring-paper); }
 .drag::after {
@@ -210,6 +220,12 @@ kbd {
 .field textarea::placeholder { color: var(--color-ink-faint); }
 .field-foot { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 8px 7px; color: var(--color-ink-faint); font-size: 12px; }
 .field-foot .sp { flex: 1; }
+.p-gaps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.p-gap {
+  height: 24px; padding: 0 8px; border: 1px solid var(--color-line); border-radius: var(--radius-s); background: transparent;
+  color: var(--color-ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; transition: background var(--t), color var(--t);
+}
+.p-gap:hover { background: var(--color-wash); color: var(--color-ink); }
 .p-foot { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
 .p-foot .sp { flex: 1; }
 .vw { display: inline-flex; align-items: center; gap: 5px; color: var(--color-ink-faint); font: 11px var(--font-mono); }

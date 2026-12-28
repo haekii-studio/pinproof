@@ -10,6 +10,11 @@ const style: ElementStyle = {
   height: 48.5,
   css: { display: 'block', padding: '12px 16px', color: 'rgb(0, 0, 0)', border: '1px solid rgb(1, 1, 1)' },
   parent: { tag: 'div', css: { display: 'flex', gap: '12px' } },
+  gaps: [
+    { side: 'top', px: 16, to: '<h2 "위 3px; 아래">' },
+    { side: 'right', px: 12.5, to: '글자' },
+    { side: 'left', px: 0, to: '부모' },
+  ],
 };
 const item = (over: Partial<Item['evidence']> = {}): Item => ({
   id: 1, category: 'UI', status: '완료', created: '2026-12-28T10:00', app: 'http://localhost:3000',
@@ -40,6 +45,15 @@ describe('전후 비교', () => {
     expect(changes(now())).toEqual([]);
     const got = changes(now({ css: { ...style.css, padding: '20px', 'border-radius': '4px' }, parent: { tag: 'div', css: { display: 'flex', gap: '24px' } } }));
     expect(got.map((c) => `${c.label} ${c.before} → ${c.after}`)).toEqual(['padding 12px 16px → 20px', 'border-radius 기본값 → 4px', '부모 gap 12px → 24px']);
+  });
+
+  it('간격은 담을 때와 같은 상대까지 잰 변만 견주고, 간격이 없는 예전 항목은 건너뛴다', () => {
+    const gaps: ElementStyle['gaps'] = [{ side: 'top', px: 24, to: '<h2 "바뀐 제목">' }, { side: 'right', px: 12.9, to: '글자' }, { side: 'bottom', px: 5, to: '부모' }];
+    expect(changes(now({ gaps })).map((c) => `${c.label} ${c.before} → ${c.after}`)).toEqual(['위 간격 16px → 24px']);
+    expect(changes(now({ gaps: [{ side: 'top', px: 60, to: '부모' }] }))).toEqual([]);
+    const old = savedStyleOf(renderItem(item({ style: { ...style, gaps: undefined } })))!;
+    expect(old.style.gaps).toBeUndefined();
+    expect(compareStyle(old, now({ gaps }))).toMatchObject({ changes: [] });
   });
 
   it('1px 이 안 되는 크기 차이는 바뀐 것으로 보지 않는다', () => {

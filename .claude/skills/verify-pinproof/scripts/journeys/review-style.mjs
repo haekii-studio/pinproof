@@ -58,6 +58,7 @@ try {
 
   const card = await compare(1);
   c.check(card.includes('padding 12px 16px → 20px') && card.includes('부모 gap 16px → 24px'), '달라진 여백과 부모 간격이 보임');
+  c.check(card.includes('오른쪽 간격 16px → 24px'), '화면에서 잰 간격의 변화도 보임');
   c.check(!/color|font|display|화면 폭/.test(card), '그대로인 값은 보이지 않음');
   await h.snap('changed');
   const save = await compare(2);

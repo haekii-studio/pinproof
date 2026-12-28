@@ -47,6 +47,16 @@ export interface RegionChild {
   text: string;
 }
 
+export type GapSide = 'top' | 'right' | 'bottom' | 'left';
+
+/** 대상의 한 변에서 가장 가까운 이웃(없으면 부모 안쪽)까지의 거리 */
+export interface ElementGap {
+  side: GapSide;
+  px: number;
+  /** `<이웃 이름>` · `글자` · `부모` */
+  to: string;
+}
+
 /** 담을 때 화면에 실제로 적용된 스타일. css 의 키는 CSS 속성 이름, 값은 브라우저가 계산한 그대로이고 기본값과 같은 것은 없다 */
 export interface ElementStyle {
   /** 화면에 보인 크기(px) */
@@ -55,6 +65,8 @@ export interface ElementStyle {
   css: Record<string, string>;
   /** 대상을 배치하는 부모. 자리에 영향을 주는 값만 */
   parent?: { tag: string; css: Record<string, string> };
+  /** 0.5.0 까지 담은 항목에는 없다 */
+  gaps?: ElementGap[];
 }
 
 export interface Evidence {
