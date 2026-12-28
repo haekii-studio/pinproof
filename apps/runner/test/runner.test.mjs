@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pinproof-runner-test-'));
 process.env.PINPROOF_RUNNER_HOME = path.join(tmp, 'home');
-const { createRunner, linkProject, loadConfig, saveConfig, promptFor, checkRequest, commandFor, openCommand, DEFAULT_AGENTS, CLAUDE_ALLOW, CLAUDE_DENY, withoutUnsupported, configPath } = await import('../src/runner.mjs');
+const { createRunner, linkProject, loadConfig, saveConfig, promptFor, checkRequest, commandFor, openCommand, DEFAULT_AGENTS, CLAUDE_ALLOW, CLAUDE_DENY, withoutUnsupported, configPath, itemOutcome } = await import('../src/runner.mjs');
 const FAKE = fileURLToPath(new URL('./fake-agent.mjs', import.meta.url));
 
 let project;
@@ -106,6 +106,12 @@ test('에이전트가 실패하면 실패로 남기고, 다음 요청은 새 세
   req('r3');
   await runner.tick();
   assert.deepEqual(calls().map((c) => c.args[0]), ['start', 'resume', 'start']);
+});
+
+test('다음 항목 형식의 상태 코드값(done)도 완료로 본다', () => {
+  fs.writeFileSync(path.join(project, '.pinproof', 'items', '013.md'), '---\nid: 13\nstatus: done\n---\n');
+  fs.writeFileSync(path.join(project, '.pinproof', 'items', '014.md'), '---\nid: 14\nstatus: pending\n---\n');
+  assert.deepEqual(itemOutcome(project, ['013.md', '014.md']), { completed: ['013.md'], incomplete: ['014.md'] });
 });
 
 test('에이전트가 정상으로 끝나도 완료되지 않은 항목이 있으면 미완료로 남기고, 다음 요청은 같은 세션을 이어 간다', async () => {

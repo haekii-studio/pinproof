@@ -1,5 +1,6 @@
 export * from './types';
 export * from './markdown';
+export * from './itemRecord';
 export * from './paperlogy-range';
 export * from './runner';
 export * from './server-address';

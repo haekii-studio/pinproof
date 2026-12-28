@@ -256,7 +256,7 @@ export function findResultHeading(text: string): number {
   return idx === -1 ? -1 : idx + 1;
 }
 
-function frontmatter(text: string): Record<string, string> | null {
+export function frontmatter(text: string): Record<string, string> | null {
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!m) return null;
   const fields: Record<string, string> = {};
@@ -269,7 +269,7 @@ function frontmatter(text: string): Record<string, string> | null {
 }
 
 /** yaml 문자열(따옴표)이면 풀고, 사람이 따옴표 없이 고친 값도 그대로 받는다 */
-function unquote(value: string | undefined): string {
+export function unquote(value: string | undefined): string {
   if (value === undefined) return '';
   try {
     const v = JSON.parse(value);
@@ -368,9 +368,12 @@ export function renderItem(item: Item): string {
   return out.join('\n');
 }
 
+/** 파일에 적힌 상태를 읽는다. v2 형식의 코드값(`done`)도 받는다 */
+const readStatus = (value: string | undefined): ItemStatus => (value === '완료' || value === 'done' ? '완료' : '대기');
+
 /** 파일 frontmatter 의 처리 상태(에이전트가 완료로 바꾼다) */
 export function statusOf(text: string): ItemStatus {
-  return frontmatter(text)?.status === '완료' ? '완료' : '대기';
+  return readStatus(frontmatter(text)?.status);
 }
 
 /** frontmatter 의 status 줄만 바꾼다(보관함에서 되돌릴 때 대기로) */
@@ -403,7 +406,7 @@ export function parseItemSummary(text: string, fileName: string, archived: boole
   return {
     id,
     category: normalizeCategory(unquote(f.category) || DEFAULT_CATEGORY),
-    status: f.status === '완료' ? '완료' : '대기',
+    status: readStatus(f.status),
     sent: f.sent || undefined,
     reviewed: f.reviewed || undefined,
     created: f.created ?? '',

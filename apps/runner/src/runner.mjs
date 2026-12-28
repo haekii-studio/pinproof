@@ -245,7 +245,7 @@ export function checkRequest(root, request) {
 
 // ---------- 결과 확인 ----------
 
-/** 항목 md 의 frontmatter status(없으면 빈 글자). 파일이 없으면 null. 완료 판단은 패널(itemStatus)과 같다 */
+/** 항목 md 의 frontmatter status(없으면 빈 글자). 파일이 없으면 null. 완료 판단은 패널(packages/shared 의 statusOf)과 같다 */
 export function itemStatus(root, name) {
   let text;
   try {
@@ -266,7 +266,7 @@ export function itemOutcome(root, items) {
   const incomplete = [];
   for (const name of items) {
     const status = itemStatus(root, name);
-    if (status === '완료') completed.push(name);
+    if (status === '완료' || status === 'done') completed.push(name);
     else if (status !== null) incomplete.push(name);
   }
   return { completed, incomplete };
