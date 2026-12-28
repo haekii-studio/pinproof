@@ -1,5 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { SERVED_META } from '../src/archive.mjs';
 import { openDb } from '../src/db.mjs';
 import { createServer } from '../src/server.mjs';
 import { handoff } from './helpers.mjs';
@@ -149,20 +153,42 @@ test('확장프로그램과 정해 둔 웹 출처에만 CORS 를 열고, 웹에�
     assert.equal(denied.headers.get('access-control-allow-origin'), archive.Origin);
   }));
 
-test('목록 화면은 토큰 없이 열리지만 데이터는 없고, 같은 서버만 부른다', () =>
-  withServer(async ({ call }) => {
-    await call('/v1/events', { method: 'POST', body: { events: [handoff({ memo: '비밀 메모' })] } });
-    const res = await call('/', { token: '' });
-    assert.equal(res.status, 200);
-    assert.match(res.headers.get('content-type') ?? '', /text\/html/);
-    const csp = res.headers.get('content-security-policy') ?? '';
-    assert.match(csp, /connect-src 'self'/);
-    assert.match(csp, /frame-ancestors 'none'/);
-    const html = await res.text();
-    assert.ok(!html.includes('비밀 메모') && !html.includes('{{'));
-    assert.equal((await call('/fonts/Paperlogy-4Regular.woff2', { token: '' })).status, 200);
-    assert.equal((await call('/fonts/..%2Ftokens.css')).status, 404);
-  }));
+test('Archive 화면은 토큰 없이 열리지만 데이터는 없고, 같은 서버만 부른다', () => {
+  const archiveDir = mkdtempSync(join(tmpdir(), 'pinproof-archive-'));
+  mkdirSync(join(archiveDir, 'assets'));
+  writeFileSync(join(archiveDir, 'index.html'), '<html><head></head><body></body></html>');
+  writeFileSync(join(archiveDir, 'assets/app.js'), 'export {}');
+  return withServer(
+    async ({ call }) => {
+      await call('/v1/events', { method: 'POST', body: { events: [handoff({ memo: '비밀 메모' })] } });
+      const res = await call('/', { token: '' });
+      assert.equal(res.status, 200);
+      assert.equal(new URL(res.url).pathname, '/archive');
+      assert.match(res.headers.get('content-type') ?? '', /text\/html/);
+      const csp = res.headers.get('content-security-policy') ?? '';
+      assert.match(csp, /connect-src 'self'/);
+      assert.match(csp, /frame-ancestors 'none'/);
+      const html = await res.text();
+      assert.ok(!html.includes('비밀 메모') && html.includes(SERVED_META));
+      const script = await call('/assets/app.js', { token: '' });
+      assert.equal(script.status, 200);
+      assert.match(script.headers.get('content-type') ?? '', /javascript/);
+      assert.equal((await call('/assets/..%2Findex.html')).status, 404);
+    },
+    { archiveDir },
+  ).finally(() => rmSync(archiveDir, { recursive: true }));
+});
+
+test('Archive 를 빌드하지 않았으면 방법을 알려 주고, 받는 일은 그대로 한다', () =>
+  withServer(
+    async ({ call }) => {
+      const res = await call('/archive', { token: '' });
+      assert.equal(res.status, 503);
+      assert.match(await res.text(), /build:web/);
+      assert.equal((await call('/v1/events')).status, 200);
+    },
+    { archiveDir: join(tmpdir(), 'pinproof-archive-none') },
+  ));
 
 test('목록은 토큰이 있어야 읽고, 새것부터 거르고 쪽을 나눈다', () =>
   withServer(async ({ call, tick }) => {

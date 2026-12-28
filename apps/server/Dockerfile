@@ -1,20 +1,34 @@
 # syntax=docker/dockerfile:1
-# PINProof 서버 이미지. 저장소 루트에서 빌드한다(서버가 packages/shared 의 제품 이름 · 디자인 토큰 · 글꼴을 읽는다).
+# PINProof 서버 이미지. 저장소 루트에서 빌드한다(서버가 packages/shared 의 제품 이름을 읽고, apps/web 의 PINProof Archive 를 빌드해 함께 넣는다).
 #   docker build -f apps/server/Dockerfile -t ghcr.io/haekii-studio/pinproof-server:dev .
 # 설치 · 갱신 · 백업은 docs/guides/server.md, 동작 원리는 docs/architecture/server.md 에 있다.
 
 # node:sqlite 가 22.13 부터 플래그 없이 동작한다. 릴리스 워크플로와 같은 메이저를 쓴다.
 ARG NODE_VERSION=24
 
-# 서버가 읽는 파일만 모은다. 서버는 외부 패키지를 쓰지 않아 npm install 이 없다.
+# 서버 주소에서 여는 PINProof Archive 를 빌드한다. 결과는 아키텍처와 상관없어 빌드하는 장비에서 한 번만 돈다.
+# 설치 스크립트는 확장프로그램 준비용이라 돌리지 않는다. 타입 검사는 PR 검사의 check 가 한다.
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS web
+WORKDIR /src
+COPY package.json package-lock.json ./
+COPY apps/extension/package.json apps/extension/package.json
+COPY apps/runner/package.json apps/runner/package.json
+COPY apps/server/package.json apps/server/package.json
+COPY apps/web/package.json apps/web/package.json
+COPY packages/shared/package.json packages/shared/package.json
+RUN npm ci --workspace=@pinproof/web --ignore-scripts --no-audit --no-fund
+COPY packages/shared packages/shared
+COPY apps/web apps/web
+RUN cd apps/web && npx vite build
+
+# 서버가 읽는 파일만 모은다. 서버는 외부 패키지를 쓰지 않아 실행 이미지에는 node_modules 가 없다.
 FROM node:${NODE_VERSION}-alpine AS app
 WORKDIR /app
 COPY packages/shared/src/brand.mjs packages/shared/src/brand.mjs
-COPY packages/shared/tokens.css packages/shared/tokens.css
-COPY packages/shared/fonts/OFL.txt packages/shared/fonts/Paperlogy-4Regular.woff2 packages/shared/fonts/Paperlogy-6SemiBold.woff2 packages/shared/fonts/
 COPY apps/server/package.json apps/server/package.json
 COPY apps/server/bin apps/server/bin
 COPY apps/server/src apps/server/src
+COPY --from=web /src/apps/web/dist apps/web/dist
 
 # 이미지 안의 Node 로 단위 테스트를 돌린다. 릴리스 워크플로가 --target test 로 실행한다.
 FROM app AS test

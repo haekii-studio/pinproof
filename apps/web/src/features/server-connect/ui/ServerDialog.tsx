@@ -8,6 +8,7 @@ import {
 } from '@pinproof/shared';
 import { useState } from 'react';
 import type { ServerConnection, ServerErrorCode } from '@/entities/handoff/api/pinproof-server';
+import { SERVED_HOST } from '@/shared/config/served-host';
 import { CopyIcon, XIcon } from '@/shared/ui/kit/icon';
 import { useModal } from '@/shared/ui/kit/use-modal';
 
@@ -34,7 +35,7 @@ export interface ServerDialogProps {
 export function ServerDialog({ open, host, onConnect, onDisconnect, onClose }: ServerDialogProps) {
   const ref = useModal(open);
   const toast = useToast();
-  const [address, setAddress] = useState(host ?? DEFAULT_HOST);
+  const [address, setAddress] = useState(SERVED_HOST ?? host ?? DEFAULT_HOST);
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [addressError, setAddressError] = useState<string>();
@@ -89,17 +90,20 @@ export function ServerDialog({ open, host, onConnect, onDisconnect, onClose }: S
             onClick={close}
           />
         </div>
-        <Field label="서버 주소" error={addressError}>
-          <TextField
-            value={address}
-            placeholder={DEFAULT_HOST}
-            spellCheck={false}
-            onChange={(e) => {
-              setAddress(e.target.value);
-              setAddressError(undefined);
-            }}
-          />
-        </Field>
+        {/* 서버가 준 화면은 그 서버만 부를 수 있어 주소를 묻지 않는다 */}
+        {!SERVED_HOST && (
+          <Field label="서버 주소" error={addressError}>
+            <TextField
+              value={address}
+              placeholder={DEFAULT_HOST}
+              spellCheck={false}
+              onChange={(e) => {
+                setAddress(e.target.value);
+                setAddressError(undefined);
+              }}
+            />
+          </Field>
+        )}
         <Field label="토큰">
           <TextField
             type="password"

@@ -1,4 +1,4 @@
-import { ARCHIVE_NAME, ARCHIVE_URL, BRAND, LOGO_PATH, LOGO_VIEW_BOX } from '@pinproof/shared';
+import { ARCHIVE_NAME, BRAND, archiveUrl, LOGO_PATH, LOGO_VIEW_BOX } from '@pinproof/shared';
 import { FormEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { formatSize, padId, pagePath } from '@/lib/markdown';
@@ -64,7 +64,7 @@ export function App() {
             <p className="muted">개발 중인 앱 탭(http://localhost:포트 또는 127.0.0.1)을 열면 여기에 기록 도구가 나타납니다. 배포 주소는 그 탭에서 이 패널을 열어 켤 수 있습니다.</p>
           </div>
         )}
-        <PanelMeta />
+        <PanelMeta host={bn.collect.host || null} />
       </div>
     );
   }
@@ -115,7 +115,7 @@ export function App() {
         </div>
       )}
       <footer className="panel-end">
-        <PanelMeta />
+        <PanelMeta host={bn.collect.host || null} />
         <div className="end-actions">
           <ServerConnect bn={bn} />
         {bn.connection === 'granted' && bn.runnerInstalled && bn.runnerLinked && (
@@ -427,10 +427,10 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
 }
 
 /** Archive 로 가는 링크와 지금 쓰는 빌드를 구분하는 줄. 연결 상태와 관계없이 패널 맨 아래에 둔다 */
-function PanelMeta() {
+function PanelMeta({ host }: { host: string | null }) {
   return (
     <div className="panel-meta">
-      <a className="archive-link" href={ARCHIVE_URL} target="_blank" rel="noreferrer" title={`${ARCHIVE_NAME} 를 새 탭에서 엽니다`}>
+      <a className="archive-link" href={archiveUrl(host)} target="_blank" rel="noreferrer" title={`${ARCHIVE_NAME} 를 새 탭에서 엽니다`}>
         Archive 이동
         <Icon name="external" size={11} />
       </a>
