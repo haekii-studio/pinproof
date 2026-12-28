@@ -302,7 +302,7 @@ function RejectForm({ busy, onCancel, onSubmit }: { busy: boolean; onCancel: () 
 
 /**
  * PINProof 서버 연결(docs/decisions/collection.md). 기본은 미연결이고, 주소와 토큰을 넣어 연결하면
- * 넘길 때 항목의 원문을 그 서버로만 보낸다. 연결하기 전에 지금 항목으로 만든 보낼 내용을 보여 준다
+ * 넘길 때 항목의 원문을, 검수할 때 판정을 그 서버로만 보낸다. 연결하기 전에 지금 항목으로 만든 보낼 내용을 보여 준다
  */
 function ServerConnect({ bn }: { bn: PanelModel }) {
   const c = bn.collect;
@@ -373,7 +373,7 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
         data-state={state}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={c.connected ? c.host : '넘긴 항목의 원문을 내 PINProof 서버로 보냅니다'}
+        title={c.connected ? c.host : '넘긴 항목의 원문과 검수 결과를 내 PINProof 서버로 보냅니다'}
         onClick={() => (open ? close() : setOpen(true))}
       >
         {c.connected ? '서버' : '서버 연결'}
@@ -388,7 +388,7 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
               {insecure(c.host) && <p className="cleanup-warn">http 주소라 토큰과 원문이 암호화되지 않습니다.</p>}
               <div className="server-row">
                 <button className="chip server-toggle" aria-pressed={c.enabled} onClick={() => void c.setEnabled(!c.enabled)}>
-                  넘길 때 보내기
+                  넘김 · 검수 보내기
                 </button>
                 <button className="chip server-copy" aria-live="polite" onClick={() => void copyToken()}>
                   <Icon name={tokenCopy === 'copied' ? 'check' : 'copy'} size={11} />

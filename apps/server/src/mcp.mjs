@@ -3,7 +3,7 @@
 // SSE 스트림 · 세션 · 서버가 먼저 보내는 요청은 쓰지 않는다. 도구 목록과 연결 방법은 docs/architecture/server.md 에 있다.
 
 import { GROUP_COLUMNS } from './db.mjs';
-import { KINDS, ENVS, VIAS, REJECTION_TYPES } from './fields.mjs';
+import { KINDS, ENVS, VIAS, REJECTION_TYPES, VERDICT_RESULTS } from './fields.mjs';
 
 /** 지원하는 MCP 버전. 클라이언트가 이 가운데 하나를 요청하면 그대로, 아니면 첫 값으로 답한다 */
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -16,7 +16,7 @@ const ISO_TIME = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z
 
 /** 목록 · 세기 도구가 함께 쓰는 거르기 조건 */
 const FILTER_PROPERTIES = {
-  query: { type: 'string', description: '메모 · 기대 · 담은 대상의 글자 · 반려 메모에 들어 있는 낱말(부분 일치)' },
+  query: { type: 'string', description: '메모 · 기대 · 담은 대상의 글자 · 반려 메모(앞선 것과 이번 것)에 들어 있는 낱말(부분 일치)' },
   category: { type: 'string', description: '카테고리 이름(정확히 일치)' },
   kind: { type: 'string', enum: KINDS, description: '항목 종류' },
   rejection_type: {
@@ -24,6 +24,12 @@ const FILTER_PROPERTIES = {
     enum: ['none', 'any', ...REJECTION_TYPES],
     description: "앞선 반려 유형. 'none' 은 처음 넘긴 사건, 'any' 는 반려 뒤 다시 넘긴 사건",
   },
+  verdict: {
+    type: 'string',
+    enum: ['none', ...VERDICT_RESULTS],
+    description: "이 넘김을 사람이 검수한 결과: approved(승인) · rejected(반려). 'none' 은 아직 판정이 없거나 서버로 오지 않은 것",
+  },
+  verdict_rejection_type: { type: 'string', enum: REJECTION_TYPES, description: '이 넘김이 반려된 유형. rejection_type(앞선 반려)과 다르다' },
   env: { type: 'string', enum: ENVS, description: '개발(local) · 배포(deployed) 화면' },
   via: { type: 'string', enum: VIAS, description: '넘긴 방법: copy(프롬프트 복사) · background · terminal · desktop' },
   agent: { type: 'string', description: '에이전트 이름' },
@@ -39,7 +45,7 @@ export const TOOLS = [
     name: 'list_handoffs',
     title: '넘김 사건 목록',
     description:
-      '사용자가 에이전트에 넘긴(프롬프트 복사 · 보내기) 항목의 원문을 새것부터 돌려준다. 메모는 무엇을 어떻게 고쳐 달라고 했는지, expected 는 기대한 결과, previousRejection 은 앞선 수정이 반려된 이유다. 조건 없이 부르면 최근 사건이다.',
+      '사용자가 에이전트에 넘긴(프롬프트 복사 · 보내기) 항목의 원문을 새것부터 돌려준다. 메모는 무엇을 어떻게 고쳐 달라고 했는지, expected 는 기대한 결과, previousRejection 은 앞선 수정이 반려된 이유, verdict 는 이 넘김을 고친 결과를 사람이 승인 · 반려한 판정이다(없으면 null). 조건 없이 부르면 최근 사건이다.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -54,7 +60,7 @@ export const TOOLS = [
   {
     name: 'get_item',
     title: '항목 하나의 이력',
-    description: '항목 uid 하나로 넘긴 사건을 모두 시간 순서로 돌려준다. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 볼 수 있다.',
+    description: '항목 uid 하나로 넘긴 사건을 모두 시간 순서로 돌려준다. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 볼 수 있다. verdicts 는 이 항목의 검수 판정 전부로, 되돌린 판정(undoneAt)과 넘김이 서버에 없는 판정(handoffId 가 null)도 들어 있다.',
     inputSchema: {
       type: 'object',
       properties: { uid: { type: 'string', description: '항목 uid(list_handoffs 결과의 uid)' } },
@@ -67,7 +73,7 @@ export const TOOLS = [
     name: 'count_handoffs',
     title: '넘김 사건 세기',
     description:
-      '넘김 사건을 열 하나로 묶어 많은 것부터 센다. count 는 사건 수, items 는 서로 다른 항목 수다. 어떤 카테고리 · 종류 · 반려 유형이 많은지, 날짜별로 얼마나 쌓였는지 볼 때 쓴다. 거르기 조건은 list_handoffs 와 같다.',
+      '넘김 사건을 열 하나로 묶어 많은 것부터 센다. count 는 사건 수, items 는 서로 다른 항목 수다. 어떤 카테고리 · 종류 · 반려 유형이 많은지, 날짜별로 얼마나 쌓였는지, group_by 를 verdict 로 하거나 verdict 로 걸러 어떤 넘김이 자주 반려되는지 볼 때 쓴다. 반려 비율은 판정이 없는 넘김(none)을 빼고 계산한다. 거르기 조건은 list_handoffs 와 같다.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -114,7 +120,7 @@ export function createMcp({ store, version, name }) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name, version },
           instructions:
-            '사용자들이 화면 버그 · UI 디테일을 AI 에이전트에 고쳐 달라고 넘긴 원문 기록이다. 읽기만 할 수 있다. count_handoffs 로 전체 모양을 보고, list_handoffs 로 원문을 읽고, get_item 으로 한 항목의 반려 · 재처리 이력을 본다.',
+            '사용자들이 화면 버그 · UI 디테일을 AI 에이전트에 고쳐 달라고 넘긴 원문 기록이다. 읽기만 할 수 있다. count_handoffs 로 전체 모양을 보고, list_handoffs 로 원문을 읽고, get_item 으로 한 항목의 반려 · 재처리 이력을 본다. verdict 가 사람이 검수한 결과다.',
         });
       }
       case 'ping':
@@ -147,7 +153,7 @@ export function createMcp({ store, version, name }) {
       const uid = string(args, 'uid');
       if (!uid) throw new ArgumentError('uid 가 필요합니다');
       const events = store.itemEvents(uid).map(toEvent);
-      return { uid: uid.toLowerCase(), events };
+      return { uid: uid.toLowerCase(), events, verdicts: store.itemVerdicts(uid).map(toVerdict) };
     }
 
     const filter = readFilter(args);
@@ -186,6 +192,8 @@ function readFilter(args) {
     agent: string(args, 'agent'),
     installId: string(args, 'install_id')?.toLowerCase(),
     rejectionType: enumOf('rejection_type', ['none', 'any', ...REJECTION_TYPES]),
+    verdict: enumOf('verdict', ['none', ...VERDICT_RESULTS]),
+    verdictRejectionType: enumOf('verdict_rejection_type', REJECTION_TYPES),
     since: time('since'),
     until: time('until'),
   };
@@ -209,6 +217,21 @@ export function toEvent(r) {
     env: r.env,
     via: r.via,
     agent: r.agent,
+    verdict: r.verdict
+      ? { result: r.verdict, at: r.verdict_at, rejection: r.verdict_rejection_type ? { type: r.verdict_rejection_type, memo: r.verdict_rejection_memo } : null }
+      : null,
+  };
+}
+
+/** @param {import('./db.mjs').VerdictRow} r */
+function toVerdict(r) {
+  return {
+    id: r.id,
+    handoffId: r.handoff_id,
+    result: r.result,
+    at: r.occurred_at,
+    rejection: r.rejection_type ? { type: r.rejection_type, memo: r.rejection_memo } : null,
+    undoneAt: r.undone_at,
   };
 }
 

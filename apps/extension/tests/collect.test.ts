@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildHandoffEvent,
+  buildUndoneEvent,
+  buildVerdictEvent,
   checkConnection,
   enqueue,
   expectedOf,
@@ -11,6 +13,7 @@ import {
   normalizeHost,
   pendingRejectionOf,
   readQueue,
+  type CollectEvent,
   type CollectSettings,
   type HandoffEvent,
   type KeyValueStore,
@@ -225,5 +228,66 @@ describe('대기열', () => {
     expect(q.events).toHaveLength(MAX_QUEUE);
     expect(q.events[0].id).toBe('e1');
     expect(q.events.at(-1)?.id).toBe(`e${MAX_QUEUE}`);
+  });
+});
+
+describe('검수 판정', () => {
+  const handed = (id: string): CollectEvent => ({ ...buildHandoffEvent({ item: item(), text: '', via: 'copy', installId: INSTALL }), id });
+  const judged = (id: string) => buildVerdictEvent({ uid: UID, installId: INSTALL, id });
+  /** schema 버전의 서버. sent 에 받은 사건 id 를 요청마다 남긴다 */
+  const server = (schema: () => number | undefined, sent: string[][]) => async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/health')) return new Response(JSON.stringify({ ok: true, version: '0', schema: schema() }));
+    sent.push((JSON.parse(String(init?.body)) as { events: CollectEvent[] }).events.map((e) => e.id));
+    return new Response('{}', { status: 200 });
+  };
+
+  it('결과와 반려 이유만 담는다', () => {
+    expect(judged('v1')).toEqual({ id: 'v1', type: 'verdict', uid: UID, installId: INSTALL, at: expect.any(String), result: 'approved' });
+    expect(buildVerdictEvent({ uid: UID, installId: INSTALL, rejected: { type: '다르게 바뀜', memo: '색만 바뀜' } })).toMatchObject({
+      result: 'rejected',
+      rejection: { type: 'changed-differently', memo: '색만 바뀜' },
+    });
+    expect(buildVerdictEvent({ uid: UID, installId: INSTALL, rejected: { type: '그대로임', memo: '' } }).rejection).toEqual({ type: 'unchanged' });
+    expect(buildUndoneEvent({ id: 'v1', uid: UID }, INSTALL)).toMatchObject({ type: 'verdict_undone', uid: UID, verdictId: 'v1' });
+  });
+
+  it('옛 서버면 넘김만 보내고 판정은 남겨 두었다가, 새 서버가 되면 보낸다', async () => {
+    const store = memoryStore();
+    await enqueue([handed('h1'), judged('v1'), handed('h2')], store);
+    let schema: number | undefined = 1;
+    const sent: string[][] = [];
+    const doFetch = server(() => schema, sent);
+    let q = await flushQueue(settings, store, doFetch);
+    expect(sent).toEqual([['h1', 'h2']]);
+    expect(q.events.map((e) => e.id)).toEqual(['v1']);
+    expect(q.error).toBe('outdated');
+    schema = 2;
+    q = await flushQueue(settings, store, doFetch);
+    expect(sent).toEqual([['h1', 'h2'], ['v1']]);
+    expect(q.events).toEqual([]);
+    expect(q.error).toBeUndefined();
+  });
+
+  it('보내는 동안 들어온 판정도 새 서버면 이어서 보낸다', async () => {
+    const store = memoryStore();
+    await enqueue([handed('h1')], store);
+    const sent: string[][] = [];
+    const reply = server(() => 2, sent);
+    const q = await flushQueue(settings, store, async (url, init) => {
+      if (!sent.length && !url.endsWith('/health')) await enqueue([judged('v1')], store);
+      return reply(url, init);
+    });
+    expect(sent).toEqual([['h1'], ['v1']]);
+    expect(q.events).toEqual([]);
+  });
+
+  it('서버가 꺼졌으면 판정을 남겨 둔다', async () => {
+    const store = memoryStore();
+    await enqueue([judged('v1')], store);
+    const q = await flushQueue(settings, store, async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    expect(q.events).toHaveLength(1);
+    expect(q.error).toBe('unreachable');
   });
 });

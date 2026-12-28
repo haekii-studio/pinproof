@@ -48,6 +48,16 @@ interface Options {
   open: (target: ReviewTarget) => Promise<void>;
   /** 앱 탭에서 그 요소의 지금 스타일을 읽는다. 찾지 못했으면 null */
   measure: (selector: string, tag?: string) => Promise<MeasuredStyle | null>;
+  /** 연결한 서버로 판정을 보내고 사건 id 를 돌려준다. 보내지 않았으면 null */
+  recordVerdict: (uid: string, rejected?: { type: RejectType; memo?: string }) => string | null;
+  /** 보낸 판정을 되돌렸다고 서버에 알린다 */
+  recordUndone: (verdict: { id: string; uid: string }) => void;
+}
+
+/** 되돌릴 판정: 파일 변경과, 서버로 보냈으면 그 사건 */
+interface Judged {
+  change: ItemChange;
+  sent: { id: string; uid: string } | null;
 }
 
 const pictureUrl = async (file: Blob) => URL.createObjectURL(new Blob([await file.arrayBuffer()], { type: file.type || 'image/png' }));
@@ -77,11 +87,11 @@ async function readDetail(folder: FileSystemDirectoryHandle, summary: ItemSummar
  * 사이드 패널의 검수: 고른 항목의 담을 때 화면을 보여 주고, 앱 탭을 그 화면으로 옮겨 사람이 직접 전후를 본 뒤 승인 · 반려한다.
  * 승인하면 보관함으로 옮기고, 반려하면 이유를 처리 기록에 남겨 대기로 돌린다. 마지막 판정은 되돌릴 수 있다
  */
-export function useReview({ folder, waiting, say, reload, open, measure }: Options) {
+export function useReview({ folder, waiting, say, reload, open, measure, recordVerdict, recordUndone }: Options) {
   const [picked, setPicked] = useState<number | null>(null);
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [busy, setBusy] = useState(false);
-  const [history, setHistory] = useState<ItemChange[]>([]);
+  const [history, setHistory] = useState<Judged[]>([]);
   /** 판정이 파일 내용이 달라 실패하면 올려, 목록이 같아도 고른 항목을 다시 읽게 한다 */
   const [stale, setStale] = useState(0);
   const shown = useRef<ReviewDetail | null>(null);
@@ -147,10 +157,12 @@ export function useReview({ folder, waiting, say, reload, open, measure }: Optio
       if (!root || !item || busy) return false;
       setBusy(true);
       try {
-        const next = ok ? approvedText(item.text) : rejectedText(item.text, type!, note.replace(/\s+/g, ' ').trim());
+        const memo = note.replace(/\s+/g, ' ').trim();
+        const next = ok ? approvedText(item.text) : rejectedText(item.text, type!, memo);
         const change = await changeItem(root, item.id, item.text, next, ok);
         if (!ok) await clearSent(root, item).catch((e) => console.warn(`[${BRAND}] 넘김 시각 정리 실패`, e));
-        setHistory((h) => [...h, change]);
+        const id = recordVerdict(item.uid, ok ? undefined : { type: type!, memo });
+        setHistory((h) => [...h, { change, sent: id ? { id, uid: item.uid } : null }]);
         say(`#${padId(item.id)} 항목을 ${ok ? '승인해 보관함으로 옮겼습니다' : '반려해 대기로 돌렸습니다'}.`);
         return true;
       } catch {
@@ -162,16 +174,18 @@ export function useReview({ folder, waiting, say, reload, open, measure }: Optio
         setBusy(false);
       }
     },
-    [folder, detail, busy, say, reload],
+    [folder, detail, busy, say, reload, recordVerdict],
   );
 
   const undo = useCallback(async () => {
     const root = folder.current;
-    const last = history.at(-1);
-    if (!root || !last || busy) return;
+    const judged = history.at(-1);
+    if (!root || !judged || busy) return;
+    const last = judged.change;
     setBusy(true);
     try {
       await undoItemChange(root, last);
+      if (judged.sent) recordUndone(judged.sent);
       setHistory((h) => h.slice(0, -1));
       setPicked(last.id);
       say(`#${padId(last.id)} 판정을 되돌렸습니다.`);
@@ -182,7 +196,7 @@ export function useReview({ folder, waiting, say, reload, open, measure }: Optio
       await reload();
       setBusy(false);
     }
-  }, [folder, history, busy, say, reload]);
+  }, [folder, history, busy, say, reload, recordUndone]);
 
   return {
     waiting,
@@ -195,7 +209,7 @@ export function useReview({ folder, waiting, say, reload, open, measure }: Optio
     approve: () => judge(true),
     reject: (type: RejectType, note: string) => judge(false, type, note),
     /** 되돌릴 판정. 판정한 항목 번호 */
-    undoable: history.at(-1)?.id ?? null,
+    undoable: history.at(-1)?.change.id ?? null,
     undo: () => void undo(),
   };
 }

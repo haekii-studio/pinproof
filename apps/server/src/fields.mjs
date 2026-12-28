@@ -1,8 +1,11 @@
 // 받는 사건의 필드 정본. 무엇을 보내고 보내지 않는지는 docs/decisions/collection.md 결정 1 이 정하고,
 // 그 목록을 코드로 옮긴 곳이 이 파일이다. 필드를 바꾸면 결정 문서부터 고친다.
 
-/** 사건 종류. 3단계(#33)에서 처리 · 승인 · 반려를 더한다 */
-export const EVENT_TYPES = ['handoff'];
+/** 사건 종류: 넘김, 검수 판정(승인 · 반려), 판정 되돌리기 */
+export const EVENT_TYPES = ['handoff', 'verdict', 'verdict_undone'];
+
+/** 검수 판정의 결과 */
+export const VERDICT_RESULTS = ['approved', 'rejected'];
 
 /** 항목 종류: packages/shared/src/types.ts 의 EvidenceKind 와 같다 */
 export const KINDS = ['element', 'container', 'text', 'region', 'network', 'paste'];
@@ -31,9 +34,31 @@ export const MAX_LENGTH = {
 export const MAX_EVENTS_PER_REQUEST = 100;
 
 /**
- * @typedef {object} StoredEvent
+ * @typedef {object} StoredVerdict
+ * @property {string} id
+ * @property {'verdict'} type
+ * @property {string} uid
+ * @property {string} installId
+ * @property {string} at 판정한 시각
+ * @property {string} result
+ * @property {string | null} rejectionType
+ * @property {string | null} rejectionMemo
+ */
+
+/**
+ * @typedef {object} StoredUndo
+ * @property {string} id
+ * @property {'verdict_undone'} type
+ * @property {string} uid
+ * @property {string} installId
+ * @property {string} at 되돌린 시각
+ * @property {string} verdictId 되돌린 판정의 사건 id
+ */
+
+/**
+ * @typedef {object} StoredHandoff
  * @property {string} id 사건 id(넘김마다 새로 만듦)
- * @property {string} type
+ * @property {'handoff'} type
  * @property {string} uid 항목 md 의 uid(uuid 가 아님, 예: mxvr6cns-b3lmlx)
  * @property {string} installId
  * @property {string} at 넘긴 시각
@@ -49,6 +74,8 @@ export const MAX_EVENTS_PER_REQUEST = 100;
  * @property {string | null} via
  * @property {string | null} agent
  */
+
+/** @typedef {StoredHandoff | StoredVerdict | StoredUndo} StoredEvent */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // 항목 md 의 uid: 지금은 담은 시각(36진수)-무작위(예: mxvr6cns-b3lmlx). 형식이 바뀌어도 받게 글자 · 길이만 본다
@@ -73,6 +100,12 @@ export function normalizeEvent(raw) {
   if (!installId) return fail('invalid_install_id');
   if (!EVENT_TYPES.includes(/** @type {string} */ (r.type))) return fail('invalid_type');
   if (typeof r.at !== 'string' || !ISO_TIME.test(r.at) || Number.isNaN(Date.parse(r.at))) return fail('invalid_at');
+  const head = { id, uid, installId, at: r.at };
+  if (r.type === 'verdict') return normalizeVerdict(r, head);
+  if (r.type === 'verdict_undone') {
+    const verdictId = lowerUuid(r.verdictId);
+    return verdictId ? { ok: true, event: { ...head, type: 'verdict_undone', verdictId } } : fail('invalid_verdict_id');
+  }
   if (!KINDS.includes(/** @type {string} */ (r.kind))) return fail('invalid_kind');
 
   const target = r.target && typeof r.target === 'object' ? /** @type {Record<string, unknown>} */ (r.target) : {};
@@ -110,11 +143,8 @@ export function normalizeEvent(raw) {
   return {
     ok: true,
     event: {
-      id,
-      type: /** @type {string} */ (r.type),
-      uid,
-      installId,
-      at: r.at,
+      ...head,
+      type: 'handoff',
       memo: t.memo,
       expected: t.expected,
       kind: /** @type {string} */ (r.kind),
@@ -128,6 +158,25 @@ export function normalizeEvent(raw) {
       agent: t.agent,
     },
   };
+}
+
+/**
+ * 검수 판정. 승인에 붙은 반려 이유는 버린다
+ * @param {Record<string, unknown>} r
+ * @param {{ id: string, uid: string, installId: string, at: string }} head
+ * @returns {{ ok: true, event: StoredVerdict } | { ok: false, reason: string }}
+ */
+function normalizeVerdict(r, head) {
+  if (typeof r.result !== 'string' || !VERDICT_RESULTS.includes(r.result)) return fail('invalid_result');
+  const verdict = { ...head, type: /** @type {const} */ ('verdict'), result: r.result };
+  if (r.result === 'approved') return { ok: true, event: { ...verdict, rejectionType: null, rejectionMemo: null } };
+  const rejection = r.rejection && typeof r.rejection === 'object' ? /** @type {Record<string, unknown>} */ (r.rejection) : {};
+  const rejectionType = optionalCode(rejection.type, REJECTION_TYPES);
+  if (!rejectionType) return fail('invalid_rejection_type');
+  const memo = rejection.memo ?? '';
+  if (typeof memo !== 'string') return fail('invalid_rejection_memo');
+  if (memo.length > MAX_LENGTH.rejectionMemo) return fail('too_long_rejection_memo');
+  return { ok: true, event: { ...verdict, rejectionType, rejectionMemo: memo || null } };
 }
 
 /** @param {string} reason */

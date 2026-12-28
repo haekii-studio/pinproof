@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   buildHandoffEvent,
+  buildUndoneEvent,
+  buildVerdictEvent,
   checkConnection,
   clearQueue,
   EMPTY_SETTINGS,
@@ -13,10 +15,12 @@ import {
   SETTINGS_KEY,
   writeSettings,
   type CollectError,
+  type CollectEvent,
   type CollectQueue,
   type CollectSettings,
   type CollectVia,
 } from '@/lib/collect';
+import type { RejectType } from '@/lib/review';
 import type { Item } from '@/lib/types';
 
 /** 패널이 열려 있는 동안 보내지 못한 사건을 다시 보내는 주기 */
@@ -38,10 +42,11 @@ export const QUEUE_ERROR_TEXT: Record<CollectError, string> = {
   unreachable: '서버에 닿지 않아 보내지 못했습니다',
   server: '서버 오류로 보내지 못했습니다',
   rate_limited: '서버가 바빠 잠시 뒤 다시 보냅니다',
+  outdated: '서버를 새 버전으로 바꾸면 검수 결과를 보냅니다',
 };
 
 /**
- * PINProof 서버 연결과 넘김 사건 전송(docs/decisions/collection.md).
+ * PINProof 서버 연결과 넘김 · 검수 판정 전송(docs/decisions/collection.md).
  * 연결 · 설정 · 대기열은 chrome.storage.local 에 두어 패널을 다시 열어도 이어진다.
  */
 export function useCollect() {
@@ -128,16 +133,10 @@ export function useCollect() {
     [flush],
   );
 
-  /**
-   * 넘긴 항목들을 사건으로 쌓고 보낸다. 미연결 · 꺼짐이면 아무것도 하지 않는다.
-   * 실패해도 넘기기에 영향을 주지 않도록 오류를 밖으로 던지지 않는다.
-   */
-  const record = useCallback(
-    async (entries: { item: Item; text: string }[], via: CollectVia, agent?: string) => {
-      const s = settingsRef.current;
-      if (!s.host || !s.enabled || !s.installId || !entries.length) return;
+  /** 사건을 쌓고 보낸다. 실패해도 넘기기 · 검수에 영향을 주지 않도록 오류를 밖으로 던지지 않는다 */
+  const push = useCallback(
+    async (events: CollectEvent[]) => {
       try {
-        const events = entries.map(({ item, text }) => buildHandoffEvent({ item, text, via, installId: s.installId, agent }));
         setQueue(await enqueue(events));
         await flush();
       } catch {
@@ -145,6 +144,37 @@ export function useCollect() {
       }
     },
     [flush],
+  );
+
+  /** 넘긴 항목들을 사건으로 보낸다. 미연결 · 꺼짐이면 아무것도 하지 않는다 */
+  const record = useCallback(
+    async (entries: { item: Item; text: string }[], via: CollectVia, agent?: string) => {
+      const s = settingsRef.current;
+      if (!s.host || !s.enabled || !s.installId || !entries.length) return;
+      await push(entries.map(({ item, text }) => buildHandoffEvent({ item, text, via, installId: s.installId, agent })));
+    },
+    [push],
+  );
+
+  /** 검수 판정을 보내고, 되돌릴 때 쓸 사건 id 를 돌려준다. 미연결 · 꺼짐이거나 uid 가 없는 옛 항목이면 null */
+  const recordVerdict = useCallback(
+    (uid: string, rejected?: { type: RejectType; memo?: string }): string | null => {
+      const s = settingsRef.current;
+      if (!s.host || !s.enabled || !s.installId || !uid) return null;
+      const event = buildVerdictEvent({ uid, installId: s.installId, rejected });
+      void push([event]);
+      return event.id;
+    },
+    [push],
+  );
+
+  /** 보낸 판정을 되돌렸다고 알린다 */
+  const recordUndone = useCallback(
+    (verdict: { id: string; uid: string }) => {
+      const s = settingsRef.current;
+      if (s.host && s.enabled && s.installId) void push([buildUndoneEvent(verdict, s.installId)]);
+    },
+    [push],
   );
 
   /** 연결할 때 넣은 토큰을 복사한다(Archive · MCP 에 다시 넣을 때). 값은 화면에 내보이지 않는다 */
@@ -165,6 +195,8 @@ export function useCollect() {
     copyToken,
     flush,
     record,
+    recordVerdict,
+    recordUndone,
   };
 }
 

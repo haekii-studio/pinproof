@@ -1,12 +1,12 @@
-# PINProof 서버: 넘긴 항목의 원문을 받아 쌓고 MCP 로 읽기
+# PINProof 서버: 넘긴 항목의 원문과 검수 판정을 받아 쌓고 MCP 로 읽기
 
-PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우는 서버입니다. 확장프로그램이 항목을 넘길 때(프롬프트 복사 · 보내기) 보낸 사건을 받아 SQLite 에 쌓고, AI 에이전트가 읽기 전용 MCP 로 그 원문을 조회합니다. 의존성 없는 Node 스크립트이고, Docker 이미지로 배포합니다. 설치 · 갱신 · 백업 · 옮기기는 [PINProof 서버 설치 · 갱신 · 백업](../guides/server.md)에 있습니다.
+PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우는 서버입니다. 확장프로그램이 항목을 넘길 때(프롬프트 복사 · 보내기)와 검수할 때(승인 · 반려) 보낸 사건을 받아 SQLite 에 쌓고, AI 에이전트가 읽기 전용 MCP 로 그 원문을 조회합니다. 의존성 없는 Node 스크립트이고, Docker 이미지로 배포합니다. 설치 · 갱신 · 백업 · 옮기기는 [PINProof 서버 설치 · 갱신 · 백업](../guides/server.md)에 있습니다.
 
 | 구분 | 내용 |
 | --- | --- |
 | 관련 코드 | 실행 `apps/server/bin/pinproof-server.mjs` · HTTP `apps/server/src/server.mjs` · 필드 검사 `apps/server/src/fields.mjs` · DB `apps/server/src/db.mjs` · 설정과 토큰 `apps/server/src/config.mjs` · 요청 제한 `apps/server/src/rate-limit.mjs` · MCP `apps/server/src/mcp.mjs` · Archive 화면 `apps/server/src/archive.mjs` · `apps/web/src/shared/config/served-host.ts` · 이미지 `apps/server/Dockerfile` · `apps/server/compose.yaml` |
 | 값의 정본 | 받는 필드 · 코드값 · 글자 수 상한 · 한 요청의 사건 수: `apps/server/src/fields.mjs`(무엇을 받을지는 [넘긴 항목의 원문 수집](../decisions/collection.md) 결정 1). 본문 상한 · 요청 제한 기본값: `apps/server/src/server.mjs` 의 `DEFAULT_LIMITS`. 환경 변수와 기본 포트 · 파일 이름: `apps/server/src/config.mjs`. 스키마: `apps/server/src/db.mjs` 의 `MIGRATIONS`. MCP 도구 · 지원 버전 · 한 번에 돌려주는 수: `apps/server/src/mcp.mjs` 의 `TOOLS` · `PROTOCOL_VERSIONS` · `MAX_LIMIT`, 세기 도구로 묶을 수 있는 열: `db.mjs` 의 `GROUP_COLUMNS` |
-| 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답 · Archive 화면), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수), `apps/server/test/mcp.test.mjs`(도구 · 거르기 · HTTP). `npm test` 에 들어 있음 |
+| 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답 · Archive 화면), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수), `apps/server/test/mcp.test.mjs`(도구 · 거르기 · HTTP), `apps/server/test/verdict.test.mjs`(검수 판정 · 되돌리기 · 옛 DB 올리기). `npm test` 에 들어 있음 |
 
 결정 이유와 고려했다가 뺀 방식은 [넘긴 항목의 원문 수집](../decisions/collection.md)에 있습니다.
 
@@ -53,7 +53,7 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 | `POST /v1/events` | 사건을 받아 쌓음. 본문은 `{ "events": [사건, …] }` | `{ accepted, duplicate, rejected: [{ index, id, reason }] }` |
 | `DELETE /v1/installs/<설치 id>` | 그 설치 id 로 받은 사건을 모두 지움 | `{ deleted }` |
 
-사건 하나는 다음과 같습니다. 필드의 뜻은 결정 문서의 "보내는 것과 보내지 않는 것" 과 같고, 받는 값의 목록은 `fields.mjs` 가 정본입니다.
+넘김 사건 하나는 다음과 같습니다. 필드의 뜻은 결정 문서의 "보내는 것과 보내지 않는 것" 과 같고, 받는 값의 목록은 `fields.mjs` 가 정본입니다.
 
 ```json
 {
@@ -74,7 +74,14 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 }
 ```
 
-- **필수**: `id` · `installId`(uuid), `uid`(항목 md 의 값, 예: `mxvr6cns-b3lmlx`), `type`, `at`(시간대가 붙은 ISO 8601), `kind`, `memo`. 나머지는 비워도 됩니다.
+검수 판정은 `type` 이 `verdict` 이고, 판정을 되돌리면 `verdict_undone` 을 보냅니다. `id` · `uid` · `installId` · `at` 은 넘김과 같고 나머지는 아래뿐입니다.
+
+```json
+{ "type": "verdict", "result": "rejected", "rejection": { "type": "unchanged", "memo": "반려 메모" } }
+{ "type": "verdict_undone", "verdictId": "되돌린 판정의 사건 id" }
+```
+
+- **필수**: `id` · `installId`(uuid), `uid`(항목 md 의 값, 예: `mxvr6cns-b3lmlx`), `type`, `at`(시간대가 붙은 ISO 8601), `kind`, `memo`. 나머지는 비워도 됩니다. 판정은 `kind` · `memo` 대신 `result`(반려면 `rejection.type` 도)가 필요합니다.
 - **버리는 필드**: 위에 없는 필드(주소 · HTML · 소스 경로 · 프로젝트 경로 · 스크린샷 등)는 저장하지 않고 버립니다. 요청을 거절하지는 않습니다.
 - **사건 하나가 틀리면**: 그 사건만 `rejected` 에 이유와 함께 돌려주고 나머지는 받습니다. 이유 코드는 `fields.mjs` 의 `normalizeEvent` 가 정합니다. 틀린 사건은 다시 보내도 같으므로 확장프로그램은 재시도하지 않습니다.
 - **글자 수가 상한을 넘으면**: 잘라서 저장하지 않고 받지 않습니다. 원문이 아니게 되기 때문입니다.
@@ -97,9 +104,9 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 
 | 도구 | 하는 일 |
 | --- | --- |
-| `list_handoffs` | 넘김 사건의 원문을 새것부터. 낱말(메모 · 기대 · 대상 글자 · 반려 메모), 카테고리, 종류, 반려 유형(처음 · 다시 넘김), 환경, 넘긴 방법, 에이전트, 설치 id, 받은 기간으로 거르고 쪽을 나눔 |
-| `get_item` | 항목 `uid` 하나의 사건을 시간 순서로. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 봄 |
-| `count_handoffs` | 열 하나(카테고리 · 종류 · 반려 유형 · 날짜 등)로 묶어 사건 수와 서로 다른 항목 수를 많은 것부터 셈. 거르기 조건은 목록과 같음 |
+| `list_handoffs` | 넘김 사건의 원문을 새것부터. 낱말(메모 · 기대 · 대상 글자 · 반려 메모), 카테고리, 종류, 반려 유형(처음 · 다시 넘김), 검수 결과, 환경, 넘긴 방법, 에이전트, 설치 id, 받은 기간으로 거르고 쪽을 나눔 |
+| `get_item` | 항목 `uid` 하나의 사건을 시간 순서로. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 봄. 되돌린 것까지 검수 판정 전부도 함께 |
+| `count_handoffs` | 열 하나(카테고리 · 종류 · 반려 유형 · 검수 결과 · 날짜 등)로 묶어 사건 수와 서로 다른 항목 수를 많은 것부터 셈. 거르기 조건은 목록과 같음 |
 
 Claude Code 에서는 이렇게 연결합니다. `<서버 주소>` 와 `<토큰>` 은 확장프로그램에 넣는 것과 같습니다.
 
@@ -118,7 +125,7 @@ claude mcp add --transport http pinproof <서버 주소>/mcp --header "Authoriza
 
 - `events`: 사건 한 줄. 사건 id 가 기본 키이고, `uid` 로 같은 항목의 사건(처음 넘김, 반려 뒤 다시 넘김)을 묶습니다. `occurred_at` 은 확장프로그램이 넘긴 시각, `received_at` 은 서버가 받은 시각(UTC)입니다.
 - 스키마 버전은 `PRAGMA user_version` 에 두고, 켤 때 `MIGRATIONS` 를 차례로 적용합니다. DB 가 서버보다 새 스키마면 켜지 않습니다(이전 버전으로 되돌렸을 때 데이터를 망가뜨리지 않게).
-- 3단계(#33)의 처리 · 승인 · 반려 사건은 `type` 과 열을 더하는 새 마이그레이션으로 넣습니다.
+- `verdicts`: 검수 판정 한 줄. 받을 때 같은 `uid` 의 앞선 넘김을 찾아 `handoff_id` 에 적고, 되돌리면 `undone_at` 을 적습니다. 넘김 하나에 판정이 여럿이면 되돌리지 않은 마지막 것을 결과로 봅니다.
 
 ## 보안
 

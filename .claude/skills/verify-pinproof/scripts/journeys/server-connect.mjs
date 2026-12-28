@@ -1,7 +1,7 @@
 /**
  * PINProof 서버 연결 여정: 실제 apps/server 를 띄우고, 패널 바닥의 [서버 연결] 로 주소 · 토큰을 넣어 연결한 뒤
  * 프롬프트를 복사하면 항목의 원문이 서버에 쌓이는지 MCP(list_handoffs)로 확인한다.
- * 서버가 꺼졌을 때 쌓아 두었다가 다시 보내기, 보내기 끄기, 연결 끊기까지 본다.
+ * 패널에서 승인 · 되돌리기 · 반려하면 그 판정이 앞선 넘김에 붙는지 본다. 서버가 꺼졌을 때 쌓아 두었다가 다시 보내기, 보내기 끄기, 연결 끊기까지 본다.
  * 설치용 빌드와 같은 권한(<all_urls> 없음)으로 올리고, 서버는 localhost 가 아닌 주소로 불러
  * 호스트 권한 없이 서버의 CORS 만으로 보내지는지도 본다.
  * 사용: node .claude/skills/verify-pinproof/scripts/journeys/server-connect.mjs
@@ -113,6 +113,7 @@ try {
   await pop.waitFor();
   await pop.locator('summary', { hasText: '보내는 내용' }).click();
   const preview = (await pop.locator('.server-preview pre').textContent()) ?? '';
+  c.check(preview.includes('"type": "verdict"'), 'preview: 검수할 때 보내는 값도 보임');
   c.check(preview.includes('버튼 글자가 잘림') && !preview.includes('/orders') && !preview.includes('#buy') && !preview.includes('localhost'), 'preview: 미리보기에 메모는 있고 주소 · 선택자는 없음');
   c.check((await pop.getByLabel('서버 주소').inputValue()) === 'http://localhost:8787', 'default-host: 주소에 내 컴퓨터의 서버가 채워져 있음');
   await panel.evaluate(() => navigator.clipboard.writeText(''));
@@ -197,9 +198,31 @@ try {
   c.check(await until(async () => (await panel.locator('.server-count').count()) === 0), 'retry: [다시 보내기] 로 쌓인 사건을 보냄');
   c.check(await until(async () => (await handoffs({ query: '합계' })).total === 1), 'retry: 다시 보낸 사건이 서버에 있음');
 
+  // 에이전트가 고쳐 완료로 바꾼 뒤 패널에서 검수하면, 판정이 그 넘김에 붙는다
+  await panel.keyboard.press('Escape');
+  const verdictOf = async (query) => (await handoffs({ query })).events[0]?.verdict ?? null;
+  const finished = (await h.readOpfs('.pinproof/items/001.md')).replace('status: 대기', 'status: 완료');
+  await h.writeOpfs('.pinproof/items/001.md', `${finished}\n## 처리 기록\n\n- 원인: src/secret/Buy.tsx 의 너비\n`);
+  const ticket = panel.locator('.review-ticket');
+  await ticket.locator('.review-note').waitFor({ timeout: 15000 });
+  await ticket.getByRole('button', { name: '승인', exact: true }).click();
+  c.check(await until(async () => (await verdictOf('버튼'))?.result === 'approved'), 'verdict: 승인하면 그 넘김에 승인이 붙음');
+  await ticket.getByRole('button', { name: '#001 판정 되돌리기' }).click();
+  c.check(await until(async () => (await verdictOf('버튼')) === null), 'verdict-undo: 판정을 되돌리면 서버에서도 빠짐');
+  await ticket.locator('.review-note').waitFor();
+  await ticket.getByRole('button', { name: '반려', exact: true }).click();
+  await ticket.locator('.review-kinds label', { hasText: '다르게 바뀜' }).click();
+  await ticket.getByLabel('반려 메모').fill('너비만 늘고 글자는 그대로');
+  await h.snap('verdict-reject');
+  await ticket.getByRole('button', { name: '반려하기' }).click();
+  c.check(await until(async () => (await verdictOf('버튼'))?.rejection?.type === 'changed-differently'), 'verdict: 반려하면 유형이 붙음');
+  const verdict = await verdictOf('버튼');
+  c.check(verdict?.rejection?.memo === '너비만 늘고 글자는 그대로' && !JSON.stringify((await handoffs()).events).includes('secret'), 'verdict: 반려 메모는 가고 처리 기록은 가지 않음');
+  await serverBtn.click();
+
   // 끄면 그 뒤로는 쌓지도 않는다
-  await pop.getByRole('button', { name: '넘길 때 보내기' }).click();
-  c.check(await until(async () => (await pop.getByRole('button', { name: '넘길 때 보내기' }).getAttribute('aria-pressed')) === 'false'), 'pause: 보내기를 끔');
+  await pop.getByRole('button', { name: '넘김 · 검수 보내기' }).click();
+  c.check(await until(async () => (await pop.getByRole('button', { name: '넘김 · 검수 보내기' }).getAttribute('aria-pressed')) === 'false'), 'pause: 보내기를 끔');
   await h.snap('paused');
   await panel.keyboard.press('Escape');
   await copy();
