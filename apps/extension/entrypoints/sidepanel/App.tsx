@@ -461,15 +461,17 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
   );
 }
 
-/** Archive 로 가는 링크와 지금 쓰는 빌드를 구분하는 줄. 연결 상태와 관계없이 패널 맨 아래에 둔다 */
+/** 지금 쓰는 빌드를 구분하는 줄. 폴더 연결과 관계없이 패널 맨 아래에 두고, 서버를 연결했으면 위에 그 서버의 Archive 링크를 보인다 */
 function PanelMeta({ host, saving }: { host: string | null; saving: boolean }) {
   const update = useBuildUpdate(saving);
   return (
     <div className="panel-meta">
-      <a className="archive-link" href={archiveUrl(host)} target="_blank" rel="noreferrer" title={`${ARCHIVE_NAME} 를 새 탭에서 엽니다`}>
-        Archive 이동
-        <Icon name="external" size={11} />
-      </a>
+      {host && (
+        <a className="archive-link" href={archiveUrl(host)} target="_blank" rel="noreferrer" title={`${ARCHIVE_NAME} 를 새 탭에서 엽니다`}>
+          Archive 이동
+          <Icon name="external" size={11} />
+        </a>
+      )}
       <div className="version-row">
         <p className="version">버전 {versionLabel(chrome.runtime.getManifest().version, __BUILD_COMMIT__)}</p>
         {update.ready && (
