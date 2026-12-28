@@ -30,11 +30,11 @@ import {
 } from '@/lib/fs';
 import type { WorkflowStatus } from '@/lib/fs';
 import { copyPrompt, itemFileName, itemsPrompt, padId, pagePath, sameTarget } from '@/lib/markdown';
-import { EvidenceEdit, MarkerInfo, OverlayState, PANEL_PORT, PortToContent, ToContent, ToPanel } from '@/lib/messages';
+import { EvidenceEdit, MarkerInfo, MeasureReply, OverlayState, PANEL_PORT, PortToContent, ToContent, ToPanel } from '@/lib/messages';
 import { evidenceFromTransfer } from '@/lib/paste';
 import { DEFAULT_CATEGORY, Evidence, isRunnerReady, SEND_TARGET_LABEL, SEND_TARGETS, SendTarget, stoppedRequestFor, Item, ItemEditField, ItemSummary, newRunnerRequest, PendingItemSave, RecordSummary, RunnerRequest, RunnerStatus } from '@/lib/types';
 import { nowStamp } from '@/lib/stamp';
-import { useReview } from './useReview';
+import { ReviewTarget, useReview } from './useReview';
 import { useCollect } from './useCollect';
 import { buildHandoffEvent, type CollectVia } from '@/lib/collect';
 import { isCategorySaving, isItemSaving, leftoverSaves, useActiveSaves } from './useActiveSaves';
@@ -131,7 +131,7 @@ export function usePinProof() {
   const latestSaveRevision = useRef(new Map<string, string>());
   /** 항목을 연달아 만들 때 번호가 겹치지 않게 차례로 */
   const creating = useRef<Promise<unknown>>(Promise.resolve());
-  const pendingFlash = useRef<{ url: string; selector: string; uid: string } | null>(null);
+  const pendingFlash = useRef<{ url: string; selector: string; uid: string; arrived?: () => void } | null>(null);
   const portRef = useRef<chrome.runtime.Port | null>(null);
 
   /** 패널 목록: 이 주소에서 만든 대기 항목 / 다른 주소의 대기 항목(읽기 전용) / 검수 대기(완료했지만 승인 전, 주소와 상관없이) / 보관함 */
@@ -489,15 +489,19 @@ export function usePinProof() {
 
   /** 검수: 앱 탭을 담은 화면으로 옮긴다. 이미 그 화면이면 고친 코드가 보이도록 새로 읽는다. 다 뜨면 그 요소를 반짝인다 */
   const openForReview = useCallback(
-    async (target: { url: string; selector?: string; uid: string }) => {
+    async ({ url, selector, uid, arrived }: ReviewTarget) => {
       if (tabId === null) return;
-      pendingFlash.current = target.selector ? { url: target.url, selector: target.selector, uid: target.uid } : null;
-      if (target.url === tabUrl) await chrome.tabs.reload(tabId);
-      else await chrome.tabs.update(tabId, { url: target.url });
+      pendingFlash.current = selector ? { url, selector, uid, arrived } : null;
+      if (url === tabUrl) await chrome.tabs.reload(tabId);
+      else await chrome.tabs.update(tabId, { url });
     },
     [tabId, tabUrl],
   );
-  const review = useReview({ folder: handleRef, waiting: views.reviewing, say, reload: refreshRecords, open: openForReview });
+  const measure = useCallback(
+    async (selector: string, tag?: string) => (await toContent<MeasureReply>({ type: 'bn:measure', selector, tag }))?.measured ?? null,
+    [toContent],
+  );
+  const review = useReview({ folder: handleRef, waiting: views.reviewing, say, reload: refreshRecords, open: openForReview, measure });
 
   /** 지금 담을 카테고리(앱별로 기억) */
   const setCategory = useCallback(
@@ -964,7 +968,10 @@ export function usePinProof() {
         const pf = pendingFlash.current;
         if (pf && msg.url === pf.url) {
           pendingFlash.current = null;
-          window.setTimeout(() => toContent({ type: 'bn:flash', selector: pf.selector, uid: pf.uid }), 700);
+          window.setTimeout(() => {
+            void toContent({ type: 'bn:flash', selector: pf.selector, uid: pf.uid });
+            pf.arrived?.();
+          }, 700);
         }
         sendResponse({ ok: true });
       }

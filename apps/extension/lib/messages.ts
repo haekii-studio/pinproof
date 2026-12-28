@@ -1,3 +1,4 @@
+import type { MeasuredStyle } from './styleDiff';
 import { Evidence, EvidenceKind } from './types';
 
 export type PickMode = 'element' | 'text' | 'region';
@@ -8,7 +9,12 @@ export type ToContent =
   | { type: 'bn:stop' }
   /** 팝오버에 쓰다 만 메모가 있거나 담은 것을 보내는 중인지 */
   | { type: 'bn:drafting' }
-  | { type: 'bn:flash'; selector: string; uid?: string };
+  | { type: 'bn:flash'; selector: string; uid?: string }
+  /** 검수: 담은 요소의 지금 스타일을 읽는다(답은 MeasureReply). 화면이 다 그려져 값이 멈출 때까지 기다린다 */
+  | { type: 'bn:measure'; selector: string; tag?: string };
+
+/** 담은 요소를 찾지 못했으면 null */
+export type MeasureReply = { measured: MeasuredStyle | null };
 
 /**
  * 사이드 패널 ↔ content script 포트. 패널이 열려 있는 동안만 이어져 있고,

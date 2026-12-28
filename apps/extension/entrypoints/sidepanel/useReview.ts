@@ -4,6 +4,7 @@ import * as db from '@/lib/db';
 import { changeItem, ItemChange, readItemFiles, undoItemChange } from '@/lib/fs';
 import { padId, parseItemDetail } from '@/lib/markdown';
 import { approvedText, fixPlaceOf, itemUidOf, latestOf, placeLabel, quotedTextOf, recordLines, rejectedText, RejectType } from '@/lib/review';
+import { compareStyle, MeasuredStyle, SavedStyle, savedStyleOf, StyleComparison } from '@/lib/styleDiff';
 import { ItemSummary } from '@/lib/types';
 
 /** 패널에서 검수하는 항목 하나: 담을 때 찍은 화면과, 그 화면으로 가는 데 필요한 것 */
@@ -19,10 +20,20 @@ export interface ReviewDetail {
   quote?: string;
   /** 처리 기록의 수정 위치(브랜치 · 워크트리) */
   place?: string;
+  /** 담을 때의 스타일. 영역 · 예전 항목에는 없다 */
+  style: SavedStyle | null;
   /** 마지막 반려 뒤에 적힌 처리 기록 */
   latest: string[];
   /** 읽은 md 전문. 판정할 때 그 사이 파일이 바뀌었는지 본다 */
   text: string;
+}
+
+export interface ReviewTarget {
+  url: string;
+  selector?: string;
+  uid: string;
+  /** 그 화면이 다 떠서 요소를 반짝일 때 부른다 */
+  arrived?: () => void;
 }
 
 interface Options {
@@ -33,7 +44,9 @@ interface Options {
   /** 판정한 뒤 목록을 다시 읽는다 */
   reload: () => Promise<void>;
   /** 앱 탭을 그 화면으로 옮겨(같은 주소면 새로 읽어) 요소를 반짝인다 */
-  open: (target: { url: string; selector?: string; uid: string }) => Promise<void>;
+  open: (target: ReviewTarget) => Promise<void>;
+  /** 앱 탭에서 그 요소의 지금 스타일을 읽는다. 찾지 못했으면 null */
+  measure: (selector: string, tag?: string) => Promise<MeasuredStyle | null>;
 }
 
 const pictureUrl = async (file: Blob) => URL.createObjectURL(new Blob([await file.arrayBuffer()], { type: file.type || 'image/png' }));
@@ -51,6 +64,7 @@ async function readDetail(folder: FileSystemDirectoryHandle, summary: ItemSummar
     uid: itemUidOf(files.text),
     before: files.before ? await pictureUrl(files.before) : undefined,
     quote: quotedTextOf(files.text),
+    style: savedStyleOf(files.text),
     place: place ? placeLabel(place) : undefined,
     // 수정 위치는 따로 보이므로 기록 줄에서는 뺀다
     latest: latestOf(recordLines(files.text)).filter((line) => !line.startsWith('- 수정 위치:')),
@@ -62,7 +76,7 @@ async function readDetail(folder: FileSystemDirectoryHandle, summary: ItemSummar
  * 사이드 패널의 검수: 고른 항목의 담을 때 화면을 보여 주고, 앱 탭을 그 화면으로 옮겨 사람이 직접 전후를 본 뒤 승인 · 반려한다.
  * 승인하면 보관함으로 옮기고, 반려하면 이유를 처리 기록에 남겨 대기로 돌린다. 마지막 판정은 되돌릴 수 있다
  */
-export function useReview({ folder, waiting, say, reload, open }: Options) {
+export function useReview({ folder, waiting, say, reload, open, measure }: Options) {
   const [picked, setPicked] = useState<number | null>(null);
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +84,8 @@ export function useReview({ folder, waiting, say, reload, open }: Options) {
   /** 판정이 파일 내용이 달라 실패하면 올려, 목록이 같아도 고른 항목을 다시 읽게 한다 */
   const [stale, setStale] = useState(0);
   const shown = useRef<ReviewDetail | null>(null);
+  /** 담을 때와 지금의 스타일 비교. of 는 비교한 항목 내용이라, 다른 항목을 고르거나 파일이 바뀌면 보이지 않는다 */
+  const [comparison, setComparison] = useState<{ of: ReviewDetail; result: StyleComparison } | null>(null);
 
   // 고른 항목이 목록에서 빠지면(판정함 · 에이전트가 다시 바꿈) 첫 항목으로
   const current = waiting.find((s) => s.id === picked) ?? waiting[0] ?? null;
@@ -104,6 +120,24 @@ export function useReview({ folder, waiting, say, reload, open }: Options) {
     shown.current = detail;
   }, [detail]);
   useEffect(() => () => void (shown.current?.before && URL.revokeObjectURL(shown.current.before)), []);
+
+  const openPage = useCallback(() => {
+    const item = detail;
+    if (!item?.url) return;
+    const { url, selector, uid, style } = item;
+    setComparison(null);
+    const arrived =
+      selector && style
+        ? async () => {
+            // 기다리는 사이 다시 이동했으면 뒤의 결과만 남긴다
+            const mine = { of: item, result: { state: 'reading' } as StyleComparison };
+            setComparison(mine);
+            const now = await measure(selector, style.tag);
+            setComparison((cur) => (cur === mine ? { of: item, result: now ? compareStyle(style, now) : { state: 'missing' } } : cur));
+          }
+        : undefined;
+    void open({ url, selector, uid, arrived });
+  }, [detail, open, measure]);
 
   const judge = useCallback(
     async (ok: boolean, type?: RejectType, note = '') => {
@@ -155,9 +189,8 @@ export function useReview({ folder, waiting, say, reload, open }: Options) {
     detail: detail && detail.id === current?.id ? detail : null,
     busy,
     select: setPicked,
-    open: () => {
-      if (detail?.url) void open({ url: detail.url, selector: detail.selector, uid: detail.uid });
-    },
+    open: openPage,
+    comparison: comparison && comparison.of === detail ? comparison.result : null,
     approve: () => judge(true),
     reject: (type: RejectType, note: string) => judge(false, type, note),
     /** 되돌릴 판정. 판정한 항목 번호 */
