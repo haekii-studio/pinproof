@@ -97,6 +97,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 | `scripts/journeys/saving.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs` (exit 0 = 통과) |
 | `scripts/journeys/apply-build.mjs` | 새로 빌드했을 때의 [새 버전 적용] 을 확인한다. 빌드 설정(`wxt.config.ts`), `lib/build.ts`, background 를 고치면 돌린다 |
 | `scripts/journeys/keep-folder.mjs` | 디스크의 실제 폴더로, 실제 사이드 패널을 닫았다 열어도 연결이 이어지는지 확인한다. 연결 · 권한 코드(`lib/keepFolder.ts`, `entrypoints/keeper`)를 고치면 돌린다 |
+| `scripts/journeys/capture-style.mjs` | 담은 md 의 크기 · 스타일 · 부모 배치를 페이지의 실제 값과 맞춰 본다. `lib/style.ts` 를 고치면 돌린다 |
 | `scripts/journeys/_template.mjs` | 복사해서 새 여정을 만든다 |
 | `scripts/harness.mjs` | 여정이 import 하는 라이브러리(`launch` · `checker` · `listProcesses`) |
 

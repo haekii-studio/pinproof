@@ -26,6 +26,7 @@ import {
   ToPanel,
 } from '@/lib/messages';
 import { pagePath } from '@/lib/markdown';
+import { elementStyle } from '@/lib/style';
 import { currentRoute } from '@/lib/pending-requests';
 import { ComponentInfo, Evidence } from '@/lib/types';
 import { Markers } from './markers';
@@ -702,6 +703,7 @@ class Picker {
   }
 
   private async describe(el: Element): Promise<Partial<Evidence>> {
+    const style = elementStyle(el);
     const table = tableSummary(el);
     const text = visibleText(el);
     const component = await componentFor(el);
@@ -711,6 +713,7 @@ class Picker {
       label: friendlyName(el),
       text: truncate(text, table ? 300 : 500),
       html: outerHtmlPreview(el),
+      style,
       table,
       component: component ?? undefined,
     };
@@ -783,6 +786,7 @@ class Picker {
         tag: info.tag,
         label: info.label,
         component: info.component,
+        style: info.style,
         quote,
         anchor: { x: clamp01((cx - cr.left) / cr.width), y: 0 },
         viewTop: rect.top,

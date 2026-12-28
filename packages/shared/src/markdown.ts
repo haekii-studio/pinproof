@@ -65,6 +65,10 @@ function inlineCode(value: string): string {
   return `${ticks}${pad}${value}${pad}${ticks}`;
 }
 
+function cssText(css: Record<string, string>): string {
+  return inlineCode(Object.entries(css).map(([prop, value]) => `${prop}: ${value}`).join('; '));
+}
+
 function quoteText(value: string): string {
   return `"${value.replace(/\s+/g, ' ').trim()}"`;
 }
@@ -177,6 +181,13 @@ function evidenceBody(e: Evidence, heading: string, image: string | undefined): 
         lines.push(`  - ${inlineCode(c.selector)} <${c.tag}>${c.text ? ` ${quoteText(c.text)}` : ''}`);
       }
     }
+  }
+
+  if (e.style) {
+    const { width, height, css, parent } = e.style;
+    lines.push(`- 크기: ${width}×${height}px`);
+    lines.push(`- 스타일: ${cssText(css)}`);
+    if (parent) lines.push(`- 부모 배치: <${parent.tag}> ${cssText(parent.css)}`);
   }
 
   lines.push(`- 화면 폭: ${e.viewportWidth}px`);

@@ -4,9 +4,9 @@
 
 | 구분 | 내용 |
 | --- | --- |
-| 관련 코드 | `apps/extension/entrypoints/picker.content/`(툴바 · 팝오버 · 마커), `apps/extension/lib/dom.ts`, `apps/extension/lib/adapters/react.ts`, `apps/extension/lib/sourcemap.ts` |
-| 값의 정본 | 담기 단축키 `apps/extension/entrypoints/picker.content/index.ts`, 항목 md 형식 `packages/shared/src/markdown.ts` |
-| 검증 | E2E `apps/extension/tests/e2e/run.mjs` 의 요소 · 텍스트 · 영역 구역, `apps/extension/tests/dom.test.ts`, `apps/extension/tests/sourcemap.test.ts` |
+| 관련 코드 | `apps/extension/entrypoints/picker.content/`(툴바 · 팝오버 · 마커), `apps/extension/lib/dom.ts`, `apps/extension/lib/style.ts`(적용된 스타일), `apps/extension/lib/adapters/react.ts`, `apps/extension/lib/sourcemap.ts` |
+| 값의 정본 | 담기 단축키 `apps/extension/entrypoints/picker.content/index.ts`, 담는 스타일 속성 `apps/extension/lib/style.ts`, 항목 md 형식 `packages/shared/src/markdown.ts` |
+| 검증 | E2E `apps/extension/tests/e2e/run.mjs` 의 요소 · 텍스트 · 영역 구역, `apps/extension/tests/dom.test.ts`, `apps/extension/tests/style.test.ts`, `apps/extension/tests/sourcemap.test.ts`, 스타일 `.claude/skills/verify-pinproof/scripts/journeys/capture-style.mjs` |
 
 ## Sub-features
 
@@ -14,6 +14,7 @@
 - `capture-keyboard`: 요소 모드에서 `↑` 부모, `↓` 자식으로 옮겨 고른다
 - `capture-text`: [텍스트] 모드에서 글자를 드래그해 담는다. 페이지가 `user-select: none` 이나 `selectstart` · `mousedown` 의 `preventDefault` 로 선택을 막아 두어도 모드 동안에는 긁히고, 모드를 끄면 원래 막기가 돌아온다
 - `capture-region`: [영역] 모드에서 사각형을 그려 담는다
+- `capture-style`: 요소 · 텍스트로 담으면 md 에 대상의 크기 · 스타일과 부모의 배치 값이 남는다. 기본값과 같은 값은 빠지고, 영역 · 붙여넣기에는 없다. PINProof 서버로는 보내지 않는다
 - `capture-marker`: 담은 요소 위에 번호 마커가 보이고, 쿼리만 바뀐 화면에서는 숨는다
 - `capture-delete`: 패널 줄의 ✕ 로 항목과 md 를 지운다(확인 창)
 
@@ -35,16 +36,18 @@ Preconditions:
 - **텍스트 담기.** `await h.toolbar.text.click()` 뒤 글자를 드래그한다. run.mjs 는 `#help` 의 앞 20자에 Range 를 걸고 `mouseup` 을 보내는 대역으로 조작한다(`// ---------- 텍스트 ----------`). `confirmPopover()` 뒤 줄이 하나 늘고, `Esc` 로 모드를 끝낸다.
 - **선택이 막힌 글자.** fixture 의 `#locked-css`(CSS 로 막음) · `#locked-js`(스크립트로 막음) 위를 `h.app.mouse` 로 실제로 끈다. 모드 밖에서는 `getSelection().toString()` 이 비고, 텍스트 모드에서는 팝오버 머리(`.p-name .q`)에 그 글자가 보인다. 모드를 끄면 다시 비고 `document.adoptedStyleSheets` 가 원래 개수로 돌아온다(`// ---------- 선택이 막힌 글자 ----------`).
 - **영역 담기.** `await h.toolbar.region.click(); await h.app.mouse.move(20, 60); await h.app.mouse.down(); await h.app.mouse.move(400, 200, { steps: 5 }); await h.app.mouse.up(); await h.confirmPopover()`. 줄이 하나 는다.
+- **스타일.** `capture-style.mjs` 가 fixture 의 요약 카드와 도움말을 담아 md 의 `- 크기:` · `- 스타일:` · `- 부모 배치:` 를 페이지의 `getComputedStyle` · CSS 와 맞춰 보고, 메모를 고쳐 다시 써도 남는지 본다.
 - **마커 숨김.** `await h.app.evaluate(() => history.pushState(null, '', '/dashboard?tab=other'))` 뒤 `await h.pins()` 가 빈 배열이고, `/dashboard` 로 돌아오면 다시 보인다.
 - **삭제.** `await h.panel.locator('.ev.fresh .ev-del').click()`. `h.dialogs.messages` 에 확인 문구가 하나 생기고, 줄이 하나 줄며, 그 번호의 md 를 `readOpfs` 하면 `null` 이다.
 - **저장 확인.** 담은 번호의 md 를 `waitOpfs` 로 읽어 메모가 들어 있는지 본다. frontmatter 에 `note:` 줄이 있다.
 
-이 기능은 아직 헬퍼 여정이 없다. 위 조작은 run.mjs 의 `// ---------- 요소 ----------` · `텍스트` · `영역` 구역에서 통과한 것이다.
+스타일 말고는 아직 헬퍼 여정이 없다. 나머지 조작은 run.mjs 의 `// ---------- 요소 ----------` · `텍스트` · `영역` 구역에서 통과한 것이다.
 
 ## Gotchas
 
 - 담으려면 폴더가 연결되어 있어야 한다. 연결 전에는 팝오버에서 담기지 않는다.
 - 담은 뒤에도 모드는 계속된다. 다른 툴바 버튼을 누르기 전에 `Esc` 로 끝낸다.
+- 스타일은 마우스를 올린 채 읽으므로 hover 스타일이 있으면 그 값이 남는다.
 - 같은 요소를 다시 고르면 새로 담지 않고 그 마커의 편집 팝오버가 열린다. 새 항목을 기대하는 검사는 다른 요소를 고른다.
 - 마커는 담은 화면과 주소가 같을 때만 보인다. 쿼리만 바뀌어도 숨으므로, 마커 검사 전에 주소를 확인한다.
 - 선택 막기를 푸는 스타일은 `document.adoptedStyleSheets` 로 붙인다(`<style>` 태그와 달리 페이지 CSP 에 막히지 않음). canvas · 다른 출처 iframe · 이미지로 된 글자는 범위 밖이라 요소 · 영역 담기로 대신한다.
