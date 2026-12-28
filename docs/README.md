@@ -39,6 +39,14 @@ PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 | [PINProof 서버 직접 확인하기](guides/server-manual-test.md) | 사람이 처음부터 끝까지 따라 하는 확인 순서: 확장프로그램 빌드, Docker 로 띄우기, 연결 · 넘기기 · MCP 조회, 꺼짐과 다시 보내기, 백업 · 되살리기 |
 | [제품 이름 바꾸기](guides/rename-brand.md) | 이름 상수와 한 번에 바꾸는 스크립트, 바꾸지 않는 식별자 |
 
+## 팀에 나눠 주는 안내 (`guide/`)
+
+저장소를 보지 않는 사람에게 파일 하나로 전달하는 HTML 입니다. 자세한 절차의 정본은 `guides/` 이고, 명령이 바뀌면 함께 고칩니다.
+
+| 문서 | 다루는 것 |
+| --- | --- |
+| [사내망 설치 가이드](guide/team-install.html) | 사내망 · 폐쇄망에 서버를 띄우고 팀원이 확장프로그램을 연결하기까지의 짧은 순서. 정본은 [PINProof 서버 설치](guides/server.md) |
+
 ## 기능 (`features/`)
 
 기능마다 기대 동작과 검증 방법. verify-pinproof 하네스 여정의 근거입니다. 조작 규칙은 [기능 지도](features/README.md)에 있습니다.
