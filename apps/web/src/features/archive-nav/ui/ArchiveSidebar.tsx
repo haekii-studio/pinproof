@@ -1,28 +1,26 @@
 import {
-  SegmentedControl,
+  Button,
   SidebarNavigation,
   SidebarNavigationGroup,
   SidebarNavigationItem,
 } from '@haekii-studio/ui-react';
 import { ARCHIVE_NAME, BRAND, type ArchiveProject } from '@pinproof/shared';
 import { Link } from '@tanstack/react-router';
-import { SERVED_HOST } from '@/shared/config/served-host';
 import { ARCHIVE_VERSION } from '@/shared/config/version';
-import { themeLabel, type ThemePref } from '@/shared/lib/theme';
+import { nextThemePref, themeLabel, type ThemePref } from '@/shared/lib/theme';
 import {
   ArchiveIcon,
-  ArrowRightIcon,
   ChartBarIcon,
+  ExternalIcon,
   FolderIcon,
   FolderPlusIcon,
   LayersIcon,
   PinIcon,
   ServerIcon,
 } from '@/shared/ui/kit/icon';
+import { ThemeModeIcon } from '@/shared/ui/kit/theme-mode-icon';
 
 export type ArchiveView = 'analytics' | 'explorer';
-
-const THEMES: ThemePref[] = ['system', 'light', 'dark'];
 
 export interface ArchiveSidebarProps {
   view: ArchiveView;
@@ -45,15 +43,13 @@ export interface ArchiveSidebarProps {
   serverCount: number | null;
   onOpenServer: () => void;
   theme: ThemePref;
-  onChangeTheme: (theme: ThemePref) => void;
+  onCycleTheme: () => void;
 }
 
 export function ArchiveBrand() {
   return (
     <span className="inline-flex items-center gap-2 text-sm font-extrabold tracking-tight">
-      <span className="inline-flex size-6 items-center justify-center rounded-[2px] bg-ink text-inverse">
-        <PinIcon size={18} />
-      </span>
+      <PinIcon size={22} />
       {ARCHIVE_NAME}
     </span>
   );
@@ -74,7 +70,7 @@ export function ArchiveSidebar({
   serverCount,
   onOpenServer,
   theme,
-  onChangeTheme,
+  onCycleTheme,
 }: ArchiveSidebarProps) {
   return (
     <SidebarNavigation
@@ -83,24 +79,25 @@ export function ArchiveSidebar({
       header={<ArchiveBrand />}
       footer={
         <>
-          {/* PINProof 서버가 준 화면은 Archive 만 보여 준다 */}
-          {!SERVED_HOST && (
-            <SidebarNavigationGroup>
-              <SidebarNavigationItem icon={<ArrowRightIcon size={15} />} render={<Link to="/" />}>
-                소개
-              </SidebarNavigationItem>
-            </SidebarNavigationGroup>
-          )}
-          <SegmentedControl
-            label="테마"
-            size="s"
-            className="mt-2"
-            style={{ width: '100%' }}
-            value={theme}
-            onValueChange={(value) => onChangeTheme(value as ThemePref)}
-            options={THEMES.map((value) => ({ value, label: themeLabel(value) }))}
-          />
-          <span className="mt-2 px-2 font-mono text-[11px] text-ink-soft">{ARCHIVE_VERSION}</span>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/"
+              className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-line px-2 text-[11px] text-ink-soft transition-colors hover:bg-wash hover:text-ink"
+            >
+              온보딩 페이지
+              <ExternalIcon size={11} />
+            </Link>
+            <span className="font-mono text-[11px] text-ink-soft">{ARCHIVE_VERSION}</span>
+            <Button
+              size="s"
+              variant="plain"
+              className="ml-auto"
+              aria-label={`테마: ${themeLabel(theme)} · 누르면 ${themeLabel(nextThemePref(theme))}`}
+              title={`테마: ${themeLabel(theme)}`}
+              start={<ThemeModeIcon pref={theme} size={16} />}
+              onClick={onCycleTheme}
+            />
+          </div>
         </>
       }
     >

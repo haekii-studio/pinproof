@@ -1,6 +1,5 @@
 import { BRAND } from '@pinproof/shared';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { ThemeModeIcon } from '@/app/layout/AppShellLayout';
 import { useArchiveDrawer } from '@/app/layout/archive-drawer-context';
 import { LINKS } from '@/features/onboarding/model/links';
 import { ArchiveWall } from '@/features/onboarding/ui/ArchiveWall';
@@ -11,6 +10,7 @@ import '@/features/onboarding/ui/onboarding.css';
 import { ONBOARDING_VERSION } from '@/shared/config/version';
 import { themeLabel } from '@/shared/lib/theme';
 import { PinIcon } from '@/shared/ui/kit/icon';
+import { ThemeModeIcon } from '@/shared/ui/kit/theme-mode-icon';
 
 export const Route = createFileRoute('/')({
   component: OnboardingPage,

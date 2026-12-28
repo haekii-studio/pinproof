@@ -38,7 +38,7 @@ function ArchivePage() {
   const archive = useArchiveProjects(notify);
   const { projects } = archive;
   const server = useServerHandoffs();
-  const { theme, setTheme } = useArchiveDrawer();
+  const { theme, cycleTheme } = useArchiveDrawer();
 
   const [view, setView] = useState<ArchiveView>('analytics');
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -109,7 +109,7 @@ function ArchivePage() {
         setServerOpen(true);
       }}
       theme={theme}
-      onChangeTheme={setTheme}
+      onCycleTheme={cycleTheme}
     />
   );
 
