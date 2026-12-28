@@ -11,7 +11,7 @@ const MENU: { pick: PickMode; name: string; key: string }[] = [
 ];
 const CHEVRON = '<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 6.5L5 4l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const MODE_HINT: Record<PickMode, string> = {
-  element: '클릭해서 담기<span class="dot3"></span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 이동<span class="dot3"></span><kbd>Alt</kbd> 누르는 동안 페이지 조작',
+  element: '클릭해서 담기<span class="dot3"></span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 이동<span class="dot3"></span><kbd>Shift</kbd> 여러 개<span class="dot3"></span><kbd>Alt</kbd> 페이지 조작',
   text: '글자를 드래그해서 담기',
   region: '사각형을 그려서 담기',
 };
@@ -148,6 +148,13 @@ export class Toolbar {
   setPageInteraction(active: boolean) {
     if (this.mode !== 'element') return;
     this.guide.querySelector('.hint')!.innerHTML = active ? '페이지 조작 중<span class="dot3"></span><kbd>Alt</kbd>를 놓으면 요소 선택' : MODE_HINT.element;
+    this.fitSwap();
+  }
+
+  /** Shift 를 누른 채 고른 요소 수. 0 이면 원래 안내로 */
+  setPicked(count: number) {
+    if (this.mode !== 'element') return;
+    this.guide.querySelector('.hint')!.innerHTML = count ? `${count}개 고름<span class="dot3"></span><kbd>Shift</kbd>를 놓으면 담기` : MODE_HINT.element;
     this.fitSwap();
   }
 

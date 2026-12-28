@@ -1,4 +1,5 @@
 import {
+  PickedElement,
   ArchiveItemDetail,
   BugRecord,
   Evidence,
@@ -80,9 +81,19 @@ export function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
 }
 
+/** 담은 요소의 selector 를 고른 순서대로 */
+export function selectorsOf(e: { selector?: string; others?: { selector?: string }[] }): string[] {
+  return [e.selector, ...(e.others ?? []).map((o) => o.selector)].filter((s): s is string => !!s);
+}
+
+/** 고른 순서가 달라도 같은 요소들이면 같다 */
+export function sameSelectors(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((s) => b.includes(s));
+}
+
 /** 같은 기록에 같은 대상을 두 번 담지 않기 위한 비교: 같은 route의 같은 요소, 텍스트는 같은 문구까지 */
 export function sameTarget(a: Evidence, b: Evidence): boolean {
-  if (a.route !== b.route || !a.selector || a.selector !== b.selector) return false;
+  if (a.route !== b.route || !a.selector || !sameSelectors(selectorsOf(a), selectorsOf(b))) return false;
   const kindOf = (e: Evidence) => (e.kind === 'container' ? 'element' : e.kind);
   if (kindOf(a) !== kindOf(b)) return false;
   if (a.kind === 'text') return a.quote?.exact === b.quote?.exact;
@@ -100,7 +111,7 @@ export function pagePath(url: string): string {
 }
 
 /** React Grab 형식의 한 줄 참조: <td> in NodeRow › NodeListTable (src/x.tsx:42) */
-export function referenceLine(e: Evidence): string | undefined {
+export function referenceLine(e: PickedElement): string | undefined {
   if (!e.tag) return undefined;
   let line = `<${e.tag}>`;
   if (e.component && e.component.chain.length > 0) {
@@ -119,6 +130,58 @@ function evidenceSection(record: BugRecord, e: Evidence): string {
 
 /** 간격을 화면과 md 에 적는 이름 */
 export const GAP_LABEL: Record<GapSide, string> = { top: '위', right: '오른쪽', bottom: '아래', left: '왼쪽' };
+
+function placeLines(e: PickedElement): string[] {
+  const lines: string[] = [];
+  const ref = referenceLine(e);
+  if (ref) lines.push(`- 참조: ${inlineCode(ref)}`);
+  if (e.component && !e.component.source && e.component.chain.length > 0) {
+    lines.push(`- 컴포넌트: ${e.component.chain.join(' ← ')} (${e.component.framework})`);
+  }
+  if (e.selector) lines.push(`- selector: ${inlineCode(e.selector)}`);
+  return lines;
+}
+
+const textLine = (text: string) => `- 텍스트: ${text ? quoteText(text) : '(없음)'}`;
+
+function tableLines(table: PickedElement['table']): string[] {
+  if (!table) return [];
+  return [...(table.headers.length ? [`- 헤더: ${table.headers.join(' | ')}`] : []), `- 화면에 보이는 행: ${table.visibleRows}`];
+}
+
+function styleLines(style: PickedElement['style']): string[] {
+  if (!style) return [];
+  const { width, height, css, parent, gaps } = style;
+  const lines = [`- 크기: ${width}×${height}px`, `- 스타일: ${cssText(css)}`];
+  if (parent) lines.push(`- 부모 배치: <${parent.tag}> ${cssText(parent.css)}`);
+  if (gaps?.length) lines.push(`- 간격: ${inlineCode(gaps.map((g) => `${GAP_LABEL[g.side]} ${g.px}px ${g.to}`).join('; '))}`);
+  return lines;
+}
+
+/** 함께 고른 요소의 제목. 첫 요소는 증거 본문에 그대로 있고 요소 2 부터 붙는다 */
+const pickedHeading = (n: number) => `### 요소 ${n}`;
+
+function pickedSection(e: PickedElement, n: number): string {
+  const lines = [pickedHeading(n), ...placeLines(e)];
+  if (e.text !== undefined) lines.push(textLine(e.text));
+  lines.push(...tableLines(e.table), ...styleLines(e.style));
+  if (e.html) lines.push('', fence(e.html, 'html'));
+  return lines.join('\n');
+}
+
+/** 항목 md 를 고른 요소마다 나눈다(처리 기록은 뺀다). 요소가 하나면 본문 하나 */
+export function pickedBodies(text: string): string[] {
+  const end = findResultHeading(text);
+  return (end === -1 ? text : text.slice(0, end)).split(/^### 요소 \d+\r?$/m);
+}
+
+/** md 에 적힌 selector 를 고른 순서대로 */
+export function pickedSelectors(text: string): string[] {
+  return pickedBodies(text).flatMap((body) => {
+    const m = body.match(/^- selector: (`+)( ?)(.+)\2\1\r?$/m);
+    return m ? [m[3]] : [];
+  });
+}
 
 /** 증거 하나의 md 본문. heading 은 제목 줄, image 는 스크린샷·붙여넣은 이미지의 md 링크 */
 function evidenceBody(e: Evidence, heading: string, image: string | undefined): string {
@@ -154,24 +217,17 @@ function evidenceBody(e: Evidence, heading: string, image: string | undefined): 
     return lines.join('\n');
   }
 
-  const ref = referenceLine(e);
-  if (ref) lines.push(`- 참조: ${inlineCode(ref)}`);
-  if (e.component && !e.component.source && e.component.chain.length > 0) {
-    lines.push(`- 컴포넌트: ${e.component.chain.join(' ← ')} (${e.component.framework})`);
-  }
-  if (e.selector) lines.push(`- selector: ${inlineCode(e.selector)}`);
+  if (e.others?.length) lines.push(`- 함께 고른 요소: ${e.others.length + 1}개 (번호는 스크린샷의 번호, 요소 1 은 바로 아래)`);
+  lines.push(...placeLines(e));
 
   if (e.kind === 'text' && e.quote) {
     lines.push(`- 선택한 텍스트: ${quoteText(e.quote.exact)}`);
     lines.push(`- 앞뒤 문맥: …${e.quote.prefix.replace(/\s+/g, ' ')}【${e.quote.exact.replace(/\s+/g, ' ')}】${e.quote.suffix.replace(/\s+/g, ' ')}…`);
   } else if (e.text !== undefined && e.kind !== 'region') {
-    lines.push(`- 텍스트: ${e.text ? quoteText(e.text) : '(없음)'}`);
+    lines.push(textLine(e.text));
   }
 
-  if (e.table) {
-    if (e.table.headers.length) lines.push(`- 헤더: ${e.table.headers.join(' | ')}`);
-    lines.push(`- 화면에 보이는 행: ${e.table.visibleRows}`);
-  }
+  lines.push(...tableLines(e.table));
 
   if (e.kind === 'region' && e.rect) {
     const r = e.rect;
@@ -187,20 +243,15 @@ function evidenceBody(e: Evidence, heading: string, image: string | undefined): 
     }
   }
 
-  if (e.style) {
-    const { width, height, css, parent, gaps } = e.style;
-    lines.push(`- 크기: ${width}×${height}px`);
-    lines.push(`- 스타일: ${cssText(css)}`);
-    if (parent) lines.push(`- 부모 배치: <${parent.tag}> ${cssText(parent.css)}`);
-    if (gaps?.length) lines.push(`- 간격: ${inlineCode(gaps.map((g) => `${GAP_LABEL[g.side]} ${g.px}px ${g.to}`).join('; '))}`);
-  }
-
+  lines.push(...styleLines(e.style));
   lines.push(`- 화면 폭: ${e.viewportWidth}px`);
   if (image) lines.push(`- 스크린샷: ${image}`);
+  if (image && e.unseen?.length) lines.push(`- 스크린샷에 없는 요소: ${e.unseen.join(', ')} (담을 때 화면 밖)`);
   if (e.html) {
     lines.push('');
     lines.push(fence(e.html, 'html'));
   }
+  (e.others ?? []).forEach((o, i) => lines.push('', pickedSection(o, i + 2)));
   return lines.join('\n');
 }
 

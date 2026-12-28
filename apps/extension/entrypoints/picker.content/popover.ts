@@ -1,6 +1,7 @@
 import { ElementGap, GAP_LABEL } from '@pinproof/shared';
 import { MarkerInfo } from '@/lib/messages';
 import { ICON } from './icons';
+import { Outlines } from './outlines';
 
 export type Box = { left: number; top: number; width: number; height: number };
 
@@ -29,6 +30,8 @@ export interface NewOptions {
   target: Box;
   /** 대상 요소가 있으면 스크롤해도 선택 강조가 따라간다 */
   el?: Element;
+  /** 함께 고른 요소들. 있으면 el 대신 모두 번호를 붙여 강조한다 */
+  els?: Element[];
   /** 임시 마커를 세울 자리 */
   pin?: { x: number; y: number };
   /** 잰 간격. 누르면 메모에 기대값을 쓸 자리까지 넣는다 */
@@ -41,6 +44,7 @@ export interface EditOptions {
   marker: MarkerInfo;
   x: number;
   target: Box;
+  els?: Element[];
   onSave: (note: string) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -55,6 +59,7 @@ export class Popover {
   private card: HTMLElement | null = null;
   private sel: HTMLElement;
   private pin: HTMLElement;
+  private outlines: Outlines;
   private trackEl: Element | null = null;
   private cancelFn: (() => void) | null = null;
 
@@ -72,7 +77,9 @@ export class Popover {
     this.pin = document.createElement('div');
     this.pin.className = 'pin temp';
     this.pin.hidden = true;
-    root.append(this.shield, this.sel, this.pin);
+    root.append(this.shield, this.sel);
+    this.outlines = new Outlines(root);
+    root.append(this.pin);
   }
 
   get isOpen() {
@@ -141,7 +148,7 @@ export class Popover {
       o.onCancel();
     };
     this.wire(card, ta, submit, { ok: submit, cancel: () => this.cancel() });
-    this.showTarget(o.target, o.el);
+    this.showTarget(o.target, o.el, o.els);
     if (o.pin) {
       this.pin.textContent = o.to ? String(o.to.num) : '';
       this.pin.classList.toggle('loose', !o.to);
@@ -194,7 +201,7 @@ export class Popover {
         o.onClose();
       },
     });
-    this.showTarget(o.target);
+    this.showTarget(o.target, undefined, o.els);
     this.mount(card, o.x, o.target);
     ta.focus();
     ta.select();
@@ -211,6 +218,7 @@ export class Popover {
     this.trackEl = null;
     this.shield.hidden = true;
     this.sel.hidden = true;
+    this.outlines.show([]);
     this.pin.hidden = true;
     const card = this.card;
     this.card = null;
@@ -225,6 +233,7 @@ export class Popover {
 
   /** 대상 요소가 스크롤로 움직이면 선택 강조를 따라 옮긴다(매 프레임) */
   tick() {
+    this.outlines.tick();
     if (!this.trackEl || this.sel.hidden) return;
     if (!this.trackEl.isConnected) return;
     const r = this.trackEl.getBoundingClientRect();
@@ -272,7 +281,8 @@ export class Popover {
     });
   }
 
-  private showTarget(target: Box, el?: Element) {
+  private showTarget(target: Box, el?: Element, els?: Element[]) {
+    if (els) return this.outlines.show(els);
     this.trackEl = el ?? null;
     this.placeSel(target);
     this.sel.hidden = false;
@@ -338,9 +348,14 @@ function headHtml(h: PopoverHead, right: string): string {
   );
 }
 
+export function pickedHead(els: { label?: string; tag?: string }[]): PopoverHead {
+  return { name: `요소 ${els.length}개`, meta: els.map((e, i) => `${i + 1} <${e.label ?? e.tag}>`).join('  ') };
+}
+
 /** 마커 정보로 팝오버 머리를 만든다 */
 export function headOf(m: MarkerInfo): PopoverHead {
   if (m.kind === 'region') return { name: `영역 ${m.rect?.width ?? 0}×${m.rect?.height ?? 0}` };
+  if (m.others?.length) return pickedHead([m, ...m.others]);
   return {
     name: m.label || m.tag ? `<${m.label ?? m.tag}>` : undefined,
     quote: m.kind === 'text' ? m.quote : undefined,

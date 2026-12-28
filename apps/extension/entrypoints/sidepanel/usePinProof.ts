@@ -1,4 +1,4 @@
-import { BRAND } from '@pinproof/shared';
+import { BRAND, selectorsOf } from '@pinproof/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callRunnerHost } from '@/lib/runnerHost';
 import { connectFolder, isSupportedUrl, LEGACY_CONFIRM, routeOf, sitePattern } from '@/lib/connect';
@@ -68,6 +68,7 @@ function markerOf(item: Item): MarkerInfo | null {
     anchor: e.anchor,
     label: e.label,
     tag: e.tag,
+    others: e.others?.map(({ selector, label, tag }) => ({ selector, label, tag })),
     quote: e.quote?.exact,
     rect: e.rect ? { width: e.rect.width, height: e.rect.height } : undefined,
     component: c?.chain.length ? c.chain.slice(0, 3).join(' › ') : undefined,
@@ -131,7 +132,7 @@ export function usePinProof() {
   const latestSaveRevision = useRef(new Map<string, string>());
   /** 항목을 연달아 만들 때 번호가 겹치지 않게 차례로 */
   const creating = useRef<Promise<unknown>>(Promise.resolve());
-  const pendingFlash = useRef<{ url: string; selector: string; uid: string; arrived?: () => void } | null>(null);
+  const pendingFlash = useRef<{ url: string; selectors: string[]; uid: string; arrived?: () => void } | null>(null);
   const portRef = useRef<chrome.runtime.Port | null>(null);
 
   /** 패널 목록: 이 주소에서 만든 대기 항목 / 다른 주소의 대기 항목(읽기 전용) / 검수 대기(완료했지만 승인 전, 주소와 상관없이) / 보관함 */
@@ -489,9 +490,9 @@ export function usePinProof() {
 
   /** 검수: 앱 탭을 담은 화면으로 옮긴다. 이미 그 화면이면 고친 코드가 보이도록 새로 읽는다. 다 뜨면 그 요소를 반짝인다 */
   const openForReview = useCallback(
-    async ({ url, selector, uid, arrived }: ReviewTarget) => {
+    async ({ url, selectors, uid, arrived }: ReviewTarget) => {
       if (tabId === null) return;
-      pendingFlash.current = selector ? { url, selector, uid, arrived } : null;
+      pendingFlash.current = selectors.length ? { url, selectors, uid, arrived } : null;
       if (url === tabUrl) await chrome.tabs.reload(tabId);
       else await chrome.tabs.update(tabId, { url });
     },
@@ -969,7 +970,7 @@ export function usePinProof() {
         if (pf && msg.url === pf.url) {
           pendingFlash.current = null;
           window.setTimeout(() => {
-            void toContent({ type: 'bn:flash', selector: pf.selector, uid: pf.uid });
+            void toContent({ type: 'bn:flash', selectors: pf.selectors, uid: pf.uid });
             pf.arrived?.();
           }, 700);
         }
@@ -1125,11 +1126,11 @@ export function usePinProof() {
         return;
       }
       if (ev.url === tabUrl) {
-        const res = await toContent<{ found: boolean }>({ type: 'bn:flash', selector: ev.selector, uid: ev.uid });
+        const res = await toContent<{ found: boolean }>({ type: 'bn:flash', selectors: selectorsOf(ev), uid: ev.uid });
         if (!res) say('이 탭에서 요소를 찾지 못했습니다.', 'warn');
         return;
       }
-      pendingFlash.current = { url: ev.url, selector: ev.selector, uid: ev.uid };
+      pendingFlash.current = { url: ev.url, selectors: selectorsOf(ev), uid: ev.uid };
       await chrome.tabs.update(tabId, { url: ev.url });
     },
     [tabId, tabUrl, toContent, say],
@@ -1139,7 +1140,7 @@ export function usePinProof() {
   const locate = useCallback(
     (ev: Evidence) => {
       if (!ev.selector || !tabUrl || pagePath(ev.url) !== pagePath(tabUrl)) return;
-      toContent({ type: 'bn:flash', selector: ev.selector, uid: ev.uid });
+      toContent({ type: 'bn:flash', selectors: selectorsOf(ev), uid: ev.uid });
     },
     [tabUrl, toContent],
   );

@@ -1,4 +1,4 @@
-import { BRAND } from '@pinproof/shared';
+import { BRAND, sameSelectors, selectorsOf } from '@pinproof/shared';
 import {
   buildSelector,
   elementsInRect,
@@ -26,6 +26,7 @@ import {
   ToContent,
   ToPanel,
 } from '@/lib/messages';
+import { BADGE, badgeSpots } from '@/lib/badges';
 import { MeasuredGap, measureGaps } from '@/lib/gaps';
 import { pagePath } from '@/lib/markdown';
 import { elementStyle, hoverProps, layoutParent } from '@/lib/style';
@@ -36,7 +37,8 @@ import { ChordTaps } from './chordTaps';
 import { Freezer } from './freezer';
 import { GapLines } from './gapLines';
 import { Markers } from './markers';
-import { Box, Popover, PopoverHead } from './popover';
+import { Outlines } from './outlines';
+import { Box, pickedHead, Popover, PopoverHead } from './popover';
 import { OVERLAY_CSS } from './style';
 import { applyTheme, loadTheme, onThemeChange } from '@/lib/theme';
 import { Toolbar } from './toolbar';
@@ -106,6 +108,18 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 
 const clamp01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5);
 
+/** 요소마다 지금 화면에 보이는 부분이 있는지. 스크롤 상자에 가려진 것도 안 보이는 것으로 본다 */
+function visibleOf(els: Element[]): Promise<boolean[]> {
+  return new Promise((resolve) => {
+    const io = new IntersectionObserver((entries) => {
+      io.disconnect();
+      const seen = new Map(entries.map((e) => [e.target, e.intersectionRect.width > 0 && e.intersectionRect.height > 0]));
+      resolve(els.map((el) => seen.get(el) ?? false));
+    });
+    for (const el of els) io.observe(el);
+  });
+}
+
 function chainText(c?: ComponentInfo | null): string | undefined {
   return c && c.chain.length ? c.chain.slice(0, 3).join(' › ') : undefined;
 }
@@ -144,6 +158,9 @@ class Picker {
   private interaction: 'select' | 'page' = 'select';
   private pointer: { x: number; y: number } | null = null;
   private current: Element | null = null;
+  /** Shift 를 누른 채 고른 요소(고른 순서)와 고른 자리. Shift 를 떼면 한 항목으로 담는다 */
+  private picks: { el: Element; x: number; y: number }[] = [];
+  private outlines!: Outlines;
   private lastMouseTarget: Element | null = null;
   private downPath: Element[] = [];
   /** 간격을 잰 자리. 매 프레임 다시 재지 않고 대상이 움직였을 때만 잰다 */
@@ -171,7 +188,7 @@ class Picker {
           sendResponse({ drafting: this.popover.hasDraft || this.delivering > 0 });
           return;
         case 'bn:flash':
-          sendResponse({ found: this.flash(msg.selector, msg.uid) });
+          sendResponse({ found: this.flash(msg.selectors, msg.uid) });
           return;
         case 'bn:measure':
           this.measure(msg.selector, msg.tag).then((measured) => sendResponse({ measured } satisfies MeasureReply));
@@ -246,6 +263,7 @@ class Picker {
     const loop = () => {
       this.freezer.hold();
       if (this.current && this.mode === 'element') this.positionBox(this.current);
+      this.outlines.tick();
       if (this.port) {
         this.markers.tick();
         this.popover.tick();
@@ -288,6 +306,7 @@ class Picker {
     this.gapLines = new GapLines(this.root, this.label);
     this.catcher = this.root.querySelector('.catcher')!;
     this.dragRect = this.root.querySelector('.drag')!;
+    this.outlines = new Outlines(this.root);
     // 쌓이는 순서: 마커 < 툴바 < 팝오버(바깥 막 포함) < 경고
     this.markers = new Markers(this.root, (m, pin) => this.editMarker(m, pin));
     this.toolbar = new Toolbar(this.root, {
@@ -339,11 +358,11 @@ class Picker {
   }
 
   /** 지금 주소(경로 + ?쿼리 + #해시)에서 같은 대상을 이미 담았으면 그 마커 */
-  private existingMarker(kind: 'element' | 'text', selector: string, quote?: string): MarkerInfo | null {
+  private existingMarker(kind: 'element' | 'text', selectors: string[], quote?: string): MarkerInfo | null {
     const page = pagePath(location.href);
     return (
       this.state?.markers.find((m) => {
-        if (m.page !== page || m.selector !== selector) return false;
+        if (m.page !== page || !sameSelectors(selectorsOf(m), selectors)) return false;
         if (kind === 'text') return m.kind === 'text' && m.quote === quote;
         return m.kind === 'element' || m.kind === 'container';
       }) ?? null
@@ -368,6 +387,7 @@ class Picker {
       marker: m,
       x: p?.x ?? target.left + target.width / 2,
       target,
+      els: m.others?.length ? this.findAll(selectorsOf(m)) : undefined,
       onSave: (note) => send({ action: 'note', note }),
       onDelete: () => send({ action: 'delete' }),
       onClose: () => this.markers.setEditing(null),
@@ -470,6 +490,7 @@ class Picker {
     this.catcher.hidden = true;
     this.dragRect.hidden = true;
     this.popover.close(false);
+    this.setPicks([]);
     this.setCurrent(null);
     this.downPath = [];
     this.lastMouseTarget = null;
@@ -521,6 +542,8 @@ class Picker {
 
   private onMove = (e: MouseEvent) => {
     this.pointer = { x: e.clientX, y: e.clientY };
+    // 다른 창에서 Shift 를 떼어 keyup 을 받지 못한 경우
+    if (!e.shiftKey) this.commitPicks();
     const t = this.targetFrom(e);
     if (!t || t === this.lastMouseTarget) return;
     this.lastMouseTarget = t;
@@ -540,6 +563,7 @@ class Picker {
   }
 
   private onKeyUp = (e: KeyboardEvent) => {
+    if (e.key === 'Shift') return this.commitPicks();
     if (e.key !== 'Alt') return;
     e.preventDefault();
     this.setInteraction('select');
@@ -558,7 +582,9 @@ class Picker {
     e.stopImmediatePropagation();
     if (e.type === 'click' && !this.popover.isOpen) {
       const t = this.current ?? this.targetFrom(e);
-      if (t) this.captureElement(t, { x: (e as MouseEvent).clientX, y: (e as MouseEvent).clientY });
+      const { clientX: x, clientY: y, shiftKey } = e as MouseEvent;
+      if (t && shiftKey) this.togglePick(t, { x, y });
+      else if (t) this.captureElement(t, { x, y });
     }
   };
 
@@ -581,7 +607,9 @@ class Picker {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      this.stop();
+      // 여러 개를 고르던 중이면 고른 것만 비운다
+      if (this.picks.length) this.setPicks([]);
+      else this.stop();
       return;
     }
     if (this.mode !== 'element' || !this.current) return;
@@ -611,7 +639,9 @@ class Picker {
         e.preventDefault();
         e.stopImmediatePropagation();
         const r = cur.getBoundingClientRect();
-        this.captureElement(cur, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+        const at = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        if (!e.shiftKey) this.captureElement(cur, at);
+        else if (!e.repeat) this.togglePick(cur, at);
         return;
       }
       default:
@@ -621,6 +651,29 @@ class Picker {
     e.stopImmediatePropagation();
     if (next && !this.host.contains(next)) this.setCurrent(next);
   };
+
+  // ---------- 여러 요소 고르기 ----------
+  private setPicks(picks: typeof this.picks) {
+    if (!picks.length && !this.picks.length) return;
+    this.picks = picks;
+    this.outlines.show(picks.map((p) => p.el));
+    this.toolbar.setPicked(picks.length);
+  }
+
+  private togglePick(el: Element, at: { x: number; y: number }) {
+    if (this.busy) return;
+    const rest = this.picks.filter((p) => p.el !== el);
+    this.setPicks(rest.length < this.picks.length ? rest : [...rest, { el, ...at }]);
+  }
+
+  /** 고른 요소를 담는다. 하나만 골랐으면 그냥 클릭한 것과 같다 */
+  private async commitPicks() {
+    if (!this.picks.length || this.busy || this.popover.isOpen) return;
+    const picks = this.picks.filter((p) => p.el.isConnected);
+    if (picks.length > 1) await this.capturePicks(picks);
+    else if (picks.length) await this.captureElement(picks[0].el, picks[0]);
+    this.setPicks([]);
+  }
 
   /** 글자를 드래그해 놓으면 바로 그 자리에 팝오버 */
   private onTextUp = (e: MouseEvent) => {
@@ -693,8 +746,9 @@ class Picker {
   /** 오버레이를 숨기고 보이는 화면을 찍어 rect 주변만 잘라내고 테두리를 그린다 */
   private screenshotWarned = false;
 
-  private async screenshot(rect: Box): Promise<string | undefined> {
-    const { dataUrl, error } = await this.shoot(rect);
+  /** 여러 개를 넘기면 모두 들어가게 자르고 요소마다 번호를 붙인다. 화면 밖 요소는 자리에 null 을 둔다 */
+  private async screenshot(...rects: (Box | null)[]): Promise<string | undefined> {
+    const { dataUrl, error } = await this.shoot(rects);
     if (error && /activeTab|all_urls/.test(error) && !this.screenshotWarned) {
       this.screenshotWarned = true;
       this.pendingWarning = `스크린샷 없이 담았습니다. 툴바의 ${BRAND} 아이콘(Alt+Shift+B)을 한 번 누르면 이 탭에서 스크린샷이 켜집니다.`;
@@ -702,7 +756,9 @@ class Picker {
     return dataUrl;
   }
 
-  private async shoot(rect: Box): Promise<{ dataUrl?: string; error?: string }> {
+  private async shoot(rects: (Box | null)[]): Promise<{ dataUrl?: string; error?: string }> {
+    const boxes = rects.flatMap((r, i) => (r ? [{ x: r.left, y: r.top, right: r.left + r.width, bottom: r.top + r.height, num: i + 1 }] : []));
+    if (!boxes.length) return {};
     const prev = this.host.style.display;
     this.host.style.display = 'none';
     await nextFrame();
@@ -717,10 +773,10 @@ class Picker {
     const img = await createImageBitmap(dataUrlToBlob(res.dataUrl));
     const scale = img.width / innerWidth;
     const pad = 16;
-    const x0 = Math.max(0, rect.left - pad);
-    const y0 = Math.max(0, rect.top - pad);
-    const x1 = Math.min(innerWidth, rect.left + rect.width + pad);
-    const y1 = Math.min(innerHeight, rect.top + rect.height + pad);
+    const x0 = Math.max(0, Math.min(...boxes.map((b) => b.x)) - pad);
+    const y0 = Math.max(0, Math.min(...boxes.map((b) => b.y)) - pad);
+    const x1 = Math.min(innerWidth, Math.max(...boxes.map((b) => b.right)) + pad);
+    const y1 = Math.min(innerHeight, Math.max(...boxes.map((b) => b.bottom)) + pad);
     if (x1 <= x0 || y1 <= y0) return {};
     const sw = (x1 - x0) * scale;
     const sh = (y1 - y0) * scale;
@@ -731,13 +787,29 @@ class Picker {
     const k = scale * out;
     // 무채색 두 겹: 바깥 흰 선 위에 검은 선. 밝은·어두운 화면 어디서나 보인다
     const w = Math.max(2, 2 * k);
-    const r = [(rect.left - x0) * k, (rect.top - y0) * k, rect.width * k, rect.height * k] as const;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = w + 2 * Math.max(1, k);
-    ctx.strokeRect(...r);
-    ctx.strokeStyle = '#111112';
-    ctx.lineWidth = w;
-    ctx.strokeRect(...r);
+    for (const b of boxes) {
+      const r = [(b.x - x0) * k, (b.y - y0) * k, (b.right - b.x) * k, (b.bottom - b.y) * k] as const;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = w + 2 * Math.max(1, k);
+      ctx.strokeRect(...r);
+      ctx.strokeStyle = '#111112';
+      ctx.lineWidth = w;
+      ctx.strokeRect(...r);
+    }
+    if (rects.length > 1) {
+      ctx.font = `600 ${11 * k}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      badgeSpots(boxes).forEach((s, i) => {
+        const [x, y, side] = [(s.x - x0) * k, (s.y - y0) * k, BADGE * k];
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - k, y - k, side + 2 * k, side + 2 * k);
+        ctx.fillStyle = '#111112';
+        ctx.fillRect(x, y, side, side);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(String(boxes[i].num), x + side / 2, y + side / 2);
+      });
+    }
     return { dataUrl: await blobToDataUrl(await canvas.convertToBlob({ type: 'image/png' })) };
   }
 
@@ -778,7 +850,7 @@ class Picker {
    * 팝오버를 띄우고 메모를 받는다. 스크린샷은 팝오버를 띄우기 전에(오버레이를 숨기고) 찍어 둔다.
    * Enter·담기 → 고른 카테고리로 패널에 보냄, Esc·취소·바깥 클릭 → 버림.
    */
-  private ask(ev: Evidence, head: PopoverHead, x: number, target: Box, pin: { x: number; y: number } | undefined, el?: Element, done?: () => void) {
+  private ask(ev: Evidence, head: PopoverHead, x: number, target: Box, pin: { x: number; y: number } | undefined, el?: Element, done?: () => void, els?: Element[]) {
     this.setCurrent(null);
     // 팝오버가 닫힌 뒤 같은 요소 위에서 마우스를 움직여도 하이라이트가 다시 뜨게
     this.lastMouseTarget = null;
@@ -788,8 +860,10 @@ class Picker {
       x,
       target,
       el,
+      els,
       pin,
-      gaps: ev.style?.gaps,
+      // 여럿이면 어느 요소의 간격인지 알 수 없다
+      gaps: els ? undefined : ev.style?.gaps,
       onSubmit: (note, category) => {
         this.dropUid = ev.uid;
         this.deliver({ ...ev, note }, category);
@@ -801,7 +875,7 @@ class Picker {
 
   private async captureElement(el: Element, at: { x: number; y: number }) {
     if (this.busy) return;
-    const dup = this.existingMarker('element', buildSelector(el));
+    const dup = this.existingMarker('element', [buildSelector(el)]);
     if (dup) {
       this.setCurrent(null);
       this.editMarker(dup);
@@ -823,9 +897,46 @@ class Picker {
     }
   }
 
+  /** 고른 요소들을 항목 하나로. 스크린샷은 지금 보이는 화면이라, 화면 밖 요소는 번호만 적어 둔다 */
+  private async capturePicks(picks: { el: Element; x: number; y: number }[]) {
+    const els = picks.map((p) => p.el);
+    const dup = this.existingMarker('element', els.map(buildSelector));
+    if (dup) {
+      this.setCurrent(null);
+      this.editMarker(dup);
+      return;
+    }
+    this.busy = true;
+    try {
+      const infos: Partial<Evidence>[] = [];
+      // 컴포넌트를 찾는 동안 요소에 표시를 달므로, 겹친 요소의 html 에 섞이지 않게 하나씩 읽는다
+      for (const el of els) infos.push(await this.describe(el));
+      const [info, ...others] = infos;
+      const seen = await visibleOf(els);
+      const rects = els.map((el) => el.getBoundingClientRect());
+      const [first] = rects;
+      const ev: Evidence = { ...this.base(info.table ? 'container' : 'element'), ...info, others };
+      // 왼쪽 위에는 요소 번호가 있어 마커는 오른쪽 위에 세운다
+      ev.anchor = { x: 1, y: 0 };
+      ev.viewTop = first.top;
+      const unseen = seen.flatMap((v, i) => (v ? [] : [i + 1]));
+      if (unseen.length) ev.unseen = unseen;
+      ev.screenshot = await this.screenshot(...rects.map((r, i) => (seen[i] ? r : null)));
+      // 팝오버는 마지막에 고른 요소 곁에. 그 사이 스크롤로 벗어났으면 보이는 요소 곁에
+      const near = seen.lastIndexOf(true);
+      const r = rects[near] ?? { left: innerWidth / 2, top: innerHeight / 3, width: 0, height: 0 };
+      const x = r.left + clamp01((picks.at(near)!.x - r.left) / r.width) * r.width;
+      const box = { left: r.left, top: r.top, width: r.width, height: r.height };
+      const pin = { x: first.right, y: first.top };
+      this.ask(ev, pickedHead(infos), x, box, pin, undefined, undefined, els);
+    } finally {
+      this.busy = false;
+    }
+  }
+
   private async captureText(quote: NonNullable<ReturnType<typeof quoteFromSelection>>, rect: DOMRect, container: Element) {
     if (this.busy) return;
-    const dup = this.existingMarker('text', buildSelector(container), quote.exact);
+    const dup = this.existingMarker('text', [buildSelector(container)], quote.exact);
     if (dup) {
       window.getSelection()?.removeAllRanges();
       this.editMarker(dup);
@@ -927,16 +1038,22 @@ class Picker {
     setTimeout(() => el.remove(), 1200);
   }
 
-  /** 그 요소로 스크롤한 뒤, 마커가 있으면 마커를 반짝이고 없으면 요소 테두리를 반짝인다 */
-  private flash(selector: string, uid?: string): boolean {
-    const el = findBySelector(document, selector);
+  private findAll(selectors: string[]): Element[] {
+    return selectors.map((s) => findBySelector(document, s)).filter((el) => el !== null);
+  }
+
+  /** 그 요소로 스크롤한 뒤, 마커가 있으면 마커를 반짝이고 없으면 요소 테두리를 반짝인다. 여러 요소면 마커가 첫 요소에만 있으므로 테두리도 모두 반짝인다 */
+  private flash(selectors: string[], uid?: string): boolean {
+    const els = this.findAll(selectors);
+    const [el] = els;
     if (!el) {
       this.toast('이 페이지에서 요소를 찾지 못했습니다', 'warn');
       return false;
     }
     el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     setTimeout(() => {
-      if (!(uid && !this.markersHidden && this.markers.target(uid))) this.pulse(el.getBoundingClientRect());
+      const marked = uid && !this.markersHidden && this.markers.target(uid);
+      if (!marked || selectors.length > 1) for (const each of els) this.pulse(each.getBoundingClientRect());
     }, 450);
     return true;
   }

@@ -60,6 +60,11 @@ kbd {
 }
 /* 팝오버 대상 */
 .sel { position: fixed; border: 2px solid var(--color-ink); border-radius: var(--radius-paper); background: var(--color-wash); box-shadow: var(--ring-paper), inset var(--ring-paper); pointer-events: none; }
+/* 함께 고른 요소의 번호. 항목 번호 마커와 겹치지 않게 왼쪽 모서리에 붙는다(마커는 오른쪽) */
+.pick-num {
+  position: fixed; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--radius-s); background: var(--color-ink); color: var(--color-inverse);
+  font: 600 11px/16px var(--font-mono); text-align: center; box-shadow: var(--ring-paper); pointer-events: none;
+}
 /* 마커가 없는 요소 찾기([해당 페이지로 이동]) */
 .pulse { position: fixed; border: 2px solid var(--color-ink); border-radius: var(--radius-paper); pointer-events: none; animation: pp-pulse-box 1.1s var(--ease-out) forwards; }
 @keyframes pp-pulse-box {
@@ -101,7 +106,8 @@ kbd {
 .swap .tools, .swap .guide { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
 .swap .tools { transition: opacity .15s ease .5s; }
 .swap .guide { position: absolute; left: 0; top: 0; bottom: 0; gap: 0; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
-.tb.mode .swap { transition: width var(--dur-quick) var(--ease-out) .15s; }
+/* 안내가 바뀌어 폭이 늘어나는 동안 글자가 띠 밖으로 나오지 않게 */
+.tb.mode .swap { overflow: clip; transition: width var(--dur-quick) var(--ease-out) .15s; }
 .tb.mode .swap .tools { opacity: 0; pointer-events: none; transition: opacity .15s ease; }
 .tb.mode .swap .guide { opacity: 1; pointer-events: auto; transition: opacity .2s ease .45s; }
 .guide .mode-name {
