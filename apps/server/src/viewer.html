@@ -80,7 +80,7 @@ const el = (tag, text, className) => {
   return node;
 };
 const time = (iso) => new Date(iso).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'medium' });
-let token = sessionStorage.getItem(KEY) ?? '';
+let token = localStorage.getItem(KEY) ?? '';
 let offset = 0;
 let opened = null; // 펼친 사건 id
 let shown = ''; // 마지막으로 그린 응답. 같으면 다시 그리지 않는다
@@ -92,7 +92,7 @@ function lock(message) {
   shown = '';
   opened = null;
   offset = 0;
-  sessionStorage.removeItem(KEY);
+  localStorage.removeItem(KEY);
   $('rows').replaceChildren();
   $('query').value = '';
   $('category').replaceChildren();
@@ -126,7 +126,7 @@ async function load() {
     $('error').textContent = err instanceof TypeError ? '서버에 닿지 않습니다' : err.message;
     return;
   }
-  sessionStorage.setItem(KEY, token);
+  localStorage.setItem(KEY, token);
   $('login').hidden = true;
   $('list').hidden = false;
   $('error').hidden = true;
@@ -208,6 +208,12 @@ $('login').onsubmit = (e) => {
   load();
 };
 $('logout').onclick = () => lock();
+// 다른 탭에서 잠그거나 새 토큰을 넣으면 이 탭도 따라간다
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY && e.key !== null) return;
+  token = localStorage.getItem(KEY) ?? '';
+  if (token) load(); else lock();
+});
 let typing;
 $('query').oninput = () => {
   clearTimeout(typing);
