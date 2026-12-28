@@ -44,12 +44,13 @@ try {
   }
 
 
-  // 다른 주소에 다녀오면 Chrome 이 권한을 거둔다. 다시 누르면 다시 찍힌다
+  // 다른 주소에 다녀오면 Chrome 이 권한을 거둔다. 다시 누르면 다시 찍힌다.
+  // 담은 적 있는 화면의 같은 요소는 새로 담기지 않고 메모 수정으로 열리므로 화면마다 새 경로를 쓴다
   await app.goto(`http://127.0.0.1:${port}/away`);
-  await pick('orders', '다녀온 뒤');
+  await pick('returned', '다녀온 뒤');
   c.check((await h.waitOpfs(md(5))) !== null && !(await assets()).includes('005.png'), '다른 주소에 다녀오면 스크린샷 없이 담김');
   await h.pressIcon();
-  await pick('orders', '다시 누른 뒤');
+  await pick('pressed-again', '다시 누른 뒤');
   c.check(await until(async () => (await assets()).includes('006.png')), '아이콘을 다시 누르면 스크린샷이 함께 담김');
 } catch (e) {
   c.fail(`예외: ${e.stack}`);
