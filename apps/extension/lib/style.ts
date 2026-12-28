@@ -64,15 +64,55 @@ const reader = (el: Element): Read => {
 
 const px = (n: number) => Math.round(n * 10) / 10;
 
-export function elementStyle(el: Element): ElementStyle {
-  const r = el.getBoundingClientRect();
-  // display: contents 는 상자가 없어 자리를 정하지 않는다. 실제로 배치하는 조상을 찾는다
+/** display: contents 는 상자가 없어 자리를 정하지 않는다. 실제로 배치하는 조상을 찾는다 */
+export function layoutParent(el: Element): Element | null {
   let parent = el.parentElement;
   while (parent && getComputedStyle(parent).display === 'contents') parent = parent.parentElement;
+  return parent;
+}
+
+export function elementStyle(el: Element): ElementStyle {
+  const r = el.getBoundingClientRect();
+  const parent = layoutParent(el);
   return {
     width: px(r.width),
     height: px(r.height),
     css: ownStyles(reader(el)),
     parent: parent ? { tag: parent.tagName.toLowerCase(), css: parentStyles(reader(parent)) } : undefined,
   };
+}
+
+/** `\:hover` 처럼 클래스 이름에 든 것은 빼고 의사 클래스만 */
+const HOVER = /(?<!\\):hover/g;
+
+/**
+ * 마우스를 올리면 바뀌는 속성 이름. 페이지의 :hover 규칙 가운데 이 요소에 걸리는 것을 찾는다.
+ * 다른 출처의 스타일시트는 읽을 수 없어 빠진다.
+ */
+export function hoverProps(el: Element): string[] {
+  const found = new Set<string>();
+  const visit = (rules: CSSRuleList, scope: string) => {
+    for (const rule of Array.from(rules)) {
+      const { selectorText, style, cssRules } = rule as CSSStyleRule;
+      // 안쪽에 겹쳐 쓴 규칙의 & 는 바깥 선택자다
+      const selector = selectorText ? selectorText.replace(/&/g, () => (scope ? `:is(${scope})` : '&')) : scope;
+      if (style?.length && selector.search(HOVER) !== -1) {
+        try {
+          if (el.matches(selector.replace(HOVER, ':is(*)'))) for (const prop of Array.from(style)) found.add(prop);
+        } catch {
+          // ::before 처럼 요소가 아닌 선택자
+        }
+      }
+      if (cssRules?.length) visit(cssRules, selector);
+    }
+  };
+  const doc = el.ownerDocument;
+  for (const sheet of [...Array.from(doc.styleSheets), ...Array.from(doc.adoptedStyleSheets ?? [])]) {
+    try {
+      visit(sheet.cssRules, '');
+    } catch {
+      // 다른 출처의 스타일시트
+    }
+  }
+  return [...found];
 }

@@ -16,6 +16,7 @@ import {
   BridgeRequest,
   BridgeResponse,
   EvidenceEdit,
+  MeasureReply,
   MarkerInfo,
   OverlayState,
   PANEL_PORT,
@@ -26,7 +27,8 @@ import {
   ToPanel,
 } from '@/lib/messages';
 import { pagePath } from '@/lib/markdown';
-import { elementStyle } from '@/lib/style';
+import { elementStyle, hoverProps, layoutParent } from '@/lib/style';
+import type { MeasuredStyle } from '@/lib/styleDiff';
 import { currentRoute } from '@/lib/pending-requests';
 import { ComponentInfo, Evidence } from '@/lib/types';
 import { Markers } from './markers';
@@ -161,6 +163,9 @@ class Picker {
         case 'bn:flash':
           sendResponse({ found: this.flash(msg.selector, msg.uid) });
           return;
+        case 'bn:measure':
+          this.measure(msg.selector, msg.tag).then((measured) => sendResponse({ measured } satisfies MeasureReply));
+          return true;
       }
     });
 
@@ -842,6 +847,27 @@ class Picker {
   }
 
   // ---------- 강조 (패널 목록 클릭·[해당 페이지로 이동]) ----------
+  /** 데이터를 받아 늦게 그리는 화면도 있으므로, 요소가 나타나고 값이 두 번 이어 같을 때까지 기다린다 */
+  private async measure(selector: string, tag?: string): Promise<MeasuredStyle | null> {
+    let last = '';
+    let found: MeasuredStyle | null = null;
+    for (const end = Date.now() + 5000; Date.now() < end; await new Promise((r) => setTimeout(r, 300))) {
+      const el = findBySelector(document, selector);
+      if (!el || (tag && el.tagName.toLowerCase() !== tag)) {
+        found = null;
+        last = '';
+        continue;
+      }
+      const style = elementStyle(el);
+      const parent = layoutParent(el);
+      found = { style, viewportWidth: innerWidth, hover: { own: hoverProps(el), parent: parent ? hoverProps(parent) : [] } };
+      const next = JSON.stringify(style);
+      if (next === last) break;
+      last = next;
+    }
+    return found;
+  }
+
   private pulse(r: Box) {
     const el = document.createElement('div');
     el.className = 'pulse';

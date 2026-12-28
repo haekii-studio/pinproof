@@ -5,6 +5,7 @@ import { formatSize, padId, pagePath } from '@/lib/markdown';
 import { applyTheme, loadTheme, nextTheme, onThemeChange, THEME_KEY, THEME_LABEL, ThemePref } from '@/lib/theme';
 import { DEFAULT_CATEGORY, Evidence, EvidenceKind, ItemSummary, KIND_LABEL, progressLines, ProgressLine, RecordSummary, RunnerRequest, SEND_TARGET_LABEL, SEND_TARGETS, SendTarget } from '@/lib/types';
 import { needsNote, REJECT_TYPES, RejectType } from '@/lib/review';
+import type { StyleComparison } from '@/lib/styleDiff';
 import { BuildCommit, versionLabel } from '@/lib/version';
 import { ItemView, PanelModel, usePinProof } from './usePinProof';
 import { useBuildUpdate } from './useBuildUpdate';
@@ -197,6 +198,7 @@ function ReviewTicket({ review }: { review: PanelModel['review'] }) {
           <button className="btn block" disabled={!detail.url} onClick={review.open}>
             페이지로 이동
           </button>
+          {review.comparison && <StyleChanges result={review.comparison} />}
           {rejecting ? (
             <RejectForm busy={busy} onCancel={() => setRejecting(false)} onSubmit={async (type, note) => (await review.reject(type, note)) && setRejecting(false)} />
           ) : (
@@ -217,6 +219,36 @@ function ReviewTicket({ review }: { review: PanelModel['review'] }) {
         </button>
       )}
     </section>
+  );
+}
+
+/** 담을 때와 지금 화면에서 달라진 스타일 값. 판정은 사람이 한다 */
+function StyleChanges({ result }: { result: StyleComparison }) {
+  if (result.state === 'reading') return null;
+  if (result.state === 'missing') return <p className="review-diff small muted">담은 요소를 찾지 못해 스타일을 비교하지 않았습니다.</p>;
+  const { changes, width } = result;
+  return (
+    <div className="review-diff small" role="group" aria-label="달라진 스타일">
+      {changes.length === 0 && <p className="muted">기록한 스타일 값은 그대로입니다.</p>}
+      {changes.length > 0 && (
+        <dl>
+          {changes.map((c) => (
+            <div key={c.label}>
+              <dt>{c.label}</dt>
+              <dd className="mono">
+                <del>{c.before}</del> → <ins>{c.after}</ins>
+                {c.hover && <span className="muted" title="담을 때 마우스를 올린 상태였던 차이일 수 있습니다"> hover?</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {width && (
+        <p className="muted">
+          화면 폭이 {width.before}px → {width.after}px 로 달라 값이 함께 바뀌었을 수 있습니다.
+        </p>
+      )}
+    </div>
   );
 }
 
