@@ -67,7 +67,7 @@ jobs:
         shell: bash
         env:
           TITLE: ${{ steps.prep.outputs.title }}
-          ASSIGNEE: ${{ vars.RESEARCH_ASSIGNEE || 'khk9562' }}
+          ASSIGNEE: ${{ vars.RESEARCH_ASSIGNEE || 'haekii' }}
         run: |
           # 같은 날 다시 실행하면 새 이슈 대신 그날 이슈에 댓글로 붙인다
           existing=$(gh issue list --label "$LABEL" --state all --search "\"$TITLE\" in:title" \
