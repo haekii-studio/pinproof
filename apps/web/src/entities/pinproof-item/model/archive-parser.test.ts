@@ -38,6 +38,23 @@ issue_reason: "카드와 테이블이 서로 다른 반올림 함수를 호출"
     expect(parsed?.touchedFiles).toContain('src/calc.ts');
   });
 
+  it('reads every element of an item that holds several, and nothing after the result heading', () => {
+    const parse = (extra: string) =>
+      parseItemDetail(
+        `---\nid: 7\ncategory: "UI·UX 개선"\nstatus: 대기\ncreated: 2026-12-20\n---\n- selector: \`.a\`\n${extra}\n## 처리 기록\n### 요소 9\n- selector: \`.no\`\n`,
+        '007.md',
+        false,
+        'proj-1',
+        'demo-app',
+      )!;
+    const several = parse('### 요소 2\n- 참조: `<p> in Card (src/Card.tsx:3)`\n- selector: `.b`\n');
+    expect(several.selector).toBe('.a');
+    expect(several.others).toEqual([
+      { reference: '<p> in Card (src/Card.tsx:3)', selector: '.b' },
+    ]);
+    expect(parse('').others).toEqual([]);
+  });
+
   it('clusters items across human categories under a single AI issue', () => {
     const issue = 'ISSUE-104 · 합계 반올림 통일';
     const parse = (id: number, category: string) =>

@@ -23,10 +23,12 @@ import {
 } from '@/shared/ui/kit/icon';
 import {
   EMPTY_FILTERS,
+  STATE_LABEL,
   filterItems,
   itemCompositeKey,
   itemLabel,
   kindOf,
+  stateOf,
   type ItemFilters,
   type SourceFilter,
   type StatusFilter,
@@ -43,6 +45,7 @@ const SOURCE_OPTIONS: { value: SourceFilter; label: string }[] = [
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: '모든 상태' },
   { value: 'pending', label: '대기' },
+  { value: 'review', label: '검수 대기' },
   { value: 'archived', label: '보관함' },
   { value: 'with-shot', label: '스크린샷' },
 ];
@@ -296,7 +299,7 @@ export function ArchiveExplorer({
                           <>
                             <span className="font-mono text-xs font-bold">{itemLabel(item)}</span>
                             <Badge size="xs" variant={item.archived ? 'accent' : 'outlined'}>
-                              {item.archived ? '보관' : '대기'}
+                              {STATE_LABEL[stateOf(item)]}
                             </Badge>
                           </>
                         )}

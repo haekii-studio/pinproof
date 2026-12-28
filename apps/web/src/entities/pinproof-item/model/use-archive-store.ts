@@ -8,6 +8,7 @@ import {
 } from '@/entities/pinproof-item/api/fs-archive';
 import {
   ensureReadWritePermission,
+  findStoredProject,
   listStoredProjects,
   removeStoredProject,
   saveStoredProject,
@@ -72,16 +73,22 @@ export function useArchiveProjects(notify: (notice: ArchiveNotice) => void) {
         }
       ).showDirectoryPicker;
       const handle = await picker({ mode: 'readwrite' });
-      const id = `fs-${handle.name}-${Date.now().toString(36)}`;
+      const known = await findStoredProject(handle);
+      const id = known?.id ?? `fs-${handle.name}-${Date.now().toString(36)}`;
+      // 다시 고른 폴더는 방금 받은 권한으로 바꿔 두고 새 프로젝트를 만들지 않는다
       await saveStoredProject({
         id,
         name: handle.name,
         handle,
-        addedAt: Date.now(),
+        addedAt: known?.addedAt ?? Date.now(),
       });
       handleMapRef.current.set(id, handle);
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      notify({ message: `"${handle.name}" 폴더를 연결했습니다.` });
+      notify({
+        message: known
+          ? `"${handle.name}" 폴더는 이미 연결되어 있습니다.`
+          : `"${handle.name}" 폴더를 연결했습니다.`,
+      });
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
       notify({ message: '폴더를 열지 못했습니다. 읽기/쓰기 권한을 확인해 주세요.', failed: true });

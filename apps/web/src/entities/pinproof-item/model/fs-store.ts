@@ -34,6 +34,16 @@ export async function listStoredProjects(): Promise<StoredProjectHandle[]> {
   });
 }
 
+/** 같은 폴더를 이미 연결했으면 그 기록 */
+export async function findStoredProject(
+  handle: FileSystemDirectoryHandle,
+): Promise<StoredProjectHandle | undefined> {
+  for (const entry of await listStoredProjects()) {
+    if (await entry.handle.isSameEntry(handle)) return entry;
+  }
+  return undefined;
+}
+
 export async function saveStoredProject(entry: StoredProjectHandle): Promise<void> {
   const db = await openDb();
   return new Promise((resolve, reject) => {

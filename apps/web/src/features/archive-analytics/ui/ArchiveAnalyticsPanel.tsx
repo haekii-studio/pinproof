@@ -6,7 +6,9 @@ import {
   EMPTY_FILTERS,
   issueGroupKey,
   itemCompositeKey,
+  stateOf,
   type ItemFilters,
+  type ItemState,
 } from '@/features/archive-explorer/model/filter-items';
 import { cn } from '@/shared/lib/cn';
 import { ActivityCharts } from './ActivityCharts';
@@ -30,7 +32,8 @@ export function ArchiveAnalyticsPanel({
   const local = useMemo(() => items.filter((i) => i.local), [items]);
   const clusters = useMemo(() => clusterItemsByIssue(local.filter(hasIssue)), [local]);
 
-  const archived = items.filter((i) => i.archived).length;
+  const countOf = (state: ItemState) => local.filter((i) => stateOf(i) === state).length;
+  const archived = countOf('archived');
   const crossed = clusters.filter((c) => c.humanCategories.length > 1).length;
   const metrics: { label: string; value: number; sub?: string; filters: ItemFilters | null }[] = [
     { label: '전체', value: items.length, filters: EMPTY_FILTERS },
@@ -45,8 +48,13 @@ export function ArchiveAnalyticsPanel({
       : []),
     {
       label: '대기',
-      value: local.length - archived,
+      value: countOf('pending'),
       filters: { ...EMPTY_FILTERS, status: 'pending' },
+    },
+    {
+      label: '검수 대기',
+      value: countOf('review'),
+      filters: { ...EMPTY_FILTERS, status: 'review' },
     },
     {
       label: '보관',
@@ -73,7 +81,7 @@ export function ArchiveAnalyticsPanel({
         className={cn(
           'grid grid-cols-3 gap-px overflow-hidden rounded-[2px] border border-line bg-line',
           metrics.length % 2 === 1
-            ? '*:first:max-sm:col-span-2 sm:grid-cols-5'
+            ? '*:first:max-xl:col-span-3 xl:grid-cols-7'
             : 'xl:grid-cols-6',
         )}
       >

@@ -35,7 +35,6 @@ export function mountFilm(film: HTMLElement): () => void {
   const win = el('win');
   const stamp = el('stamp');
   const compare = el('compare');
-  const compareThumb = el('compareThumb');
   const string = el<SVGElement>('string');
   const loop = el<SVGElement>('loop');
   const issue = el('issue');
@@ -152,7 +151,7 @@ export function mountFilm(film: HTMLElement): () => void {
       );
     });
 
-    // 티켓: 핀 아래에서 나와 모이고, 쌓이고, 한 이슈로 합쳐졌다가 끝에 보관함으로 들어간다
+    // 티켓: 핀 아래에서 나와 모이고, 쌓이고, 한꺼번에 넘어갔다가 끝에 보관함으로 들어간다
     const merge = seg(2.62, 2.84);
     tickets.forEach((ticket, i) => {
       const born = clamp((t - [0.54, 1.1, 1.52][i]) / 0.16);
@@ -187,7 +186,7 @@ export function mountFilm(film: HTMLElement): () => void {
       approvals[i].style.opacity = t > 4.3 ? '1' : '0';
     });
 
-    // 실로 묶어 이슈 하나로
+    // 실로 묶어 넘기면 원인과 고친 줄이 나온다
     const tie = seg(2.36, 2.62);
     loop.setAttribute('y', String(mix(94, 235, merge)));
     loop.setAttribute('height', String(mix(452, 150, merge)));
@@ -206,9 +205,8 @@ export function mountFilm(film: HTMLElement): () => void {
     diffNew.style.clipPath = `inset(0 ${100 - 100 * seg(3.04, 3.2)}% 0 0)`;
 
     // 검수
-    const comparing = seg(3.48, 3.58) * (1 - seg(4.28, 4.36));
+    const comparing = seg(3.84, 3.95) * (1 - seg(4.28, 4.36));
     place(compare, 0, (1 - comparing) * -20, 1, 0, comparing);
-    compareThumb.style.transform = `translateX(${100 * seg(3.62, 3.72)}%)`;
     const pressed = clamp((t - 4) / 0.05);
     stamp.style.opacity = String(clamp(pressed * 2));
     stamp.style.transform = `rotate(-11deg) scale(${mix(3.2, 1, pressed ** 2)})`;

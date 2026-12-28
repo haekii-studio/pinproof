@@ -86,7 +86,7 @@ export function WorkflowFilm({ header }: { header: ReactNode }) {
         <div className="words">
           <div className="cap" data-in="-1" data-out="0.32">
             <h1>AI가 놓친 디테일, 핀으로 꽂으세요</h1>
-            <p>화면에서 짚으면 에이전트가 묶어서 고치고, 고친 기록은 내 폴더에 쌓입니다.</p>
+            <p>화면에서 짚으면 에이전트가 고치고, 고친 기록은 내 폴더에 쌓입니다.</p>
             <div className="acts">
               <a className="btn" href="#start">
                 Chrome에 설치
@@ -101,8 +101,8 @@ export function WorkflowFilm({ header }: { header: ReactNode }) {
             <p>요소, 영역, 텍스트를 고르고 메모 한 줄. 화면 증거는 함께 담깁니다.</p>
           </div>
           <div className="cap onnight" data-in="2.05" data-out="3.22">
-            <h2>세 건을 넘겨도 원인은 하나</h2>
-            <p>에이전트가 원인이 같은 항목을 한 이슈로 묶어 고치고, 처리 기록을 남깁니다.</p>
+            <h2>모아서 한&nbsp;번에 넘깁니다</h2>
+            <p>프롬프트로 복사하거나 바로 보내면, 에이전트가 원인을 찾아 고치고 처리 기록을 남깁니다.</p>
           </div>
           <div className="cap" data-in="3.45" data-out="4.28">
             <h2>고쳐졌는지 직접 보고 승인합니다</h2>
@@ -132,9 +132,7 @@ export function WorkflowFilm({ header }: { header: ReactNode }) {
               </div>
             </div>
             <div className="ab" data-el="compare">
-              <span>담을 때</span>
-              <span>지금</span>
-              <i data-el="compareThumb" />
+              부모 gap <del>44px</del> → <ins>12px</ins>
             </div>
             <div>
               {TICKETS.map((t) => (
@@ -168,7 +166,7 @@ export function WorkflowFilm({ header }: { header: ReactNode }) {
                   <span key={t.no}>{t.no}</span>
                 ))}
               </div>
-              <b>좁은 폭에서 여백이 줄지 않음</b>
+              <b>원인: 좁은 폭에서 여백이 줄지 않음</b>
               <div className="diff">
                 <code className="old" data-el="diffOld">
                   - gap: 44px;
