@@ -46,7 +46,8 @@ export default defineConfig({
     name: BRAND,
     description: 'AI 에이전트가 놓친 UI·UX 디테일과 화면 버그를 증거와 함께 담아 에이전트에 넘기고 검수합니다.',
     // nativeMessaging: 내 컴퓨터의 PINProof 러너(apps/runner)를 켜고 폴더를 연결한다. 러너를 설치하지 않았으면 쓰이지 않는다
-    permissions: ['sidePanel', 'storage', 'unlimitedStorage', 'tabs', 'activeTab', 'scripting', 'nativeMessaging'],
+    // offscreen: 패널을 닫아도 폴더 권한이 이어지게 숨은 문서(entrypoints/keeper)가 핸들을 쥔다
+    permissions: ['sidePanel', 'storage', 'unlimitedStorage', 'tabs', 'activeTab', 'scripting', 'nativeMessaging', 'offscreen'],
     host_permissions: ['http://localhost/*', 'http://127.0.0.1/*', ...(e2e ? ['<all_urls>'] : [])],
     // 배포 주소 등 localhost 가 아닌 사이트는 사용자가 패널에서 [이 사이트에서 켜기]를 눌러 사이트별로 허용한다
     optional_host_permissions: ['http://*/*', 'https://*/*'],

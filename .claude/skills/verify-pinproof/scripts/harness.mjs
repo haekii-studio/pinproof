@@ -256,7 +256,7 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
         const evaluator = async (targetId) => {
           const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: false });
           let id = 0;
-          return (expression) =>
+          const send = (method, params) =>
             new Promise((resolve, reject) => {
               const mine = ++id;
               const timer = setTimeout(() => reject(new Error('사이드 패널이 답하지 않음')), 5000);
@@ -265,11 +265,14 @@ export async function launch({ name = 'run', url, start = '/dashboard', build = 
                 if (e.sessionId !== sessionId || m.id !== mine) return;
                 clearTimeout(timer);
                 cdp.off('Target.receivedMessageFromTarget', onMessage);
-                resolve(m.result?.result?.value);
+                resolve(m.result);
               };
               cdp.on('Target.receivedMessageFromTarget', onMessage);
-              cdp.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id: mine, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }) }).catch(reject);
+              cdp.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id: mine, method, params }) }).catch(reject);
             });
+          // userGesture: 폴더 권한처럼 사용자가 눌러야 되는 동작도 버튼 클릭으로 통한다
+          const run = async (expression) => (await send('Runtime.evaluate', { expression, userGesture: true, awaitPromise: true, returnByValue: true }))?.result?.value;
+          return Object.assign(run, { send });
         };
         const isOpen = async () => (await cdp.send('Target.getTargets')).targetInfos.some((t) => t.targetId === side.targetId);
         if (inPanel) await inPanel(await evaluator(side.targetId), isOpen);

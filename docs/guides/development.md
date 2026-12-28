@@ -24,6 +24,7 @@ PR을 올리면 GitHub Actions(`.github/workflows/pr-check.yml`)가 로컬 퍼�
 
 - 소스 위치: React 19는 소스맵으로 원본 줄을 복원합니다. 빌드 플러그인이 소스맵을 잇지 않는 경우(예: StyleX)는 Vite의 `?raw`로 실제 파일과 대조해 요소의 속성으로 줄을 다시 찾고, 찾지 못하면 "근처"로 표시합니다.
 - 가상 스크롤 목록은 화면에 보이는 행만 DOM에 있으므로 "보이는 행 수"는 전체가 아닐 수 있습니다(WORKFLOW.md가 Claude에게 데이터 출처로 확인하라고 안내).
+- 폴더 권한: Chrome 은 폴더 핸들을 쥔 문서가 모두 닫히면 권한을 거둡니다. 패널을 닫아도 이어지도록 숨은 문서가 쥐고 있지만, Chrome 을 껐다 켜거나 확장프로그램을 다시 켜면 [폴더 다시 연결] 을 한 번 눌러야 합니다. 자세한 동작은 [프로젝트 폴더 연결](../features/connect-folder.md)에 있습니다.
 - Chrome 사이드 패널에서 폴더 선택 창이 막히는 환경이면 자동으로 별도 탭(`connect.html`)에서 고르게 합니다.
 
 화면 동작을 실제 브라우저에서 증명하는 방법은 verify-pinproof 스킬(`.claude/skills/verify-pinproof/SKILL.md`)과 [기능 문서](../features/README.md)에 있습니다. 기여 흐름은 [기여 흐름](contributing.md), 버전을 올리는 방법은 [새 버전 내기](release.md)에 있습니다.

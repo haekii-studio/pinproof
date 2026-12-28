@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callRunnerHost } from '@/lib/runnerHost';
 import { connectFolder, isSupportedUrl, LEGACY_CONFIRM, routeOf, sitePattern } from '@/lib/connect';
 import * as db from '@/lib/db';
+import { keepFolder } from '@/lib/keepFolder';
 import {
   archiveRecord,
   deleteItem,
@@ -458,6 +459,7 @@ export function usePinProof() {
       setFolderName(h.name);
       setConnection(granted ? 'granted' : 'prompt');
     }
+    if (granted) void keepFolder(origin);
     void probeRunner(granted ? h : null).catch(() => setRunnerHost(null));
     setCategoryState((await db.getCurrentCategory(origin)) ?? DEFAULT_CATEGORY);
     setModels(new Map((await db.listItemModels(origin)).map((i) => [i.id, i])));

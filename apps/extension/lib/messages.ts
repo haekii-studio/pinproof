@@ -74,6 +74,9 @@ export type ToBackground =
   /** 실행 중인 background 의 빌드 값(패널이 폴더의 새 빌드와 비교한다) */
   | { type: 'bn:build' };
 
+/** 사이드 패널 → 숨은 문서(entrypoints/keeper). 이 앱 주소에 연결한 폴더의 핸들을 쥐고 있게 한다 */
+export type ToKeeper = { type: 'bn:keep-folder'; origin: string };
+
 /** isolated world ↔ MAIN world (window.postMessage) */
 export const BRIDGE_KEY = '__pinproof_bridge__';
 export type BridgeRequest =
