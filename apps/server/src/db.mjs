@@ -48,12 +48,13 @@ const MIGRATIONS = [
   CREATE INDEX verdicts_uid ON verdicts (uid);
   CREATE INDEX verdicts_install ON verdicts (install_id);
   CREATE INDEX verdicts_received ON verdicts (received_at);`,
+  'ALTER TABLE verdicts ADD COLUMN cause TEXT;',
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
 /** 넘김마다 그 넘김을 검수한 마지막 판정을 붙인 표. 되돌린 판정은 붙이지 않는다 */
-const HANDOFFS = `(SELECT e.*, v.result AS verdict, v.rejection_type AS verdict_rejection_type, v.rejection_memo AS verdict_rejection_memo, v.occurred_at AS verdict_at
+const HANDOFFS = `(SELECT e.*, v.result AS verdict, v.rejection_type AS verdict_rejection_type, v.rejection_memo AS verdict_rejection_memo, v.occurred_at AS verdict_at, v.cause AS cause
   FROM events e LEFT JOIN verdicts v ON v.id = (
     SELECT id FROM verdicts WHERE handoff_id = e.id AND undone_at IS NULL ORDER BY received_at DESC, occurred_at DESC LIMIT 1
   )) AS handoffs`;
@@ -124,8 +125,8 @@ function createStore(db) {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO NOTHING`);
   const insertVerdict = db.prepare(`INSERT INTO verdicts (
-      id, uid, install_id, handoff_id, occurred_at, received_at, result, rejection_type, rejection_memo
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      id, uid, install_id, handoff_id, occurred_at, received_at, result, rejection_type, rejection_memo, cause
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO NOTHING`);
   const undoVerdict = db.prepare('UPDATE verdicts SET undone_at = ? WHERE id = ? AND install_id = ? AND undone_at IS NULL');
   const handoffTimes = db.prepare('SELECT id, occurred_at FROM events WHERE uid = ? ORDER BY received_at');
@@ -149,7 +150,7 @@ function createStore(db) {
 
   /** 사건 하나를 넣고 바뀐 줄 수를 돌려준다 @param {import('./fields.mjs').StoredEvent} e @param {string} receivedAt */
   function insertOne(e, receivedAt) {
-    if (e.type === 'verdict') return insertVerdict.run(e.id, e.uid, e.installId, handoffOf(e), e.at, receivedAt, e.result, e.rejectionType, e.rejectionMemo).changes;
+    if (e.type === 'verdict') return insertVerdict.run(e.id, e.uid, e.installId, handoffOf(e), e.at, receivedAt, e.result, e.rejectionType, e.rejectionMemo, e.cause).changes;
     if (e.type === 'verdict_undone') return undoVerdict.run(e.at, e.verdictId, e.installId).changes;
     return insert.run(
       e.id, e.type, e.uid, e.installId, e.at, receivedAt, e.memo, e.expected, e.kind,
@@ -168,8 +169,8 @@ function createStore(db) {
     const params = [];
     if (f.query) {
       const like = `%${f.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      clauses.push("(memo LIKE ? ESCAPE '\\' OR expected LIKE ? ESCAPE '\\' OR target_text LIKE ? ESCAPE '\\' OR rejection_memo LIKE ? ESCAPE '\\' OR verdict_rejection_memo LIKE ? ESCAPE '\\')");
-      params.push(like, like, like, like, like);
+      clauses.push("(memo LIKE ? ESCAPE '\\' OR expected LIKE ? ESCAPE '\\' OR target_text LIKE ? ESCAPE '\\' OR rejection_memo LIKE ? ESCAPE '\\' OR verdict_rejection_memo LIKE ? ESCAPE '\\' OR cause LIKE ? ESCAPE '\\')");
+      params.push(like, like, like, like, like, like);
     }
     for (const [key, column] of /** @type {const} */ ([
       ['category', 'category'],
@@ -196,6 +197,7 @@ function createStore(db) {
       clauses.push('verdict = ?');
       params.push(f.verdict);
     }
+    if (f.cause) clauses.push(f.cause === 'none' ? 'cause IS NULL' : 'cause IS NOT NULL');
     if (f.since) {
       clauses.push('received_at >= ?');
       params.push(f.since);
@@ -309,7 +311,7 @@ export const GROUP_COLUMNS = {
 
 /**
  * @typedef {object} EventFilter
- * @property {string} [query] 메모 · 기대 · 대상 글자 · 반려 메모에 들어 있는 낱말
+ * @property {string} [query] 메모 · 기대 · 대상 글자 · 반려 메모 · 원인에 들어 있는 낱말
  * @property {string} [category]
  * @property {string} [kind]
  * @property {string} [env]
@@ -319,6 +321,7 @@ export const GROUP_COLUMNS = {
  * @property {string} [rejectionType] 반려 유형, 'none'(처음 넘김) 또는 'any'(다시 넘김)
  * @property {string} [verdict] 이 넘김의 검수 결과. 'none' 은 아직 판정이 없는 것
  * @property {string} [verdictRejectionType] 이 넘김이 반려된 유형
+ * @property {string} [cause] 'any'(원인이 붙은 넘김) 또는 'none'
  * @property {string} [since] 받은 시각이 이 시각 이후
  * @property {string} [until] 받은 시각이 이 시각 이전
  */
@@ -346,6 +349,7 @@ export const GROUP_COLUMNS = {
  * @property {string | null} verdict_rejection_type
  * @property {string | null} verdict_rejection_memo
  * @property {string | null} verdict_at
+ * @property {string | null} cause
  */
 
 /**
@@ -356,6 +360,7 @@ export const GROUP_COLUMNS = {
  * @property {string} result
  * @property {string | null} rejection_type
  * @property {string | null} rejection_memo
+ * @property {string | null} cause
  * @property {string | null} undone_at
  */
 

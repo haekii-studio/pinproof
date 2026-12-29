@@ -198,6 +198,7 @@ export function useCollect() {
   const recordVerdict = useCallback(
     (
       uid: string,
+      cause: string | undefined,
       rejected?: { type: RejectType; memo?: string },
     ): string | null => {
       const s = settingsRef.current;
@@ -205,6 +206,7 @@ export function useCollect() {
       const event = buildVerdictEvent({
         uid,
         installId: s.installId,
+        cause,
         rejected,
       });
       void push([event]);
