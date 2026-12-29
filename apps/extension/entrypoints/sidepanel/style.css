@@ -2084,6 +2084,8 @@ details[open] > summary .chev {
   align-items: center;
   gap: 6px;
   margin-left: auto;
+  /* 자리가 모자라면 버튼 글자 대신 버전 줄의 [새 버전 적용] 이 아래로 내려간다 */
+  flex: none;
 }
 .end-actions .send-target,
 .end-actions .runner-link {
