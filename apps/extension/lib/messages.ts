@@ -61,6 +61,12 @@ export interface OverlayState {
 /** 패널 → content (포트) */
 export type PortToContent = { type: 'bn:state'; state: OverlayState };
 
+/** 페이지 화면(뷰포트)의 크기. CSS px */
+export type PageSize = { width: number; height: number };
+
+/** content → 패널 (포트). 이어졌을 때와 창 크기가 바뀔 때마다 보낸다 */
+export type PortToPanel = { type: 'bn:size'; size: PageSize };
+
 /** 페이지 위 편집 팝오버에서 고친 내용 (content → 패널) */
 export type EvidenceEdit =
   { action: 'note'; note: string } | { action: 'delete' };

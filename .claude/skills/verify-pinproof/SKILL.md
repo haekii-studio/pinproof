@@ -99,6 +99,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 | `scripts/journeys/keep-folder.mjs` | 디스크의 실제 폴더로, 실제 사이드 패널을 닫았다 열어도 연결이 이어지는지 확인한다. 연결 · 권한 코드(`lib/keepFolder.ts`, `entrypoints/keeper`)를 고치면 돌린다 |
 | `scripts/journeys/capture-style.mjs` | 담은 md 의 크기 · 스타일 · 부모 배치를 페이지의 실제 값과 맞춰 본다. `lib/style.ts` 를 고치면 돌린다 |
 | `scripts/journeys/freeze.mjs` | 애니메이션 · 영상을 멈춰 담고 다시 재생되는지 확인한다. `picker.content/freezer.ts` 나 모드 시작 · 종료를 고치면 돌린다 |
+| `scripts/journeys/page-size.mjs` | [담을 곳] 줄 끝의 화면 크기가 페이지와 같고 창 크기를 따라 바뀌는지 확인한다. 패널과 페이지의 포트(`bn:size`)나 그 줄의 배치를 고치면 돌린다 |
 | `scripts/journeys/measure-gap.mjs` | 요소를 가리킬 때의 간격 선, 메모에 넣기, md 의 `- 간격:` 을 확인한다. `lib/gaps.ts` · 팝오버를 고치면 돌린다 |
 | `scripts/journeys/multi-pick.mjs` | `Shift` 로 여러 요소를 골라 항목 하나로 담고, 다시 고르기 · 이동 · 검수 비교까지 확인한다. 요소 고르기 · 스크린샷 · 항목 형식을 고치면 돌린다 |
 | `scripts/journeys/review-style.mjs` | 검수에서 [페이지로 이동] 뒤 달라진 스타일 값만 보이는지 확인한다. `lib/styleDiff.ts` · `lib/style.ts` 를 고치면 돌린다 |
