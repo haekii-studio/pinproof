@@ -38,6 +38,10 @@ jobs:
       - name: 설치
         run: npm ci
 
+      # 어긋나면 npm run format 으로 맞춘 뒤 다시 올린다
+      - name: 코드 형식 검사
+        run: npm run format:check
+
       - name: 타입 검사
         run: npm run compile
 
