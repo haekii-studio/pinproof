@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { appendResult } from '../lib/markdown';
 import {
   approvedText,
+  causeOf,
   fixPlaceOf,
   latestOf,
   placeLabel,
   recordLines,
   rejectedText,
+  MAX_CAUSE,
 } from '../lib/review';
 
 const record = (...lines: string[]) =>
@@ -46,6 +48,46 @@ describe('고친 코드의 자리', () => {
     ).toBe('fix/card · card-gap');
     expect(placeLabel({ branch: 'card', commit: '1', folder: '/w/card' })).toBe(
       'card',
+    );
+  });
+});
+
+describe('원인 요약', () => {
+  const cause = '삭제한 행을 합계에서 빼는 조건이 빠짐';
+
+  it('원인 요약 줄만 읽고, 자세한 원인은 읽지 않는다', () => {
+    expect(
+      causeOf(record('- 원인: src/Total.tsx 의 조건', `- 원인 요약: ${cause}`)),
+    ).toBe(cause);
+    expect(causeOf(record('- 원인: 여백'))).toBeUndefined();
+    expect(causeOf(record('- 원인 요약: 없음'))).toBeUndefined();
+    expect(causeOf(`- 원인 요약: ${cause}`)).toBeUndefined();
+  });
+
+  it('재처리면 마지막 것을, 반려 뒤 새로 적지 않았으면 읽지 않는다', () => {
+    const rejected = rejectedText(
+      record('### 1', '- 원인 요약: 틀린 원인'),
+      '그대로임',
+      '',
+    );
+    expect(causeOf(rejected)).toBeUndefined();
+    expect(
+      causeOf(`${rejected}\n### 2 (재처리)\n- 원인 요약: ${cause}\n`),
+    ).toBe(cause);
+  });
+
+  it('경로 · 주소 · 파일 이름이 있거나 너무 길면 보내지 않는다', () => {
+    for (const bad of [
+      'src/cart 의 조건 누락',
+      'C:\\work 의 설정',
+      'Total.tsx 에서 조건 누락',
+      'intra.example.com 응답이 다름',
+      'feature/card-gap 에서 빠짐',
+      '가'.repeat(MAX_CAUSE + 1),
+    ])
+      expect(causeOf(record(`- 원인 요약: ${bad}`)), bad).toBeUndefined();
+    expect(causeOf(record('- 원인 요약: 여백이 1.5rem 으로 고정됨'))).toBe(
+      '여백이 1.5rem 으로 고정됨',
     );
   });
 });

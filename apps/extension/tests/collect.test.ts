@@ -437,6 +437,9 @@ describe('검수 판정', () => {
         rejected: { type: '그대로임', memo: '' },
       }).rejection,
     ).toEqual({ type: 'unchanged' });
+    expect(
+      buildVerdictEvent({ uid: UID, installId: INSTALL, cause: '여백 누락' }),
+    ).toMatchObject({ result: 'approved', cause: '여백 누락' });
     expect(buildUndoneEvent({ id: 'v1', uid: UID }, INSTALL)).toMatchObject({
       type: 'verdict_undone',
       uid: UID,
@@ -447,14 +450,14 @@ describe('검수 판정', () => {
   it('옛 서버면 넘김만 보내고 판정은 남겨 두었다가, 새 서버가 되면 보낸다', async () => {
     const store = memoryStore();
     await enqueue([handed('h1'), judged('v1'), handed('h2')], store);
-    let schema: number | undefined = 1;
+    let schema: number | undefined = 2;
     const sent: string[][] = [];
     const doFetch = server(() => schema, sent);
     let q = await flushQueue(settings, store, doFetch);
     expect(sent).toEqual([['h1', 'h2']]);
     expect(q.events.map((e) => e.id)).toEqual(['v1']);
     expect(q.error).toBe('outdated');
-    schema = 2;
+    schema = 3;
     q = await flushQueue(settings, store, doFetch);
     expect(sent).toEqual([['h1', 'h2'], ['v1']]);
     expect(q.events).toEqual([]);
@@ -465,7 +468,7 @@ describe('검수 판정', () => {
     const store = memoryStore();
     await enqueue([handed('h1')], store);
     const sent: string[][] = [];
-    const reply = server(() => 2, sent);
+    const reply = server(() => 3, sent);
     const q = await flushQueue(settings, store, async (url, init) => {
       if (!sent.length && !url.endsWith('/health'))
         await enqueue([judged('v1')], store);

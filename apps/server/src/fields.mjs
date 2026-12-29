@@ -28,6 +28,7 @@ export const MAX_LENGTH = {
   category: 200,
   rejectionMemo: 5000,
   agent: 64,
+  cause: 500,
 };
 
 /** 한 요청에 담을 수 있는 사건 수 */
@@ -43,6 +44,7 @@ export const MAX_EVENTS_PER_REQUEST = 100;
  * @property {string} result
  * @property {string | null} rejectionType
  * @property {string | null} rejectionMemo
+ * @property {string | null} cause 에이전트가 적은 원인 요약
  */
 
 /**
@@ -168,7 +170,10 @@ export function normalizeEvent(raw) {
  */
 function normalizeVerdict(r, head) {
   if (typeof r.result !== 'string' || !VERDICT_RESULTS.includes(r.result)) return fail('invalid_result');
-  const verdict = { ...head, type: /** @type {const} */ ('verdict'), result: r.result };
+  const cause = r.cause ?? '';
+  if (typeof cause !== 'string') return fail('invalid_cause');
+  if (cause.length > MAX_LENGTH.cause) return fail('too_long_cause');
+  const verdict = { ...head, type: /** @type {const} */ ('verdict'), result: r.result, cause: cause || null };
   if (r.result === 'approved') return { ok: true, event: { ...verdict, rejectionType: null, rejectionMemo: null } };
   const rejection = r.rejection && typeof r.rejection === 'object' ? /** @type {Record<string, unknown>} */ (r.rejection) : {};
   const rejectionType = optionalCode(rejection.type, REJECTION_TYPES);

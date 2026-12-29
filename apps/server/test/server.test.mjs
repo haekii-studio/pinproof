@@ -39,7 +39,7 @@ test('/health 는 토큰 없이 버전을 알려 준다', () =>
   withServer(async ({ call }) => {
     const res = await call('/health', { token: '' });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, version: '0.1.0', schema: 2 });
+    assert.deepEqual(await res.json(), { ok: true, version: '0.1.0', schema: 3 });
   }));
 
 test('토큰이 없거나 틀리면 받지 않는다', () =>

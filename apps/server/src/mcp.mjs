@@ -16,7 +16,7 @@ const ISO_TIME = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z
 
 /** 목록 · 세기 도구가 함께 쓰는 거르기 조건 */
 const FILTER_PROPERTIES = {
-  query: { type: 'string', description: '메모 · 기대 · 담은 대상의 글자 · 반려 메모(앞선 것과 이번 것)에 들어 있는 낱말(부분 일치)' },
+  query: { type: 'string', description: '메모 · 기대 · 담은 대상의 글자 · 반려 메모(앞선 것과 이번 것) · 원인에 들어 있는 낱말(부분 일치)' },
   category: { type: 'string', description: '카테고리 이름(정확히 일치)' },
   kind: { type: 'string', enum: KINDS, description: '항목 종류' },
   rejection_type: {
@@ -30,6 +30,7 @@ const FILTER_PROPERTIES = {
     description: "이 넘김을 사람이 검수한 결과: approved(승인) · rejected(반려). 'none' 은 아직 판정이 없거나 서버로 오지 않은 것",
   },
   verdict_rejection_type: { type: 'string', enum: REJECTION_TYPES, description: '이 넘김이 반려된 유형. rejection_type(앞선 반려)과 다르다' },
+  cause: { type: 'string', enum: ['any', 'none'], description: "원인이 붙은 넘김만(any) 또는 없는 넘김만(none)" },
   env: { type: 'string', enum: ENVS, description: '개발(local) · 배포(deployed) 화면' },
   via: { type: 'string', enum: VIAS, description: '넘긴 방법: copy(프롬프트 복사) · background · terminal · desktop' },
   agent: { type: 'string', description: '에이전트 이름' },
@@ -45,7 +46,7 @@ export const TOOLS = [
     name: 'list_handoffs',
     title: '넘김 사건 목록',
     description:
-      '사용자가 에이전트에 넘긴(프롬프트 복사 · 보내기) 항목의 원문을 새것부터 돌려준다. 메모는 무엇을 어떻게 고쳐 달라고 했는지, expected 는 기대한 결과, previousRejection 은 앞선 수정이 반려된 이유, verdict 는 이 넘김을 고친 결과를 사람이 승인 · 반려한 판정이다(없으면 null). 조건 없이 부르면 최근 사건이다.',
+      '사용자가 에이전트에 넘긴(프롬프트 복사 · 보내기) 항목의 원문을 새것부터 돌려준다. 메모는 무엇을 어떻게 고쳐 달라고 했는지, expected 는 기대한 결과, previousRejection 은 앞선 수정이 반려된 이유, verdict 는 이 넘김을 고친 결과를 사람이 승인 · 반려한 판정이다(없으면 null). verdict.cause 는 고친 에이전트가 적은 원인 한 문장으로, 승인된 것만 맞는 원인으로 본다. 조건 없이 부르면 최근 사건이다.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -194,6 +195,7 @@ function readFilter(args) {
     rejectionType: enumOf('rejection_type', ['none', 'any', ...REJECTION_TYPES]),
     verdict: enumOf('verdict', ['none', ...VERDICT_RESULTS]),
     verdictRejectionType: enumOf('verdict_rejection_type', REJECTION_TYPES),
+    cause: enumOf('cause', ['any', 'none']),
     since: time('since'),
     until: time('until'),
   };
@@ -218,7 +220,7 @@ export function toEvent(r) {
     via: r.via,
     agent: r.agent,
     verdict: r.verdict
-      ? { result: r.verdict, at: r.verdict_at, rejection: r.verdict_rejection_type ? { type: r.verdict_rejection_type, memo: r.verdict_rejection_memo } : null }
+      ? { result: r.verdict, at: r.verdict_at, rejection: r.verdict_rejection_type ? { type: r.verdict_rejection_type, memo: r.verdict_rejection_memo } : null, cause: r.cause }
       : null,
   };
 }
@@ -231,6 +233,7 @@ function toVerdict(r) {
     result: r.result,
     at: r.occurred_at,
     rejection: r.rejection_type ? { type: r.rejection_type, memo: r.rejection_memo } : null,
+    cause: r.cause,
     undoneAt: r.undone_at,
   };
 }

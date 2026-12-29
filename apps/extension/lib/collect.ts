@@ -47,7 +47,7 @@ export const REJECT_CODES = [
 ] as const;
 export type RejectCode = (typeof REJECT_CODES)[number];
 
-/** 서버로 보내는 검수 판정 하나. 처리 기록은 파일 경로가 들어 있어 보내지 않는다 */
+/** 서버로 보내는 검수 판정 하나. 처리 기록은 파일 경로가 들어 있어 원인 요약(lib/review.ts 의 causeOf)만 보낸다 */
 export interface VerdictEvent {
   id: string;
   type: 'verdict';
@@ -56,6 +56,8 @@ export interface VerdictEvent {
   at: string;
   result: 'approved' | 'rejected';
   rejection?: { type: RejectCode; memo?: string };
+  /** 에이전트가 적은 원인 요약. 반려면 틀린 원인일 수 있다 */
+  cause?: string;
 }
 
 /** 앞서 보낸 판정을 되돌렸다는 사건 */
@@ -70,8 +72,8 @@ export interface VerdictUndoneEvent {
 
 export type CollectEvent = HandoffEvent | VerdictEvent | VerdictUndoneEvent;
 
-/** 판정을 받는 서버의 스키마 버전(/health 의 schema, apps/server/src/db.mjs 의 MIGRATIONS). 이보다 옛 서버는 판정을 거절한다 */
-export const VERDICT_SCHEMA = 2;
+/** 판정과 원인을 받는 서버의 스키마 버전(/health 의 schema, apps/server/src/db.mjs 의 MIGRATIONS). 이보다 옛 서버는 판정을 거절하거나 원인을 버린다 */
+export const VERDICT_SCHEMA = 3;
 
 /** 담은 대상의 글자는 맥락이므로 길면 자른다(서버 상한과 같은 값) */
 export const MAX_TARGET_TEXT = 2000;
@@ -191,10 +193,11 @@ export function buildVerdictEvent(args: {
   uid: string;
   installId: string;
   rejected?: { type: RejectType; memo?: string };
+  cause?: string;
   id?: string;
   now?: Date;
 }): VerdictEvent {
-  const { uid, installId, rejected } = args;
+  const { uid, installId, rejected, cause } = args;
   return {
     id: args.id ?? crypto.randomUUID(),
     type: 'verdict',
@@ -205,6 +208,7 @@ export function buildVerdictEvent(args: {
     ...(rejected
       ? { rejection: rejectionOf(rejected.type, rejected.memo) }
       : {}),
+    ...(cause ? { cause } : {}),
   };
 }
 

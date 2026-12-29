@@ -86,6 +86,25 @@ export function latestOf(lines: string[]): string[] {
   return (after.length ? after : lines).filter((line) => !line.startsWith('#'));
 }
 
+/** 서버로 보내는 원인 요약의 글자 수 상한(서버의 MAX_LENGTH.cause 와 같은 값) */
+export const MAX_CAUSE = 500;
+
+/**
+ * 마지막 반려 뒤의 처리 기록에 적힌 원인 요약(`- 원인 요약: …`). 서버로 보내는 유일한 처리 기록이다.
+ * 경로 · 주소 · 파일 이름으로 보이는 글자(`/`, `\`, `.` 바로 뒤의 영문)가 있거나 너무 길면 고쳐 보내지 않고 없는 것으로 본다
+ */
+export function causeOf(text: string): string | undefined {
+  const lines = recordLines(text);
+  const from = lines.findLastIndex((line) => line.startsWith(REJECT_HEADING));
+  const cause = lines
+    .slice(from + 1)
+    .findLast((line) => line.startsWith('- 원인 요약:'))
+    ?.replace('- 원인 요약:', '')
+    .trim();
+  if (!cause || cause === '없음' || cause.length > MAX_CAUSE) return undefined;
+  return /[\\/]|\.[A-Za-z]/.test(cause) ? undefined : cause;
+}
+
 /** 승인: 검수한 시각을 적는다(보관함으로 옮기는 것은 부르는 쪽) */
 export const approvedText = (text: string, at = nowStamp()) =>
   withField(text, 'reviewed', at);

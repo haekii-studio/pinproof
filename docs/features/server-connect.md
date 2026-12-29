@@ -5,7 +5,7 @@
 | 구분 | 내용 |
 | --- | --- |
 | 관련 코드 | `apps/extension/lib/collect.ts`(사건 만들기 · 설정 · 대기열 · 전송), `apps/extension/entrypoints/sidepanel/useCollect.ts`(연결 · 끄기 · 다시 보내기), `apps/extension/entrypoints/sidepanel/usePinProof.ts`(`markSent` 에서 넘길 때 보냄), `apps/extension/entrypoints/sidepanel/App.tsx`(`ServerConnect`) |
-| 값의 정본 | 보내는 필드: [넘긴 항목의 원문 수집](../decisions/collection.md) 결정 1 · 4, 코드는 `apps/extension/lib/collect.ts` 의 `buildHandoffEvent` · `buildVerdictEvent`(서버가 받는 쪽은 `apps/server/src/fields.mjs`). 대기열 상한 · 한 번에 보내는 수: `collect.ts` 의 `MAX_QUEUE` · `BATCH_SIZE`, 다시 보내는 주기: `useCollect.ts` 의 `RETRY_MS`. 저장 키: `collect.ts` 의 `SETTINGS_KEY` · `QUEUE_KEY` |
+| 값의 정본 | 보내는 필드: [넘긴 항목의 원문 수집](../decisions/collection.md) 결정 1 · 4 · 5, 코드는 `apps/extension/lib/collect.ts` 의 `buildHandoffEvent` · `buildVerdictEvent` 와 원인을 고르는 `apps/extension/lib/review.ts` 의 `causeOf`(서버가 받는 쪽은 `apps/server/src/fields.mjs`). 대기열 상한 · 한 번에 보내는 수: `collect.ts` 의 `MAX_QUEUE` · `BATCH_SIZE`, 다시 보내는 주기: `useCollect.ts` 의 `RETRY_MS`. 저장 키: `collect.ts` 의 `SETTINGS_KEY` · `QUEUE_KEY` |
 | 검증 | `apps/extension/tests/collect.test.ts`, 하네스 여정 `.claude/skills/verify-pinproof/scripts/journeys/server-connect.mjs`(실제 `apps/server` 를 띄워 MCP 로 확인, `PINPROOF_SERVER_IMAGE=<이미지>` 를 주면 그 Docker 이미지의 컨테이너로 확인) |
 
 서버 쪽 동작은 [PINProof 서버](../architecture/server.md)에 있습니다.
@@ -23,9 +23,10 @@
 - `connect`: 맞으면 창에 연결한 주소가 보이고 바닥 버튼이 [● 서버] 가 된다. 처음 연결이면 설치 id 를 만든다
 - `token-copy`: 연결된 창의 [토큰 복사] 는 연결할 때 넣은 토큰을 복사한다. Archive 나 MCP 에 다시 넣을 때 쓰고, 값은 화면에 보이지 않는다
 - `send-copy`: 연결한 뒤 프롬프트를 복사하거나 보내면 항목마다 사건 하나가 서버에 쌓인다. `via` 는 복사면 `copy`, 보내기면 보내는 곳(`background` · `terminal` · `desktop`). 사건의 `uid` 는 항목 md 의 `uid` 다. 반려 뒤 다시 넘기면 앞선 반려 유형 · 메모가 함께 간다
-- `verdict`: 패널에서 승인 · 반려하면 결과와 반려 유형 · 메모가 서버로 가고, 서버가 같은 항목의 앞선 넘김에 붙인다. 처리 기록은 보내지 않는다
+- `verdict`: 패널에서 승인 · 반려하면 결과와 반려 유형 · 메모가 서버로 가고, 서버가 같은 항목의 앞선 넘김에 붙인다. 처리 기록은 원인 요약 말고 보내지 않는다
+- `verdict-cause`: 처리 기록에 `- 원인 요약:` 이 있으면 판정과 함께 가고 MCP 의 `verdict.cause` 로 조회된다. 경로 · 주소 · 파일 이름이 들어 있으면 원인만 빼고 판정은 그대로 보낸다
 - `verdict-undo`: 판정을 되돌리면 서버에서도 결과가 빠진다
-- `outdated`: 서버가 판정을 모르는 옛 버전이면 넘김만 보내고 판정은 쌓아 둔다. 창에 "서버를 새 버전으로 바꾸면 검수 결과를 보냅니다" 가 보인다
+- `outdated`: 서버가 판정이나 원인을 모르는 옛 버전이면 넘김만 보내고 판정은 쌓아 둔다. 창에 "서버를 새 버전으로 바꾸면 검수 결과를 보냅니다" 가 보인다
 - `queue`: 서버가 꺼져 있거나 바쁘면 넘기기는 그대로 되고, 바닥 버튼에 보내지 못한 수가 붙고 점이 테두리만 굵은 경고 모양이 된다
 - `retry`: 패널이 열려 있으면 1분마다, 창의 [다시 보내기] 를 누르면 바로 다시 보낸다
 - `refused`: 서버가 형식이 틀렸다며 받지 않은 사건은 대기열에서 빼고 창에 "서버가 받지 않은 N건" 으로 남긴다

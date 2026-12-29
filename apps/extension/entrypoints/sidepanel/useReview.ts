@@ -10,6 +10,7 @@ import {
 import { padId, parseItemDetail } from '@/lib/markdown';
 import {
   approvedText,
+  causeOf,
   fixPlaceOf,
   itemUidOf,
   latestOf,
@@ -72,6 +73,7 @@ interface Options {
   /** 연결한 서버로 판정을 보내고 사건 id 를 돌려준다. 보내지 않았으면 null */
   recordVerdict: (
     uid: string,
+    cause: string | undefined,
     rejected?: { type: RejectType; memo?: string },
   ) => string | null;
   /** 보낸 판정을 되돌렸다고 서버에 알린다 */
@@ -226,6 +228,7 @@ export function useReview({
           );
         const id = recordVerdict(
           item.uid,
+          causeOf(item.text),
           ok ? undefined : { type: type!, memo },
         );
         setHistory((h) => [
