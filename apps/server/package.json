@@ -3,7 +3,7 @@
   "description": "PINProof 확장프로그램이 보낸 항목의 원문과 검수 결과를 받아 쌓는 셀프호스팅 서버",
   "private": true,
   "license": "MIT",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "bin": {
     "pinproof-server": "bin/pinproof-server.mjs"
