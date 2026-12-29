@@ -30,12 +30,21 @@ export function ArchiveAnalyticsPanel({
 }: ArchiveAnalyticsPanelProps) {
   // 이슈와 처리 상태는 항목 md 에만 있어 로컬 항목으로만 센다
   const local = useMemo(() => items.filter((i) => i.local), [items]);
-  const clusters = useMemo(() => clusterItemsByIssue(local.filter(hasIssue)), [local]);
+  const clusters = useMemo(
+    () => clusterItemsByIssue(local.filter(hasIssue)),
+    [local],
+  );
 
-  const countOf = (state: ItemState) => local.filter((i) => stateOf(i) === state).length;
+  const countOf = (state: ItemState) =>
+    local.filter((i) => stateOf(i) === state).length;
   const archived = countOf('archived');
   const crossed = clusters.filter((c) => c.humanCategories.length > 1).length;
-  const metrics: { label: string; value: number; sub?: string; filters: ItemFilters | null }[] = [
+  const metrics: {
+    label: string;
+    value: number;
+    sub?: string;
+    filters: ItemFilters | null;
+  }[] = [
     { label: '전체', value: items.length, filters: EMPTY_FILTERS },
     ...(showDb
       ? [
@@ -59,7 +68,10 @@ export function ArchiveAnalyticsPanel({
     {
       label: '보관',
       value: archived,
-      sub: local.length > 0 ? `${Math.round((archived / local.length) * 100)}%` : undefined,
+      sub:
+        local.length > 0
+          ? `${Math.round((archived / local.length) * 100)}%`
+          : undefined,
       filters: { ...EMPTY_FILTERS, status: 'archived' },
     },
     {
@@ -76,7 +88,7 @@ export function ArchiveAnalyticsPanel({
   ];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className='flex flex-col gap-4'>
       <div
         className={cn(
           'grid grid-cols-3 gap-px overflow-hidden rounded-[2px] border border-line bg-line',
@@ -88,10 +100,16 @@ export function ArchiveAnalyticsPanel({
         {metrics.map(({ label, value, sub, filters }) => {
           const body = (
             <>
-              <span className="text-xs text-ink-soft">{label}</span>
-              <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className="font-mono text-2xl font-bold tabular-nums">{value}</span>
-                {sub && <span className="text-xs text-ink-soft tabular-nums">{sub}</span>}
+              <span className='text-xs text-ink-soft'>{label}</span>
+              <span className='flex flex-wrap items-baseline gap-x-2'>
+                <span className='font-mono text-2xl font-bold tabular-nums'>
+                  {value}
+                </span>
+                {sub && (
+                  <span className='text-xs text-ink-soft tabular-nums'>
+                    {sub}
+                  </span>
+                )}
               </span>
             </>
           );
@@ -99,7 +117,7 @@ export function ArchiveAnalyticsPanel({
           return filters ? (
             <button
               key={label}
-              type="button"
+              type='button'
               onClick={() => onOpenList(filters)}
               className={cn(
                 box,
@@ -119,21 +137,25 @@ export function ArchiveAnalyticsPanel({
       <ActivityCharts items={items} onOpenList={onOpenList} />
 
       {clusters.length > 0 && (
-        <section className="flex flex-col gap-2 pt-2">
-          <h2 className="text-base font-semibold">이슈 묶음</h2>
+        <section className='flex flex-col gap-2 pt-2'>
+          <h2 className='text-base font-semibold'>이슈 묶음</h2>
           <Table
-            size="s"
-            aria-label="이슈 묶음"
-            className="min-w-[46rem]"
-            scrollProps={{ tabIndex: 0, role: 'region', 'aria-label': '이슈 묶음 표' }}
+            size='s'
+            aria-label='이슈 묶음'
+            className='min-w-[46rem]'
+            scrollProps={{
+              tabIndex: 0,
+              role: 'region',
+              'aria-label': '이슈 묶음 표',
+            }}
           >
             <thead>
               <tr>
-                <th scope="col">이슈</th>
-                {showProject && <th scope="col">프로젝트</th>}
-                <th scope="col">카테고리</th>
-                <th scope="col">항목</th>
-                <th scope="col" data-align="end">
+                <th scope='col'>이슈</th>
+                {showProject && <th scope='col'>프로젝트</th>}
+                <th scope='col'>카테고리</th>
+                <th scope='col'>항목</th>
+                <th scope='col' data-align='end'>
                   완료
                 </th>
               </tr>
@@ -145,31 +167,39 @@ export function ArchiveAnalyticsPanel({
                   <tr key={key}>
                     <td>
                       <button
-                        type="button"
-                        onClick={() => onOpenList({ ...EMPTY_FILTERS, issue: key })}
-                        className="cursor-pointer text-left font-semibold underline-offset-4 hover:underline"
+                        type='button'
+                        onClick={() =>
+                          onOpenList({ ...EMPTY_FILTERS, issue: key })
+                        }
+                        className='cursor-pointer text-left font-semibold underline-offset-4 hover:underline'
                       >
                         {cluster.title}
                       </button>
-                      <p className="mt-0.5 max-w-[60ch] text-xs text-ink-soft">{cluster.reason}</p>
+                      <p className='mt-0.5 max-w-[60ch] text-xs text-ink-soft'>
+                        {cluster.reason}
+                      </p>
                     </td>
-                    {showProject && <td className="font-mono text-xs">{cluster.projectName}</td>}
+                    {showProject && (
+                      <td className='font-mono text-xs'>
+                        {cluster.projectName}
+                      </td>
+                    )}
                     <td>
-                      <span className="flex flex-wrap gap-1">
+                      <span className='flex flex-wrap gap-1'>
                         {cluster.humanCategories.map((category) => (
-                          <Badge key={category} size="xs">
+                          <Badge key={category} size='xs'>
                             {category}
                           </Badge>
                         ))}
                       </span>
                     </td>
                     <td>
-                      <span className="flex flex-wrap gap-1">
+                      <span className='flex flex-wrap gap-1'>
                         {cluster.items.map((item) => (
                           <Button
                             key={item.id}
-                            size="xs"
-                            variant="outlined"
+                            size='xs'
+                            variant='outlined'
                             onClick={() =>
                               onOpenList(
                                 { ...EMPTY_FILTERS, issue: key },
@@ -182,7 +212,7 @@ export function ArchiveAnalyticsPanel({
                         ))}
                       </span>
                     </td>
-                    <td data-align="end">{cluster.completionRate}%</td>
+                    <td data-align='end'>{cluster.completionRate}%</td>
                   </tr>
                 );
               })}

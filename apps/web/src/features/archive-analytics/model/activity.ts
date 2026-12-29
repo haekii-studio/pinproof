@@ -9,7 +9,10 @@ export interface Focus {
   date?: string;
 }
 
-export function countBy<K>(items: ArchiveEntry[], keyOf: (item: ArchiveEntry) => K | null) {
+export function countBy<K>(
+  items: ArchiveEntry[],
+  keyOf: (item: ArchiveEntry) => K | null,
+) {
   const counts = new Map<K, number>();
   for (const item of items) {
     const key = keyOf(item);
@@ -28,17 +31,25 @@ export function chartAxes(items: ArchiveEntry[]) {
     return date && cellKey(kindOf(i), date);
   });
   return {
-    categories: [...countBy(items, (i) => i.category)].sort((a, b) => b[1] - a[1]),
+    categories: [...countBy(items, (i) => i.category)].sort(
+      (a, b) => b[1] - a[1],
+    ),
     kindTotals,
     cells,
     dates: [...countBy(items, dateOf).keys()].sort(),
-    kinds: (Object.keys(KIND_LABEL) as EvidenceKind[]).filter((k) => kindTotals.has(k)),
+    kinds: (Object.keys(KIND_LABEL) as EvidenceKind[]).filter((k) =>
+      kindTotals.has(k),
+    ),
     max: Math.max(1, ...cells.values()),
   };
 }
 
 /** 앞에서부터 shownDates 일까지 담은 항목. 날짜를 모르는 항목은 처음부터 있던 것으로 본다 */
-export function itemsUntil(items: ArchiveEntry[], dates: string[], shownDates: number) {
+export function itemsUntil(
+  items: ArchiveEntry[],
+  dates: string[],
+  shownDates: number,
+) {
   if (shownDates >= dates.length) return items;
   const shown = new Set(dates.slice(0, shownDates));
   return items.filter((i) => {

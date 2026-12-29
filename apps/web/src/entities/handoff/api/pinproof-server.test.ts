@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readHandoffs } from './pinproof-server';
 
 const connection = { host: 'http://localhost:8787', token: 't' };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status });
 const ids = (from: number, count: number) =>
   Array.from({ length: count }, (_, i) => ({ id: `e${from + i}` }));
 
@@ -17,7 +18,10 @@ describe('readHandoffs', () => {
         ? json({ total: 501, events: ids(0, 500) })
         : json({ total: 502, events: ids(499, 2) });
     });
-    expect(urls.map((u) => new URL(u).searchParams.get('offset'))).toEqual(['0', '500']);
+    expect(urls.map((u) => new URL(u).searchParams.get('offset'))).toEqual([
+      '0',
+      '500',
+    ]);
     expect(found).toHaveLength(501);
   });
 
@@ -31,7 +35,9 @@ describe('readHandoffs', () => {
       throw new TypeError('Failed to fetch');
     };
     expect(await code(down)).toBe('unreachable');
-    expect(await code(async (url) => (url.endsWith('/health') ? json({}) : down()))).toBe('origin');
+    expect(
+      await code(async (url) => (url.endsWith('/health') ? json({}) : down())),
+    ).toBe('origin');
     expect(await code(async () => json({}, 401))).toBe('unauthorized');
     expect(await code(async () => json({}, 429))).toBe('rate_limited');
     expect(await code(async () => json({}, 500))).toBe('server');

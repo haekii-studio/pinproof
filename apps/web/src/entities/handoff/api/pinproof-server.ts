@@ -27,7 +27,12 @@ export interface ServerConnection {
 }
 
 export type ServerErrorCode =
-  'unreachable' | 'origin' | 'unauthorized' | 'rate_limited' | 'not_pinproof' | 'server';
+  | 'unreachable'
+  | 'origin'
+  | 'unauthorized'
+  | 'rate_limited'
+  | 'not_pinproof'
+  | 'server';
 
 export class ServerError extends Error {
   constructor(readonly code: ServerErrorCode) {
@@ -56,21 +61,37 @@ export async function readHandoffs(
   }
 }
 
-async function readPage({ host, token }: ServerConnection, offset: number, doFetch: Fetch) {
+async function readPage(
+  { host, token }: ServerConnection,
+  offset: number,
+  doFetch: Fetch,
+) {
   let res: Response;
   try {
-    res = await doFetch(`${host}/v1/events?limit=${PAGE_SIZE}&offset=${offset}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-    });
+    res = await doFetch(
+      `${host}/v1/events?limit=${PAGE_SIZE}&offset=${offset}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      },
+    );
   } catch {
-    throw new ServerError((await isAlive(host, doFetch)) ? 'origin' : 'unreachable');
+    throw new ServerError(
+      (await isAlive(host, doFetch)) ? 'origin' : 'unreachable',
+    );
   }
   if (res.status === 401) throw new ServerError('unauthorized');
   if (res.status === 429) throw new ServerError('rate_limited');
   if (res.status >= 500) throw new ServerError('server');
-  const body = (await res.json().catch(() => null)) as { total?: unknown; events?: unknown } | null;
-  if (!res.ok || typeof body?.total !== 'number' || !Array.isArray(body.events)) {
+  const body = (await res.json().catch(() => null)) as {
+    total?: unknown;
+    events?: unknown;
+  } | null;
+  if (
+    !res.ok ||
+    typeof body?.total !== 'number' ||
+    !Array.isArray(body.events)
+  ) {
     throw new ServerError('not_pinproof');
   }
   return { total: body.total, events: body.events as Handoff[] };

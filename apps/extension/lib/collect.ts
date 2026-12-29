@@ -8,7 +8,14 @@ import type { EvidenceKind, Item } from './types';
 import { envOf, findResultHeading } from './markdown';
 import { REJECT_TYPES, type RejectType } from './review';
 
-export { DEFAULT_HOST, SERVER_COMMAND, SERVER_CONTAINER, TOKEN_COMMAND, isInsecureHost, normalizeHost } from '@pinproof/shared';
+export {
+  DEFAULT_HOST,
+  SERVER_COMMAND,
+  SERVER_CONTAINER,
+  TOKEN_COMMAND,
+  isInsecureHost,
+  normalizeHost,
+} from '@pinproof/shared';
 
 /** 넘긴 방법: 프롬프트 복사와 [보내기] 의 보내는 곳 */
 export type CollectVia = 'copy' | 'background' | 'terminal' | 'desktop';
@@ -32,7 +39,12 @@ export interface HandoffEvent {
 }
 
 /** 반려 유형을 서버의 영어 코드로(REJECT_TYPES 와 같은 순서) */
-export const REJECT_CODES = ['unchanged', 'changed-differently', 'broke-elsewhere', 'other'] as const;
+export const REJECT_CODES = [
+  'unchanged',
+  'changed-differently',
+  'broke-elsewhere',
+  'other',
+] as const;
 export type RejectCode = (typeof REJECT_CODES)[number];
 
 /** 서버로 보내는 검수 판정 하나. 처리 기록은 파일 경로가 들어 있어 보내지 않는다 */
@@ -86,10 +98,17 @@ export function expectedOf(note: string): string | undefined {
  * 반려된 뒤 아직 다시 처리되지 않았으면 그 반려의 유형과 메모. 처리 기록에 반려보다 늦은 기록이 있으면 null
  * (반려 블록은 lib/review.ts 의 rejectedText 가 쓴다)
  */
-export function pendingRejectionOf(text: string): { type: RejectCode; memo?: string } | null {
+export function pendingRejectionOf(
+  text: string,
+): { type: RejectCode; memo?: string } | null {
   const at = findResultHeading(text);
   if (at === -1) return null;
-  const lines = text.slice(at).split(/\r?\n/).slice(1).map((line) => line.trim()).filter(Boolean);
+  const lines = text
+    .slice(at)
+    .split(/\r?\n/)
+    .slice(1)
+    .map((line) => line.trim())
+    .filter(Boolean);
   const head = lines.findLastIndex((line) => line.startsWith('### 반려'));
   if (head === -1) return null;
   let type: RejectType | undefined;
@@ -105,13 +124,17 @@ export function pendingRejectionOf(text: string): { type: RejectCode; memo?: str
   return rejectionOf(type, memo);
 }
 
-const rejectionOf = (type: RejectType, memo?: string) => ({ type: REJECT_CODES[REJECT_TYPES.indexOf(type)], ...(memo ? { memo } : {}) });
+const rejectionOf = (type: RejectType, memo?: string) => ({
+  type: REJECT_CODES[REJECT_TYPES.indexOf(type)],
+  ...(memo ? { memo } : {}),
+});
 
 /** 담은 대상의 글자와 태그. 붙여넣기 항목은 붙인 자료를 보내지 않는다 */
 function targetOf(item: Item): HandoffEvent['target'] {
   const ev = item.evidence;
   if (ev.kind === 'paste') return undefined;
-  const text = ev.quote?.exact || ev.text || ev.label || ev.regionTexts?.join(' ') || '';
+  const text =
+    ev.quote?.exact || ev.text || ev.label || ev.regionTexts?.join(' ') || '';
   const target = {
     ...(text.trim() ? { text: text.trim().slice(0, MAX_TARGET_TEXT) } : {}),
     ...(ev.tag ? { tag: ev.tag.toLowerCase().slice(0, 64) } : {}),
@@ -179,13 +202,25 @@ export function buildVerdictEvent(args: {
     installId,
     at: isoWithOffset(args.now),
     result: rejected ? 'rejected' : 'approved',
-    ...(rejected ? { rejection: rejectionOf(rejected.type, rejected.memo) } : {}),
+    ...(rejected
+      ? { rejection: rejectionOf(rejected.type, rejected.memo) }
+      : {}),
   };
 }
 
 /** 보낸 판정을 되돌린 사건 */
-export function buildUndoneEvent(verdict: { id: string; uid: string }, installId: string): VerdictUndoneEvent {
-  return { id: crypto.randomUUID(), type: 'verdict_undone', uid: verdict.uid, installId, at: isoWithOffset(), verdictId: verdict.id };
+export function buildUndoneEvent(
+  verdict: { id: string; uid: string },
+  installId: string,
+): VerdictUndoneEvent {
+  return {
+    id: crypto.randomUUID(),
+    type: 'verdict_undone',
+    uid: verdict.uid,
+    installId,
+    at: isoWithOffset(),
+    verdictId: verdict.id,
+  };
 }
 
 // ── 설정과 대기열 ─────────────────────────────────────────────
@@ -211,7 +246,8 @@ export interface CollectQueue {
 }
 
 /** outdated: 서버가 판정을 모르는 옛 버전이라 판정만 쌓아 두었다 */
-export type CollectError = 'unauthorized' | 'unreachable' | 'server' | 'rate_limited' | 'outdated';
+export type CollectError =
+  'unauthorized' | 'unreachable' | 'server' | 'rate_limited' | 'outdated';
 
 export const SETTINGS_KEY = 'pinproof.collect';
 export const QUEUE_KEY = 'pinproof.collectQueue';
@@ -224,28 +260,47 @@ export interface KeyValueStore {
 
 const localStore = (): KeyValueStore => chrome.storage.local;
 
-export const EMPTY_SETTINGS: CollectSettings = { host: '', token: '', enabled: false, installId: '' };
+export const EMPTY_SETTINGS: CollectSettings = {
+  host: '',
+  token: '',
+  enabled: false,
+  installId: '',
+};
 
-export async function readSettings(store: KeyValueStore = localStore()): Promise<CollectSettings> {
-  const v = (await store.get(SETTINGS_KEY))[SETTINGS_KEY] as Partial<CollectSettings> | undefined;
+export async function readSettings(
+  store: KeyValueStore = localStore(),
+): Promise<CollectSettings> {
+  const v = (await store.get(SETTINGS_KEY))[SETTINGS_KEY] as
+    Partial<CollectSettings> | undefined;
   return { ...EMPTY_SETTINGS, ...v };
 }
 
-export async function writeSettings(next: CollectSettings, store: KeyValueStore = localStore()): Promise<void> {
+export async function writeSettings(
+  next: CollectSettings,
+  store: KeyValueStore = localStore(),
+): Promise<void> {
   await store.set({ [SETTINGS_KEY]: next });
 }
 
-export async function readQueue(store: KeyValueStore = localStore()): Promise<CollectQueue> {
+export async function readQueue(
+  store: KeyValueStore = localStore(),
+): Promise<CollectQueue> {
   const v = (await store.get(QUEUE_KEY))[QUEUE_KEY] as CollectQueue | undefined;
   return { events: [], ...v };
 }
 
-async function writeQueue(q: CollectQueue, store: KeyValueStore): Promise<void> {
+async function writeQueue(
+  q: CollectQueue,
+  store: KeyValueStore,
+): Promise<void> {
   await store.set({ [QUEUE_KEY]: q });
 }
 
 /** 사건을 대기열 끝에 넣는다. 넘치면 오래된 것부터 버린다 */
-export async function enqueue(events: CollectEvent[], store: KeyValueStore = localStore()): Promise<CollectQueue> {
+export async function enqueue(
+  events: CollectEvent[],
+  store: KeyValueStore = localStore(),
+): Promise<CollectQueue> {
   const q = await readQueue(store);
   const next = { ...q, events: [...q.events, ...events].slice(-MAX_QUEUE) };
   await writeQueue(next, store);
@@ -253,7 +308,9 @@ export async function enqueue(events: CollectEvent[], store: KeyValueStore = loc
 }
 
 /** 대기열을 비운다(연결을 끊을 때) */
-export async function clearQueue(store: KeyValueStore = localStore()): Promise<void> {
+export async function clearQueue(
+  store: KeyValueStore = localStore(),
+): Promise<void> {
   await writeQueue({ events: [] }, store);
 }
 
@@ -273,12 +330,22 @@ export async function checkConnection(
   host: string,
   token: string,
   doFetch: Fetch = toServer,
-): Promise<{ ok: true; version: string } | { ok: false; error: 'unreachable' | 'not_pinproof' | 'unauthorized' | 'server' }> {
+): Promise<
+  | { ok: true; version: string }
+  | {
+      ok: false;
+      error: 'unreachable' | 'not_pinproof' | 'unauthorized' | 'server';
+    }
+> {
   let version = '';
   try {
     const health = await doFetch(`${host}/health`, { cache: 'no-store' });
-    const body = (await health.json().catch(() => null)) as { ok?: unknown; version?: unknown } | null;
-    if (!health.ok || body?.ok !== true || typeof body.version !== 'string') return { ok: false, error: 'not_pinproof' };
+    const body = (await health.json().catch(() => null)) as {
+      ok?: unknown;
+      version?: unknown;
+    } | null;
+    if (!health.ok || body?.ok !== true || typeof body.version !== 'string')
+      return { ok: false, error: 'not_pinproof' };
     version = body.version;
   } catch {
     return { ok: false, error: 'unreachable' };
@@ -295,14 +362,26 @@ export async function checkConnection(
 
 /** 서버가 판정을 받는 버전인지. 닿지 않으면 던진다 */
 async function takesVerdicts(host: string, doFetch: Fetch): Promise<boolean> {
-  const body = (await (await doFetch(`${host}/health`, { cache: 'no-store' })).json().catch(() => null)) as { schema?: unknown } | null;
+  const body = (await (
+    await doFetch(`${host}/health`, { cache: 'no-store' })
+  )
+    .json()
+    .catch(() => null)) as { schema?: unknown } | null;
   return typeof body?.schema === 'number' && body.schema >= VERDICT_SCHEMA;
 }
 
-function postEvents(host: string, token: string, events: CollectEvent[], doFetch: Fetch) {
+function postEvents(
+  host: string,
+  token: string,
+  events: CollectEvent[],
+  doFetch: Fetch,
+) {
   return doFetch(`${host}/v1/events`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify({ events }),
     cache: 'no-store',
   });
@@ -314,7 +393,11 @@ let flushing: Promise<CollectQueue> | null = null;
  * 대기열을 서버로 보낸다. 받은 사건(저장 · 중복 · 형식이 틀려 거절)은 대기열에서 지우고,
  * 서버가 꺼졌거나 바쁘면 남겨 두었다가 다음에 다시 보낸다. 옛 서버면 넘김만 보내고 판정은 남겨 둔다. 동시에 두 번 돌지 않는다.
  */
-export function flushQueue(settings: CollectSettings, store: KeyValueStore = localStore(), doFetch: Fetch = toServer): Promise<CollectQueue> {
+export function flushQueue(
+  settings: CollectSettings,
+  store: KeyValueStore = localStore(),
+  doFetch: Fetch = toServer,
+): Promise<CollectQueue> {
   if (flushing) return flushing;
   flushing = flush(settings, store, doFetch).finally(() => {
     flushing = null;
@@ -322,7 +405,11 @@ export function flushQueue(settings: CollectSettings, store: KeyValueStore = loc
   return flushing;
 }
 
-async function flush(settings: CollectSettings, store: KeyValueStore, doFetch: Fetch): Promise<CollectQueue> {
+async function flush(
+  settings: CollectSettings,
+  store: KeyValueStore,
+  doFetch: Fetch,
+): Promise<CollectQueue> {
   let q = await readQueue(store);
   if (!settings.enabled || !settings.host || !settings.token) return q;
   let size = BATCH_SIZE;
@@ -335,14 +422,27 @@ async function flush(settings: CollectSettings, store: KeyValueStore, doFetch: F
         return save({ ...q, error: 'unreachable' });
       }
     }
-    const batch = (verdicts ? q.events : q.events.filter((e) => e.type === 'handoff')).slice(0, size);
+    const batch = (
+      verdicts ? q.events : q.events.filter((e) => e.type === 'handoff')
+    ).slice(0, size);
     if (!batch.length) return save({ ...q, error: 'outdated' });
     let status: number;
     let refused = 0;
     try {
-      const res = await postEvents(settings.host, settings.token, batch, doFetch);
+      const res = await postEvents(
+        settings.host,
+        settings.token,
+        batch,
+        doFetch,
+      );
       status = res.status;
-      if (status === 200) refused = ((await res.json().catch(() => null)) as { rejected?: unknown[] } | null)?.rejected?.length ?? 0;
+      if (status === 200)
+        refused =
+          (
+            (await res.json().catch(() => null)) as {
+              rejected?: unknown[];
+            } | null
+          )?.rejected?.length ?? 0;
     } catch {
       return save({ ...q, error: 'unreachable' });
     }
@@ -366,7 +466,11 @@ async function flush(settings: CollectSettings, store: KeyValueStore, doFetch: F
     const done = new Set(batch.map((e) => e.id));
     const current = await readQueue(store); // 보내는 동안 새로 들어온 사건을 지우지 않게 다시 읽는다
     const total = (current.refused ?? 0) + refused;
-    q = await save({ events: current.events.filter((e) => !done.has(e.id)), sentAt: Date.now(), ...(total ? { refused: total } : {}) });
+    q = await save({
+      events: current.events.filter((e) => !done.has(e.id)),
+      sentAt: Date.now(),
+      ...(total ? { refused: total } : {}),
+    });
   }
   return q;
 

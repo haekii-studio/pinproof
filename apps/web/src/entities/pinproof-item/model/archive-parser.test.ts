@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { clusterItemsByIssue, hasIssue, parseItemDetail } from '@pinproof/shared';
+import {
+  clusterItemsByIssue,
+  hasIssue,
+  parseItemDetail,
+} from '@pinproof/shared';
 
 describe('archive item parser & issue clustering', () => {
   it('parses frontmatter, screenshot path, touched files, and issue reason from markdown', () => {
@@ -47,7 +51,9 @@ issue_reason: "카드와 테이블이 서로 다른 반올림 함수를 호출"
         'proj-1',
         'demo-app',
       )!;
-    const several = parse('### 요소 2\n- 참조: `<p> in Card (src/Card.tsx:3)`\n- selector: `.b`\n');
+    const several = parse(
+      '### 요소 2\n- 참조: `<p> in Card (src/Card.tsx:3)`\n- selector: `.b`\n',
+    );
     expect(several.selector).toBe('.a');
     expect(several.others).toEqual([
       { reference: '<p> in Card (src/Card.tsx:3)', selector: '.b' },
@@ -74,7 +80,10 @@ issue_reason: "카드와 테이블이 서로 다른 반올림 함수를 호출"
     expect(clusters).toHaveLength(1);
     expect(clusters[0].title).toBe(issue);
     expect(clusters[0].items.map((i) => i.id)).toEqual([26, 25, 24]);
-    expect(clusters[0].humanCategories).toEqual(['데이터 정합성', 'UI·UX 개선']);
+    expect(clusters[0].humanCategories).toEqual([
+      '데이터 정합성',
+      'UI·UX 개선',
+    ]);
     expect(clusters[0].completionRate).toBe(100);
   });
 
@@ -92,6 +101,10 @@ issue_reason: "카드와 테이블이 서로 다른 반올림 함수를 호출"
     expect(route.issueKey).toBe('ROUTE:/billing');
     expect(file.issueKey).toBe('FILE:src/calc.ts');
     expect([route, file, parse('')].some(hasIssue)).toBe(false);
-    expect(hasIssue(parse('page: "/billing"\nissue: "ISSUE-900 · 합계 반올림 통일"\n'))).toBe(true);
+    expect(
+      hasIssue(
+        parse('page: "/billing"\nissue: "ISSUE-900 · 합계 반올림 통일"\n'),
+      ),
+    ).toBe(true);
   });
 });

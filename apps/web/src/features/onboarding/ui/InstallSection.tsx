@@ -23,8 +23,14 @@ const MAX_PINS = 24;
 const STEPS = [
   { title: '압축 풀기', detail: 'pinproof-<버전>.zip 을 지우지 않을 폴더에' },
   { title: '개발자 모드 켜기', detail: 'chrome://extensions' },
-  { title: '압축해제된 확장 프로그램 로드', detail: 'manifest.json 이 있는 폴더 고르기' },
-  { title: '프로젝트 폴더 연결', detail: `개발 화면에서 ${BRAND} 아이콘 누르기` },
+  {
+    title: '압축해제된 확장 프로그램 로드',
+    detail: 'manifest.json 이 있는 폴더 고르기',
+  },
+  {
+    title: '프로젝트 폴더 연결',
+    detail: `개발 화면에서 ${BRAND} 아이콘 누르기`,
+  },
 ];
 
 export function InstallSection() {
@@ -61,12 +67,12 @@ export function InstallSection() {
 
   return (
     // 누른 자리에 핀이 꽂히는 장식. 기능이 아니므로 키보드 조작은 따로 두지 않는다
-    <section className="start" id="start" ref={ref} onClick={dropPin}>
-      <div className="drops" aria-hidden="true">
+    <section className='start' id='start' ref={ref} onClick={dropPin}>
+      <div className='drops' aria-hidden='true'>
         {pins.map((pin) => (
           <div
             key={pin.id}
-            className="dp"
+            className='dp'
             style={{
               left: pin.left,
               top: pin.top,
@@ -78,12 +84,12 @@ export function InstallSection() {
           </div>
         ))}
       </div>
-      <div className="wrap">
+      <div className='wrap'>
         <h2>이제 내 화면에 꽂아 보세요</h2>
-        <a className="btn big" href={LINKS.latestRelease}>
+        <a className='btn big' href={LINKS.latestRelease}>
           최신 버전 내려받기
         </a>
-        <ol className="steps">
+        <ol className='steps'>
           {STEPS.map((step) => (
             <li key={step.title}>
               <b>{step.title}</b>
@@ -91,7 +97,7 @@ export function InstallSection() {
             </li>
           ))}
         </ol>
-        <a className="guide" href={LINKS.installGuide}>
+        <a className='guide' href={LINKS.installGuide}>
           소스 빌드와 에이전트 연결 안내
         </a>
       </div>

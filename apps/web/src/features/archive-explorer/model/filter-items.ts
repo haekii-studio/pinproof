@@ -65,7 +65,10 @@ export function dateOf(item: ArchiveEntry): string | null {
   return item.created?.match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? null;
 }
 
-export function filterItems(items: ArchiveEntry[], filters: ItemFilters): ArchiveEntry[] {
+export function filterItems(
+  items: ArchiveEntry[],
+  filters: ItemFilters,
+): ArchiveEntry[] {
   const query = filters.query.trim().toLowerCase();
   return items.filter((item) => {
     if (filters.source === 'local' && !item.local) return false;
@@ -93,7 +96,12 @@ export function filterItems(items: ArchiveEntry[], filters: ItemFilters): Archiv
       item.issueReason,
       item.projectName,
       item.resultMarkdown,
-      ...item.handoffs.flatMap((h) => [h.memo, h.target?.text, h.previousRejection?.memo, h.agent]),
+      ...item.handoffs.flatMap((h) => [
+        h.memo,
+        h.target?.text,
+        h.previousRejection?.memo,
+        h.agent,
+      ]),
     ]
       .join(' ')
       .toLowerCase()

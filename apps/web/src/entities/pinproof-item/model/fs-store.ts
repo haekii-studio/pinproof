@@ -44,7 +44,9 @@ export async function findStoredProject(
   return undefined;
 }
 
-export async function saveStoredProject(entry: StoredProjectHandle): Promise<void> {
+export async function saveStoredProject(
+  entry: StoredProjectHandle,
+): Promise<void> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -73,8 +75,12 @@ export async function ensureReadWritePermission(
   interactive: boolean,
 ): Promise<boolean> {
   const permHandle = handle as FileSystemDirectoryHandle & {
-    queryPermission?: (desc: { mode: 'read' | 'readwrite' }) => Promise<PermissionState>;
-    requestPermission?: (desc: { mode: 'read' | 'readwrite' }) => Promise<PermissionState>;
+    queryPermission?: (desc: {
+      mode: 'read' | 'readwrite';
+    }) => Promise<PermissionState>;
+    requestPermission?: (desc: {
+      mode: 'read' | 'readwrite';
+    }) => Promise<PermissionState>;
   };
   if (typeof permHandle.queryPermission === 'function') {
     const current = await permHandle.queryPermission({ mode: 'readwrite' });

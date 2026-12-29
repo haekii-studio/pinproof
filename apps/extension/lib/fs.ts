@@ -22,7 +22,21 @@ import {
   renderRecord,
   assetPath,
 } from './markdown';
-import { BugRecord, DEFAULT_CATEGORY, normalizeCategory, Item, ItemEditField, ItemSummary, RecordSummary, PROJECT_ID_FILE, REQUESTS_DIR, RUNNER_DIR, RunnerRequest, RunnerStatus, STATUS_FILE } from './types';
+import {
+  BugRecord,
+  DEFAULT_CATEGORY,
+  normalizeCategory,
+  Item,
+  ItemEditField,
+  ItemSummary,
+  RecordSummary,
+  PROJECT_ID_FILE,
+  REQUESTS_DIR,
+  RUNNER_DIR,
+  RunnerRequest,
+  RunnerStatus,
+  STATUS_FILE,
+} from './types';
 
 const NOTES_DIR = '.pinproof';
 const ARCHIVE_DIR = 'archive';
@@ -33,7 +47,10 @@ const LEGACY_COMMAND = 'bugnotes.md';
 
 type Dir = FileSystemDirectoryHandle;
 
-export async function ensurePermission(root: Dir, request: boolean): Promise<boolean> {
+export async function ensurePermission(
+  root: Dir,
+  request: boolean,
+): Promise<boolean> {
   const opts = { mode: 'readwrite' } as const;
   // @ts-expect-error queryPermission/requestPermission은 아직 lib.dom 타입에 없음
   if ((await root.queryPermission(opts)) === 'granted') return true;
@@ -42,7 +59,11 @@ export async function ensurePermission(root: Dir, request: boolean): Promise<boo
   return (await root.requestPermission(opts)) === 'granted';
 }
 
-async function getDir(parent: Dir, path: string[], create: boolean): Promise<Dir | null> {
+async function getDir(
+  parent: Dir,
+  path: string[],
+  create: boolean,
+): Promise<Dir | null> {
   let dir = parent;
   for (const name of path) {
     try {
@@ -60,19 +81,31 @@ async function readText(dir: Dir, name: string): Promise<string | null> {
     const fh = await dir.getFileHandle(name);
     return await (await fh.getFile()).text();
   } catch (e) {
-    if ((e as DOMException).name === 'NotFoundError' || (e as DOMException).name === 'TypeMismatchError') return null;
+    if (
+      (e as DOMException).name === 'NotFoundError' ||
+      (e as DOMException).name === 'TypeMismatchError'
+    )
+      return null;
     throw e;
   }
 }
 
-async function writeFile(dir: Dir, name: string, data: string | Blob): Promise<void> {
+async function writeFile(
+  dir: Dir,
+  name: string,
+  data: string | Blob,
+): Promise<void> {
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable();
   await w.write(data);
   await w.close();
 }
 
-async function exists(dir: Dir, name: string, kind: 'file' | 'directory'): Promise<boolean> {
+async function exists(
+  dir: Dir,
+  name: string,
+  kind: 'file' | 'directory',
+): Promise<boolean> {
   try {
     if (kind === 'file') await dir.getFileHandle(name);
     else await dir.getDirectoryHandle(name);
@@ -113,7 +146,11 @@ export interface SetupPlan {
 /** 폴더 연결 시 생성·수정할 파일 목록(동의 다이얼로그용) */
 export async function planSetup(root: Dir): Promise<SetupPlan> {
   const notes = await getDir(root, [NOTES_DIR], false);
-  const git = (await exists(root, '.git', 'directory')) ? 'repo' : (await exists(root, '.git', 'file')) ? 'worktree' : 'none';
+  const git = (await exists(root, '.git', 'directory'))
+    ? 'repo'
+    : (await exists(root, '.git', 'file'))
+      ? 'worktree'
+      : 'none';
   return {
     workflow: !notes || !(await exists(notes, 'WORKFLOW.md', 'file')),
     exclude: git === 'repo' && appendExclude(await readExclude(root)) !== null,
@@ -126,7 +163,8 @@ export async function applySetup(root: Dir): Promise<void> {
   if (await exists(root, LEGACY_DIR, 'directory')) await migrateLegacy(root);
   const notes = (await getDir(root, [NOTES_DIR], true))!;
   // 이미 있으면 덮어쓰지 않는다(교체는 패널의 [업데이트] 버튼으로만)
-  if (!(await exists(notes, 'WORKFLOW.md', 'file'))) await writeFile(notes, 'WORKFLOW.md', WORKFLOW_MD);
+  if (!(await exists(notes, 'WORKFLOW.md', 'file')))
+    await writeFile(notes, 'WORKFLOW.md', WORKFLOW_MD);
   await ensureExclude(root);
 }
 
@@ -142,7 +180,12 @@ async function readExclude(root: Dir): Promise<string | null> {
 async function ensureExclude(root: Dir): Promise<void> {
   if (!(await exists(root, '.git', 'directory'))) return;
   const next = appendExclude(await readExclude(root));
-  if (next !== null) await writeFile((await getDir(root, ['.git', 'info'], true))!, 'exclude', next);
+  if (next !== null)
+    await writeFile(
+      (await getDir(root, ['.git', 'info'], true))!,
+      'exclude',
+      next,
+    );
 }
 
 async function listEntries(dir: Dir): Promise<[string, FileSystemHandle][]> {
@@ -152,14 +195,28 @@ async function listEntries(dir: Dir): Promise<[string, FileSystemHandle][]> {
 }
 
 /** src 아래를 dst로 복사한다. 이미 있는 파일은 덮어쓰지 않고, skip이 true인 경로는 건너뛴다 */
-async function copyTree(src: Dir, dst: Dir, skip: (path: string) => boolean, prefix = ''): Promise<void> {
+async function copyTree(
+  src: Dir,
+  dst: Dir,
+  skip: (path: string) => boolean,
+  prefix = '',
+): Promise<void> {
   for (const [name, handle] of await listEntries(src)) {
     const path = prefix + name;
     if (skip(path)) continue;
     if (handle.kind === 'directory') {
-      await copyTree(handle as Dir, await dst.getDirectoryHandle(name, { create: true }), skip, `${path}/`);
+      await copyTree(
+        handle as Dir,
+        await dst.getDirectoryHandle(name, { create: true }),
+        skip,
+        `${path}/`,
+      );
     } else if (!(await exists(dst, name, 'file'))) {
-      await writeFile(dst, name, await (handle as FileSystemFileHandle).getFile());
+      await writeFile(
+        dst,
+        name,
+        await (handle as FileSystemFileHandle).getFile(),
+      );
     }
   }
 }
@@ -184,13 +241,17 @@ export async function migrateLegacy(root: Dir): Promise<{ skipped: number[] }> {
   // .pinproof/ 쪽에 이미 있는 기록 번호 → 경로(보관함 포함)
   const taken = new Map<number, string>();
   for (const sub of ['', `${ARCHIVE_DIR}/`]) {
-    for (const name of await listNames(sub ? await getDir(notes, [ARCHIVE_DIR], false) : notes)) {
+    for (const name of await listNames(
+      sub ? await getDir(notes, [ARCHIVE_DIR], false) : notes,
+    )) {
       const id = idFromFileName(name);
       if (id !== null) taken.set(id, sub + name);
     }
   }
   for (const sub of ['', `${ARCHIVE_DIR}/`]) {
-    for (const name of await listNames(sub ? await getDir(legacy, [ARCHIVE_DIR], false) : legacy)) {
+    for (const name of await listNames(
+      sub ? await getDir(legacy, [ARCHIVE_DIR], false) : legacy,
+    )) {
       const id = idFromFileName(name);
       const at = id === null ? undefined : taken.get(id);
       if (id !== null && at && at !== sub + name) {
@@ -201,14 +262,17 @@ export async function migrateLegacy(root: Dir): Promise<{ skipped: number[] }> {
     }
   }
   await copyTree(legacy, notes, (p) => skipPaths.has(p));
-  if (!(await exists(notes, 'WORKFLOW.md', 'file'))) await writeFile(notes, 'WORKFLOW.md', WORKFLOW_MD);
+  if (!(await exists(notes, 'WORKFLOW.md', 'file')))
+    await writeFile(notes, 'WORKFLOW.md', WORKFLOW_MD);
 
   const commands = await getDir(root, ['.claude', 'commands'], false);
   const oldCommand = commands && (await readText(commands, LEGACY_COMMAND));
-  if (oldCommand?.includes('.bugnotes/WORKFLOW.md')) await commands!.removeEntry(LEGACY_COMMAND);
+  if (oldCommand?.includes('.bugnotes/WORKFLOW.md'))
+    await commands!.removeEntry(LEGACY_COMMAND);
   await ensureExclude(root);
 
-  if (skipped.length === 0) await root.removeEntry(LEGACY_DIR, { recursive: true });
+  if (skipped.length === 0)
+    await root.removeEntry(LEGACY_DIR, { recursive: true });
   return { skipped };
 }
 
@@ -218,12 +282,16 @@ export interface WorkflowStatus {
 }
 
 /** 프로젝트의 WORKFLOW.md가 익스텐션보다 낮은 버전이면 상태를, 최신이거나 없으면 null */
-export async function workflowStatus(root: Dir): Promise<WorkflowStatus | null> {
+export async function workflowStatus(
+  root: Dir,
+): Promise<WorkflowStatus | null> {
   const notes = await getDir(root, [NOTES_DIR], false);
   const text = notes ? await readText(notes, 'WORKFLOW.md') : null;
   if (text === null) return null;
   const current = workflowVersionOf(text);
-  return current < WORKFLOW_VERSION ? { current, latest: WORKFLOW_VERSION } : null;
+  return current < WORKFLOW_VERSION
+    ? { current, latest: WORKFLOW_VERSION }
+    : null;
 }
 
 export async function updateWorkflow(root: Dir): Promise<void> {
@@ -254,7 +322,10 @@ export async function nextRecordId(root: Dir): Promise<number> {
   const notes = await getDir(root, [NOTES_DIR], false);
   const archive = notes ? await getDir(notes, [ARCHIVE_DIR], false) : null;
   let max = 0;
-  for (const name of [...(await listNames(notes)), ...(await listNames(archive))]) {
+  for (const name of [
+    ...(await listNames(notes)),
+    ...(await listNames(archive)),
+  ]) {
     const id = idFromFileName(name);
     if (id !== null && id > max) max = id;
   }
@@ -278,7 +349,11 @@ let queue: Promise<unknown> = Promise.resolve();
 /** 창마다 열린 패널은 문서가 달라 queue 를 나눠 갖지 못한다. 같은 확장 안의 문서끼리는 잠금으로 차례를 지킨다 */
 const FILE_LOCK = 'pinproof-files';
 function serial<T>(task: () => Promise<T>): Promise<T> {
-  const run = queue.then(() => (navigator.locks ? (navigator.locks.request(FILE_LOCK, task) as Promise<T>) : task()));
+  const run = queue.then(() =>
+    navigator.locks
+      ? (navigator.locks.request(FILE_LOCK, task) as Promise<T>)
+      : task(),
+  );
   queue = run.catch(() => {});
   return run;
 }
@@ -307,10 +382,15 @@ async function writeRecordNow(root: Dir, record: BugRecord): Promise<string> {
   }
   // 삭제되거나 문자가 바뀐 증거의 스크린샷 정리 (임시 파일 등 다른 파일은 건드리지 않는다)
   for (const name of await listNames(assets)) {
-    if (SCREENSHOT_NAME.test(name) && !keep.has(name)) await assets!.removeEntry(name);
+    if (SCREENSHOT_NAME.test(name) && !keep.has(name))
+      await assets!.removeEntry(name);
   }
 
-  await writeFile(notes, fileName, mergeWithExisting(renderRecord(record), existing));
+  await writeFile(
+    notes,
+    fileName,
+    mergeWithExisting(renderRecord(record), existing),
+  );
   if (oldName && oldName !== fileName) await notes.removeEntry(oldName);
   return fileName;
 }
@@ -321,7 +401,11 @@ async function moveFile(from: Dir, to: Dir, name: string): Promise<void> {
   await from.removeEntry(name);
 }
 
-async function moveAssets(fromNotes: Dir, toNotes: Dir, id: number): Promise<void> {
+async function moveAssets(
+  fromNotes: Dir,
+  toNotes: Dir,
+  id: number,
+): Promise<void> {
   const src = await getDir(fromNotes, [ASSETS_DIR, padId(id)], false);
   if (!src) return;
   const dst = (await getDir(toNotes, [ASSETS_DIR, padId(id)], true))!;
@@ -331,11 +415,19 @@ async function moveAssets(fromNotes: Dir, toNotes: Dir, id: number): Promise<voi
 }
 
 /** 보관: md와 assets/<id>를 archive/로 옮긴다(삭제하지 않음). restore=true면 되돌린다. */
-export function archiveRecord(root: Dir, id: number, restore = false): Promise<void> {
+export function archiveRecord(
+  root: Dir,
+  id: number,
+  restore = false,
+): Promise<void> {
   return serial(() => archiveRecordNow(root, id, restore));
 }
 
-async function archiveRecordNow(root: Dir, id: number, restore: boolean): Promise<void> {
+async function archiveRecordNow(
+  root: Dir,
+  id: number,
+  restore: boolean,
+): Promise<void> {
   const notes = (await getDir(root, [NOTES_DIR], true))!;
   const archive = (await getDir(notes, [ARCHIVE_DIR], true))!;
   const [from, to] = restore ? [archive, notes] : [notes, archive];
@@ -346,13 +438,22 @@ async function archiveRecordNow(root: Dir, id: number, restore: boolean): Promis
 }
 
 /** 기록 삭제: md와 assets/<id>를 지운다(보관함에 있으면 보관함에서). 되돌릴 수 없다 */
-export function deleteRecord(root: Dir, id: number, archived: boolean): Promise<void> {
+export function deleteRecord(
+  root: Dir,
+  id: number,
+  archived: boolean,
+): Promise<void> {
   return serial(() => deleteRecordNow(root, id, archived));
 }
 
-async function deleteRecordNow(root: Dir, id: number, archived: boolean): Promise<void> {
+async function deleteRecordNow(
+  root: Dir,
+  id: number,
+  archived: boolean,
+): Promise<void> {
   const notes = await getDir(root, [NOTES_DIR], false);
-  const dir = notes && (archived ? await getDir(notes, [ARCHIVE_DIR], false) : notes);
+  const dir =
+    notes && (archived ? await getDir(notes, [ARCHIVE_DIR], false) : notes);
   if (!dir) throw new Error(`#${padId(id)} 파일을 찾을 수 없습니다.`);
   const name = await findFileForId(dir, id);
   if (!name) throw new Error(`#${padId(id)} 파일을 찾을 수 없습니다.`);
@@ -367,8 +468,15 @@ async function deleteRecordNow(root: Dir, id: number, archived: boolean): Promis
   }
 }
 
-export async function readRecordText(root: Dir, summary: RecordSummary): Promise<string | null> {
-  const dir = await getDir(root, summary.archived ? [NOTES_DIR, ARCHIVE_DIR] : [NOTES_DIR], false);
+export async function readRecordText(
+  root: Dir,
+  summary: RecordSummary,
+): Promise<string | null> {
+  const dir = await getDir(
+    root,
+    summary.archived ? [NOTES_DIR, ARCHIVE_DIR] : [NOTES_DIR],
+    false,
+  );
   return dir ? readText(dir, summary.fileName) : null;
 }
 
@@ -377,15 +485,28 @@ export async function readRecordText(root: Dir, summary: RecordSummary): Promise
 const ITEMS_DIR = 'items';
 const CATEGORIES_FILE = 'categories.json';
 
-async function itemsDir(root: Dir, archived: boolean, create: boolean): Promise<Dir | null> {
-  return getDir(root, archived ? [NOTES_DIR, ITEMS_DIR, ARCHIVE_DIR] : [NOTES_DIR, ITEMS_DIR], create);
+async function itemsDir(
+  root: Dir,
+  archived: boolean,
+  create: boolean,
+): Promise<Dir | null> {
+  return getDir(
+    root,
+    archived ? [NOTES_DIR, ITEMS_DIR, ARCHIVE_DIR] : [NOTES_DIR, ITEMS_DIR],
+    create,
+  );
 }
 
 /**
  * 항목을 md + 스크린샷으로 쓴다. 처리 기록 섹션은 보존한다.
  * 이미 있는 파일의 status 와 reviewed 는 그대로 둔다(에이전트와 패널의 검수가 파일에서 바꾼다. 편집용 원본의 값은 낡았을 수 있다).
  */
-export function writeItem(root: Dir, item: Item, create = false, fields?: ItemEditField[]): Promise<ItemSummary> {
+export function writeItem(
+  root: Dir,
+  item: Item,
+  create = false,
+  fields?: ItemEditField[],
+): Promise<ItemSummary> {
   return serial(async () => {
     let dir = await itemsDir(root, false, create);
     const name = itemFileName(item.id);
@@ -396,21 +517,35 @@ export function writeItem(root: Dir, item: Item, create = false, fields?: ItemEd
       dir = archive;
       existing = archived;
     }
-    if (!dir || (!create && existing === null)) throw new Error(`항목 #${padId(item.id)} 파일을 찾을 수 없습니다.`);
+    if (!dir || (!create && existing === null))
+      throw new Error(`항목 #${padId(item.id)} 파일을 찾을 수 없습니다.`);
     if (create && existing?.trim()) {
       const header = existing.slice(0, existing.indexOf('\n---', 4));
-      const owned = header.split('\n').includes(`uid: ${JSON.stringify(item.evidence.uid)}`);
-      const summary = owned && parseItemSummary(existing, name, archived !== null);
-      if (!summary) throw new Error(`항목 #${padId(item.id)} 번호가 이미 사용 중입니다.`);
+      const owned = header
+        .split('\n')
+        .includes(`uid: ${JSON.stringify(item.evidence.uid)}`);
+      const summary =
+        owned && parseItemSummary(existing, name, archived !== null);
+      if (!summary)
+        throw new Error(`항목 #${padId(item.id)} 번호가 이미 사용 중입니다.`);
       return summary;
     }
-    const summary = existing && parseItemSummary(existing, name, archived !== null);
-    const edited = !create && fields && summary ? {
-      ...item,
-      category: fields.includes('category') ? item.category : summary.category,
-      sent: fields.includes('sent') ? item.sent : summary.sent,
-      evidence: { ...item.evidence, note: fields.includes('note') ? item.evidence.note : summary.note },
-    } : item;
+    const summary =
+      existing && parseItemSummary(existing, name, archived !== null);
+    const edited =
+      !create && fields && summary
+        ? {
+            ...item,
+            category: fields.includes('category')
+              ? item.category
+              : summary.category,
+            sent: fields.includes('sent') ? item.sent : summary.sent,
+            evidence: {
+              ...item.evidence,
+              note: fields.includes('note') ? item.evidence.note : summary.note,
+            },
+          }
+        : item;
     const keep = {
       ...edited,
       status: existing ? statusOf(existing) : edited.status,
@@ -418,16 +553,24 @@ export function writeItem(root: Dir, item: Item, create = false, fields?: ItemEd
     };
     const assets = (await getDir(dir, [ASSETS_DIR], true))!;
     const shot = `${padId(item.id)}.png`;
-    if (item.evidence.screenshot) await writeFile(assets, shot, dataUrlToBlob(item.evidence.screenshot));
+    if (item.evidence.screenshot)
+      await writeFile(assets, shot, dataUrlToBlob(item.evidence.screenshot));
     else if (await exists(assets, shot, 'file')) await assets.removeEntry(shot);
-    const rendered = renderItem(keep).replace(/^---\n/, () => `---\nuid: ${JSON.stringify(item.evidence.uid)}\n`);
+    const rendered = renderItem(keep).replace(
+      /^---\n/,
+      () => `---\nuid: ${JSON.stringify(item.evidence.uid)}\n`,
+    );
     const text = mergeWithExisting(rendered, existing);
     await writeFile(dir, name, text);
     return parseItemSummary(text, name, archived !== null)!;
   });
 }
 
-export function renameItemCategory(root: Dir, from: string, to: string): Promise<ItemSummary[]> {
+export function renameItemCategory(
+  root: Dir,
+  from: string,
+  to: string,
+): Promise<ItemSummary[]> {
   return serial(async () => {
     const changed: ItemSummary[] = [];
     for (const archived of [false, true]) {
@@ -437,7 +580,11 @@ export function renameItemCategory(root: Dir, from: string, to: string): Promise
         const text = await readText(dir!, name);
         const summary = text && parseItemSummary(text, name, archived);
         if (!summary || summary.category !== from) continue;
-        const next = text!.replace(/^(---\n[\s\S]*?)^category:.*$/m, (_match, prefix) => `${prefix}category: ${JSON.stringify(to)}`)
+        const next = text!
+          .replace(
+            /^(---\n[\s\S]*?)^category:.*$/m,
+            (_match, prefix) => `${prefix}category: ${JSON.stringify(to)}`,
+          )
           .replace(/^# #\d+ · .*$/m, () => `# #${padId(summary.id)} · ${to}`);
         await writeFile(dir!, name, next);
         changed.push({ ...summary, category: to });
@@ -462,19 +609,34 @@ export async function listItems(root: Dir): Promise<ItemSummary[]> {
 }
 
 /** 항목의 그림: 담을 때 찍은 화면과, 예전 버전이 검수할 때 다시 찍은 화면(있으면 함께 옮기고 지운다) */
-const itemShots = (id: number) => [itemAssetPath(id), itemAfterAssetPath(id)].map((path) => path.slice(ASSETS_DIR.length + 1));
+const itemShots = (id: number) =>
+  [itemAssetPath(id), itemAfterAssetPath(id)].map((path) =>
+    path.slice(ASSETS_DIR.length + 1),
+  );
 
 /** md 를 text 로 옮겨 쓰고 그림도 함께 옮긴다. 원래 파일은 새 자리에 모두 쓴 뒤에 지운다 */
-async function relocateItem(root: Dir, id: number, toArchive: boolean, text: string): Promise<void> {
+async function relocateItem(
+  root: Dir,
+  id: number,
+  toArchive: boolean,
+  text: string,
+): Promise<void> {
   const from = (await itemsDir(root, !toArchive, true))!;
   const to = (await itemsDir(root, toArchive, true))!;
   const name = itemFileName(id);
-  if (await exists(to, name, 'file')) throw new Error(`항목 #${padId(id)} 파일이 ${toArchive ? '보관함' : '대기 목록'}에 이미 있습니다.`);
+  if (await exists(to, name, 'file'))
+    throw new Error(
+      `항목 #${padId(id)} 파일이 ${toArchive ? '보관함' : '대기 목록'}에 이미 있습니다.`,
+    );
   const fromAssets = await getDir(from, [ASSETS_DIR], false);
   const shots: string[] = [];
   for (const shot of itemShots(id)) {
     if (!fromAssets || !(await exists(fromAssets, shot, 'file'))) continue;
-    await writeFile((await getDir(to, [ASSETS_DIR], true))!, shot, await (await fromAssets.getFileHandle(shot)).getFile());
+    await writeFile(
+      (await getDir(to, [ASSETS_DIR], true))!,
+      shot,
+      await (await fromAssets.getFileHandle(shot)).getFile(),
+    );
     shots.push(shot);
   }
   await writeFile(to, name, text);
@@ -482,7 +644,11 @@ async function relocateItem(root: Dir, id: number, toArchive: boolean, text: str
   for (const shot of shots) await fromAssets!.removeEntry(shot);
 }
 
-async function readItemNow(root: Dir, id: number, archived: boolean): Promise<string> {
+async function readItemNow(
+  root: Dir,
+  id: number,
+  archived: boolean,
+): Promise<string> {
   const dir = await itemsDir(root, archived, false);
   const text = dir && (await readText(dir, itemFileName(id)));
   if (!text) throw new Error(`항목 #${padId(id)} 파일을 찾을 수 없습니다.`);
@@ -490,15 +656,28 @@ async function readItemNow(root: Dir, id: number, archived: boolean): Promise<st
 }
 
 /** 보관(archived=true)·되돌리기(false): md 와 스크린샷을 옮긴다. 되돌리면 상태를 대기로 */
-export function moveItem(root: Dir, id: number, toArchive: boolean): Promise<void> {
+export function moveItem(
+  root: Dir,
+  id: number,
+  toArchive: boolean,
+): Promise<void> {
   return serial(async () => {
     const text = await readItemNow(root, id, !toArchive);
-    await relocateItem(root, id, toArchive, toArchive ? text : withField(withStatus(text, '대기'), 'reviewed'));
+    await relocateItem(
+      root,
+      id,
+      toArchive,
+      toArchive ? text : withField(withStatus(text, '대기'), 'reviewed'),
+    );
   });
 }
 
 /** 항목 삭제(되돌릴 수 없음): md 와 스크린샷 */
-export function deleteItem(root: Dir, id: number, archived: boolean): Promise<void> {
+export function deleteItem(
+  root: Dir,
+  id: number,
+  archived: boolean,
+): Promise<void> {
   return serial(async () => {
     const dir = await itemsDir(root, archived, false);
     if (!dir) return;
@@ -506,7 +685,8 @@ export function deleteItem(root: Dir, id: number, archived: boolean): Promise<vo
     if (await exists(dir, name, 'file')) await dir.removeEntry(name);
     const assets = await getDir(dir, [ASSETS_DIR], false);
     for (const shot of itemShots(id)) {
-      if (assets && (await exists(assets, shot, 'file'))) await assets.removeEntry(shot);
+      if (assets && (await exists(assets, shot, 'file')))
+        await assets.removeEntry(shot);
     }
   });
 }
@@ -514,13 +694,19 @@ export function deleteItem(root: Dir, id: number, archived: boolean): Promise<vo
 // ---------- 검수 ----------
 
 /** 항목 md 전문과 담을 때 찍은 화면. 파일이 없으면 null */
-export async function readItemFiles(root: Dir, id: number): Promise<{ text: string; before: Blob | null } | null> {
+export async function readItemFiles(
+  root: Dir,
+  id: number,
+): Promise<{ text: string; before: Blob | null } | null> {
   const dir = await itemsDir(root, false, false);
   const text = dir && (await readText(dir, itemFileName(id)));
   if (!text) return null;
   const assets = await getDir(dir, [ASSETS_DIR], false);
   const shot = itemShots(id)[0];
-  const before = assets && (await exists(assets, shot, 'file')) ? await (await assets.getFileHandle(shot)).getFile() : null;
+  const before =
+    assets && (await exists(assets, shot, 'file'))
+      ? await (await assets.getFileHandle(shot)).getFile()
+      : null;
   return { text, before };
 }
 
@@ -536,11 +722,23 @@ export interface ItemChange {
  * 검수 대기 항목의 md 를 next 로 바꾸고, archive 면 보관함으로 옮긴다.
  * seen 은 화면에 보여 준 전문이다. 그 사이 에이전트가 파일을 고쳤으면 아무것도 쓰지 않고 실패한다.
  */
-export function changeItem(root: Dir, id: number, seen: string, next: string, archive: boolean): Promise<ItemChange> {
+export function changeItem(
+  root: Dir,
+  id: number,
+  seen: string,
+  next: string,
+  archive: boolean,
+): Promise<ItemChange> {
   return serial(async () => {
-    if ((await readItemNow(root, id, false)) !== seen) throw new Error(`항목 #${padId(id)} 파일이 그 사이 바뀌었습니다.`);
+    if ((await readItemNow(root, id, false)) !== seen)
+      throw new Error(`항목 #${padId(id)} 파일이 그 사이 바뀌었습니다.`);
     if (archive) await relocateItem(root, id, true, next);
-    else await writeFile((await itemsDir(root, false, true))!, itemFileName(id), next);
+    else
+      await writeFile(
+        (await itemsDir(root, false, true))!,
+        itemFileName(id),
+        next,
+      );
     return { id, before: seen, after: next, archived: archive };
   });
 }
@@ -548,9 +746,18 @@ export function changeItem(root: Dir, id: number, seen: string, next: string, ar
 /** changeItem 을 되돌린다. 그 뒤에 파일이 또 바뀌었으면 실패한다 */
 export function undoItemChange(root: Dir, change: ItemChange): Promise<void> {
   return serial(async () => {
-    if ((await readItemNow(root, change.id, change.archived)) !== change.after) throw new Error(`항목 #${padId(change.id)} 파일이 그 사이 바뀌어 되돌리지 않았습니다.`);
-    if (change.archived) await relocateItem(root, change.id, false, change.before);
-    else await writeFile((await itemsDir(root, false, true))!, itemFileName(change.id), change.before);
+    if ((await readItemNow(root, change.id, change.archived)) !== change.after)
+      throw new Error(
+        `항목 #${padId(change.id)} 파일이 그 사이 바뀌어 되돌리지 않았습니다.`,
+      );
+    if (change.archived)
+      await relocateItem(root, change.id, false, change.before);
+    else
+      await writeFile(
+        (await itemsDir(root, false, true))!,
+        itemFileName(change.id),
+        change.before,
+      );
   });
 }
 
@@ -573,25 +780,40 @@ export async function readCategories(root: Dir): Promise<string[]> {
   try {
     const text = notes ? await readText(notes, CATEGORIES_FILE) : null;
     const parsed = text ? JSON.parse(text) : [];
-    if (Array.isArray(parsed)) list = parsed.filter((c): c is string => typeof c === 'string' && c.trim() !== '').map(normalizeCategory);
+    if (Array.isArray(parsed))
+      list = parsed
+        .filter((c): c is string => typeof c === 'string' && c.trim() !== '')
+        .map(normalizeCategory);
   } catch {
     /* 사람이 고치다 깨진 파일이면 기본값으로 */
   }
-  return [DEFAULT_CATEGORY, ...list.filter((c) => c !== DEFAULT_CATEGORY)].filter((c, i, a) => a.indexOf(c) === i);
+  return [
+    DEFAULT_CATEGORY,
+    ...list.filter((c) => c !== DEFAULT_CATEGORY),
+  ].filter((c, i, a) => a.indexOf(c) === i);
 }
 
 export function writeCategories(root: Dir, list: string[]): Promise<void> {
   return serial(async () => {
     const notes = (await getDir(root, [NOTES_DIR], true))!;
-    const clean = [DEFAULT_CATEGORY, ...list.filter((c) => c.trim() && c !== DEFAULT_CATEGORY)];
-    await writeFile(notes, CATEGORIES_FILE, `${JSON.stringify(clean, null, 2)}\n`);
+    const clean = [
+      DEFAULT_CATEGORY,
+      ...list.filter((c) => c.trim() && c !== DEFAULT_CATEGORY),
+    ];
+    await writeFile(
+      notes,
+      CATEGORIES_FILE,
+      `${JSON.stringify(clean, null, 2)}\n`,
+    );
   });
 }
 
 // ---------- 러너(apps/runner) ----------
 
 /** 러너의 연결 표시. 없거나 깨졌으면 null */
-export async function readRunnerStatus(root: Dir): Promise<RunnerStatus | null> {
+export async function readRunnerStatus(
+  root: Dir,
+): Promise<RunnerStatus | null> {
   const dir = await getDir(root, [NOTES_DIR, RUNNER_DIR], false);
   const text = dir ? await readText(dir, STATUS_FILE) : null;
   if (!text) return null;
@@ -615,15 +837,26 @@ export function ensureProjectId(root: Dir): Promise<string> {
 }
 
 /** 러너에게 보낼 요청을 만든다. 이후 상태는 러너가 같은 파일에 고친다 */
-export function writeRunnerRequest(root: Dir, request: RunnerRequest): Promise<void> {
+export function writeRunnerRequest(
+  root: Dir,
+  request: RunnerRequest,
+): Promise<void> {
   return serial(async () => {
     const dir = (await getDir(root, [NOTES_DIR, REQUESTS_DIR], true))!;
-    await writeFile(dir, `${request.id}.json`, `${JSON.stringify(request, null, 2)}\n`);
+    await writeFile(
+      dir,
+      `${request.id}.json`,
+      `${JSON.stringify(request, null, 2)}\n`,
+    );
   });
 }
 
 /** 요청의 실행 로그(.pinproof/ 기준 경로, 러너가 요청에 적음). 길면 끝부분 maxBytes 만 */
-export async function readRunnerLog(root: Dir, rel: string | undefined, maxBytes = 512 * 1024): Promise<string> {
+export async function readRunnerLog(
+  root: Dir,
+  rel: string | undefined,
+  maxBytes = 512 * 1024,
+): Promise<string> {
   const m = rel ? /^runner\/logs\/([\w-]+\.log)$/.exec(rel) : null;
   if (!m) return '';
   const dir = await getDir(root, [NOTES_DIR, RUNNER_DIR, 'logs'], false);
@@ -640,7 +873,10 @@ export async function readRunnerLog(root: Dir, rel: string | undefined, maxBytes
 }
 
 /** 요청 목록(최근 것부터 limit 개) */
-export async function listRunnerRequests(root: Dir, limit = 20): Promise<RunnerRequest[]> {
+export async function listRunnerRequests(
+  root: Dir,
+  limit = 20,
+): Promise<RunnerRequest[]> {
   const dir = await getDir(root, [NOTES_DIR, REQUESTS_DIR], false);
   if (!dir) return [];
   const names = (await listNames(dir)).filter((name) => name.endsWith('.json'));

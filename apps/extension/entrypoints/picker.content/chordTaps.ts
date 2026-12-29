@@ -3,7 +3,10 @@ const TAP_MS = 400;
 /** 두 번 사이의 간격 */
 const BETWEEN_MS = 500;
 
-type Key = Pick<KeyboardEvent, 'key' | 'timeStamp' | 'repeat' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>;
+type Key = Pick<
+  KeyboardEvent,
+  'key' | 'timeStamp' | 'repeat' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'
+>;
 
 const isPart = (key: string) => key === 'Control' || key === 'Alt';
 

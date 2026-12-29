@@ -1,4 +1,9 @@
-import { appendResult, findResultHeading, withField, withStatus } from './markdown';
+import {
+  appendResult,
+  findResultHeading,
+  withField,
+  withStatus,
+} from './markdown';
 import { nowStamp } from './stamp';
 
 /** md 에 적힌 증거 uid(없으면 빈 값) */
@@ -27,19 +32,34 @@ export function fixPlaceOf(text: string): FixPlace | null {
   const lines = [...text.slice(at).matchAll(/^- 수정 위치: (.+)$/gm)];
   const value = lines.at(-1)?.[1].trim();
   if (!value || value === '없음') return null;
-  const [branch = '', commit = '', ...rest] = value.split(' · ').map((s) => s.trim());
+  const [branch = '', commit = '', ...rest] = value
+    .split(' · ')
+    .map((s) => s.trim());
   const folder = rest.join(' · ');
   return branch ? { branch, commit, folder } : null;
 }
 
 /** 수정 위치를 짧게: 브랜치, 메인 워크트리가 아니면 워크트리 폴더 이름까지 */
 export function placeLabel(place: FixPlace): string {
-  const folder = place.folder && place.folder !== MAIN_WORKTREE ? place.folder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() : '';
-  return folder && folder !== place.branch ? `${place.branch} · ${folder}` : place.branch;
+  const folder =
+    place.folder && place.folder !== MAIN_WORKTREE
+      ? place.folder
+          .replace(/[\\/]+$/, '')
+          .split(/[\\/]/)
+          .pop()
+      : '';
+  return folder && folder !== place.branch
+    ? `${place.branch} · ${folder}`
+    : place.branch;
 }
 
 /** 반려 유형. 마지막(기타)만 메모가 꼭 있어야 한다 */
-export const REJECT_TYPES = ['그대로임', '다르게 바뀜', '다른 곳이 깨짐', '기타'] as const;
+export const REJECT_TYPES = [
+  '그대로임',
+  '다르게 바뀜',
+  '다른 곳이 깨짐',
+  '기타',
+] as const;
 export type RejectType = (typeof REJECT_TYPES)[number];
 export const needsNote = (type: RejectType) => type === '기타';
 
@@ -49,21 +69,39 @@ const REJECT_HEADING = '### 반려';
 export function recordLines(text: string): string[] {
   const at = findResultHeading(text);
   if (at === -1) return [];
-  return text.slice(at).split(/\r?\n/).slice(1).map((line) => line.trim()).filter(Boolean);
+  return text
+    .slice(at)
+    .split(/\r?\n/)
+    .slice(1)
+    .map((line) => line.trim())
+    .filter(Boolean);
 }
 
 /** 반려된 적이 있으면 그 뒤에 새로 적힌 기록만. 새로 적힌 것이 없으면 전부. 제목 줄은 뺀다 */
 export function latestOf(lines: string[]): string[] {
   const at = lines.findLastIndex((line) => line.startsWith(REJECT_HEADING));
-  const after = lines.slice(at + 1).filter((line) => !/^- 반려 (유형|메모):/.test(line));
+  const after = lines
+    .slice(at + 1)
+    .filter((line) => !/^- 반려 (유형|메모):/.test(line));
   return (after.length ? after : lines).filter((line) => !line.startsWith('#'));
 }
 
 /** 승인: 검수한 시각을 적는다(보관함으로 옮기는 것은 부르는 쪽) */
-export const approvedText = (text: string, at = nowStamp()) => withField(text, 'reviewed', at);
+export const approvedText = (text: string, at = nowStamp()) =>
+  withField(text, 'reviewed', at);
 
 /** 반려: 이유를 처리 기록에 남기고, 다시 처리할 항목(대기, 넘김 시각 없음)으로 돌린다 */
-export function rejectedText(text: string, type: RejectType, note: string, at = nowStamp()): string {
-  const block = [`${REJECT_HEADING} ${at}`, '', `- 반려 유형: ${type}`, ...(note ? [`- 반려 메모: ${note}`] : [])].join('\n');
+export function rejectedText(
+  text: string,
+  type: RejectType,
+  note: string,
+  at = nowStamp(),
+): string {
+  const block = [
+    `${REJECT_HEADING} ${at}`,
+    '',
+    `- 반려 유형: ${type}`,
+    ...(note ? [`- 반려 메모: ${note}`] : []),
+  ].join('\n');
   return appendResult(withField(withStatus(text, '대기'), 'sent'), block);
 }

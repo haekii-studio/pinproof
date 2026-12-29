@@ -2,7 +2,8 @@ import { BRAND } from '@pinproof/shared';
 
 /** WORKFLOW.md 내용이 바뀌면 올린다. 파일 첫 줄의 버전과 비교해 갱신 여부를 정한다 */
 export const WORKFLOW_VERSION = 14;
-export const WORKFLOW_MARKER = (v: number) => `<!-- pinproof-workflow v${v} -->`;
+export const WORKFLOW_MARKER = (v: number) =>
+  `<!-- pinproof-workflow v${v} -->`;
 
 export const WORKFLOW_MD = `${WORKFLOW_MARKER(WORKFLOW_VERSION)}
 # ${BRAND} 처리 절차
@@ -104,7 +105,11 @@ export function appendExclude(existing: string | null): string | null {
 }
 
 /** lines 중 하나라도 이미 있으면 null, 없으면 block 을 붙인 전체 내용 */
-function appendExcludeBlock(existing: string | null, lines: string[], block: string): string | null {
+function appendExcludeBlock(
+  existing: string | null,
+  lines: string[],
+  block: string,
+): string | null {
   if (existing?.split('\n').some((l) => lines.includes(l.trim()))) return null;
   if (!existing) return block;
   const sep = existing.endsWith('\n') ? '\n' : '\n\n';

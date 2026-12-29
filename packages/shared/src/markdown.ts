@@ -32,7 +32,9 @@ export function slugify(title: string): string {
   return slug.slice(0, 40) || '제목-없음';
 }
 
-export function recordFileName(record: Pick<BugRecord, 'id' | 'title'>): string {
+export function recordFileName(
+  record: Pick<BugRecord, 'id' | 'title'>,
+): string {
   return `${padId(record.id)}-${slugify(record.title)}.md`;
 }
 
@@ -56,7 +58,10 @@ function yamlString(value: string): string {
 
 function fence(content: string, lang = ''): string {
   // 내용에 ``` 가 있어도 깨지지 않도록 더 긴 펜스를 쓴다
-  const longest = Math.max(2, ...[...content.matchAll(/`+/g)].map((m) => m[0].length));
+  const longest = Math.max(
+    2,
+    ...[...content.matchAll(/`+/g)].map((m) => m[0].length),
+  );
   const ticks = '`'.repeat(longest + 1);
   return `${ticks}${lang}\n${content}\n${ticks}`;
 }
@@ -68,7 +73,11 @@ function inlineCode(value: string): string {
 }
 
 function cssText(css: Record<string, string>): string {
-  return inlineCode(Object.entries(css).map(([prop, value]) => `${prop}: ${value}`).join('; '));
+  return inlineCode(
+    Object.entries(css)
+      .map(([prop, value]) => `${prop}: ${value}`)
+      .join('; '),
+  );
 }
 
 function quoteText(value: string): string {
@@ -82,8 +91,13 @@ export function formatSize(bytes: number): string {
 }
 
 /** 담은 요소의 selector 를 고른 순서대로 */
-export function selectorsOf(e: { selector?: string; others?: { selector?: string }[] }): string[] {
-  return [e.selector, ...(e.others ?? []).map((o) => o.selector)].filter((s): s is string => !!s);
+export function selectorsOf(e: {
+  selector?: string;
+  others?: { selector?: string }[];
+}): string[] {
+  return [e.selector, ...(e.others ?? []).map((o) => o.selector)].filter(
+    (s): s is string => !!s,
+  );
 }
 
 /** 고른 순서가 달라도 같은 요소들이면 같다 */
@@ -93,7 +107,12 @@ export function sameSelectors(a: string[], b: string[]): boolean {
 
 /** 같은 기록에 같은 대상을 두 번 담지 않기 위한 비교: 같은 route의 같은 요소, 텍스트는 같은 문구까지 */
 export function sameTarget(a: Evidence, b: Evidence): boolean {
-  if (a.route !== b.route || !a.selector || !sameSelectors(selectorsOf(a), selectorsOf(b))) return false;
+  if (
+    a.route !== b.route ||
+    !a.selector ||
+    !sameSelectors(selectorsOf(a), selectorsOf(b))
+  )
+    return false;
   const kindOf = (e: Evidence) => (e.kind === 'container' ? 'element' : e.kind);
   if (kindOf(a) !== kindOf(b)) return false;
   if (a.kind === 'text') return a.quote?.exact === b.quote?.exact;
@@ -124,29 +143,46 @@ export function referenceLine(e: PickedElement): string | undefined {
 }
 
 function evidenceSection(record: BugRecord, e: Evidence): string {
-  const image = e.screenshot ? `![${e.letter}](${assetPath(record.id, e.letter!)})` : undefined;
-  return evidenceBody(e, `### ${e.letter}. ${KIND_LABEL[e.kind]} — ${e.route}`, image);
+  const image = e.screenshot
+    ? `![${e.letter}](${assetPath(record.id, e.letter!)})`
+    : undefined;
+  return evidenceBody(
+    e,
+    `### ${e.letter}. ${KIND_LABEL[e.kind]} — ${e.route}`,
+    image,
+  );
 }
 
 /** 간격을 화면과 md 에 적는 이름 */
-export const GAP_LABEL: Record<GapSide, string> = { top: '위', right: '오른쪽', bottom: '아래', left: '왼쪽' };
+export const GAP_LABEL: Record<GapSide, string> = {
+  top: '위',
+  right: '오른쪽',
+  bottom: '아래',
+  left: '왼쪽',
+};
 
 function placeLines(e: PickedElement): string[] {
   const lines: string[] = [];
   const ref = referenceLine(e);
   if (ref) lines.push(`- 참조: ${inlineCode(ref)}`);
   if (e.component && !e.component.source && e.component.chain.length > 0) {
-    lines.push(`- 컴포넌트: ${e.component.chain.join(' ← ')} (${e.component.framework})`);
+    lines.push(
+      `- 컴포넌트: ${e.component.chain.join(' ← ')} (${e.component.framework})`,
+    );
   }
   if (e.selector) lines.push(`- selector: ${inlineCode(e.selector)}`);
   return lines;
 }
 
-const textLine = (text: string) => `- 텍스트: ${text ? quoteText(text) : '(없음)'}`;
+const textLine = (text: string) =>
+  `- 텍스트: ${text ? quoteText(text) : '(없음)'}`;
 
 function tableLines(table: PickedElement['table']): string[] {
   if (!table) return [];
-  return [...(table.headers.length ? [`- 헤더: ${table.headers.join(' | ')}`] : []), `- 화면에 보이는 행: ${table.visibleRows}`];
+  return [
+    ...(table.headers.length ? [`- 헤더: ${table.headers.join(' | ')}`] : []),
+    `- 화면에 보이는 행: ${table.visibleRows}`,
+  ];
 }
 
 function styleLines(style: PickedElement['style']): string[] {
@@ -154,7 +190,10 @@ function styleLines(style: PickedElement['style']): string[] {
   const { width, height, css, parent, gaps } = style;
   const lines = [`- 크기: ${width}×${height}px`, `- 스타일: ${cssText(css)}`];
   if (parent) lines.push(`- 부모 배치: <${parent.tag}> ${cssText(parent.css)}`);
-  if (gaps?.length) lines.push(`- 간격: ${inlineCode(gaps.map((g) => `${GAP_LABEL[g.side]} ${g.px}px ${g.to}`).join('; '))}`);
+  if (gaps?.length)
+    lines.push(
+      `- 간격: ${inlineCode(gaps.map((g) => `${GAP_LABEL[g.side]} ${g.px}px ${g.to}`).join('; '))}`,
+    );
   return lines;
 }
 
@@ -184,7 +223,11 @@ export function pickedSelectors(text: string): string[] {
 }
 
 /** 증거 하나의 md 본문. heading 은 제목 줄, image 는 스크린샷·붙여넣은 이미지의 md 링크 */
-function evidenceBody(e: Evidence, heading: string, image: string | undefined): string {
+function evidenceBody(
+  e: Evidence,
+  heading: string,
+  image: string | undefined,
+): string {
   const lines: string[] = [];
   lines.push(heading);
   lines.push(`- URL: ${e.url}`);
@@ -192,7 +235,9 @@ function evidenceBody(e: Evidence, heading: string, image: string | undefined): 
   if (e.note.trim()) lines.push(`- 메모: ${e.note.trim()}`);
 
   if (e.kind === 'paste') {
-    lines.push('- 사용자가 클립보드에서 붙여넣은 자료 (붙여넣을 때 열려 있던 페이지 기준 URL)');
+    lines.push(
+      '- 사용자가 클립보드에서 붙여넣은 자료 (붙여넣을 때 열려 있던 페이지 기준 URL)',
+    );
     if (image) lines.push(`- 이미지: ${image}`);
     if (e.pastedText) {
       lines.push('');
@@ -203,26 +248,44 @@ function evidenceBody(e: Evidence, heading: string, image: string | undefined): 
 
   if (e.kind === 'network') {
     const reqs = e.requests ?? [];
-    lines.push(`- 호출 ${reqs.length}건 (요청 헤더·쿠키는 기록하지 않음, 응답은 앞부분만)`);
+    lines.push(
+      `- 호출 ${reqs.length}건 (요청 헤더·쿠키는 기록하지 않음, 응답은 앞부분만)`,
+    );
     lines.push('');
     reqs.forEach((r, i) => {
       lines.push(
         `${i + 1}. ${inlineCode(`${r.method} ${r.url}`)} → ${r.status || '실패'} · ${r.durationMs}ms · ${formatSize(r.size)}`,
       );
       if (r.bodyPreview) {
-        const body = fence(r.bodyPreview, r.bodyPreview.trim().startsWith('{') || r.bodyPreview.trim().startsWith('[') ? 'json' : '');
-        lines.push(body.split('\n').map((l) => `   ${l}`).join('\n'));
+        const body = fence(
+          r.bodyPreview,
+          r.bodyPreview.trim().startsWith('{') ||
+            r.bodyPreview.trim().startsWith('[')
+            ? 'json'
+            : '',
+        );
+        lines.push(
+          body
+            .split('\n')
+            .map((l) => `   ${l}`)
+            .join('\n'),
+        );
       }
     });
     return lines.join('\n');
   }
 
-  if (e.others?.length) lines.push(`- 함께 고른 요소: ${e.others.length + 1}개 (번호는 스크린샷의 번호, 요소 1 은 바로 아래)`);
+  if (e.others?.length)
+    lines.push(
+      `- 함께 고른 요소: ${e.others.length + 1}개 (번호는 스크린샷의 번호, 요소 1 은 바로 아래)`,
+    );
   lines.push(...placeLines(e));
 
   if (e.kind === 'text' && e.quote) {
     lines.push(`- 선택한 텍스트: ${quoteText(e.quote.exact)}`);
-    lines.push(`- 앞뒤 문맥: …${e.quote.prefix.replace(/\s+/g, ' ')}【${e.quote.exact.replace(/\s+/g, ' ')}】${e.quote.suffix.replace(/\s+/g, ' ')}…`);
+    lines.push(
+      `- 앞뒤 문맥: …${e.quote.prefix.replace(/\s+/g, ' ')}【${e.quote.exact.replace(/\s+/g, ' ')}】${e.quote.suffix.replace(/\s+/g, ' ')}…`,
+    );
   } else if (e.text !== undefined && e.kind !== 'region') {
     lines.push(textLine(e.text));
   }
@@ -231,14 +294,20 @@ function evidenceBody(e: Evidence, heading: string, image: string | undefined): 
 
   if (e.kind === 'region' && e.rect) {
     const r = e.rect;
-    lines.push(`- 영역: x=${r.x}, y=${r.y}, ${r.width}×${r.height} (viewport 기준)`);
+    lines.push(
+      `- 영역: x=${r.x}, y=${r.y}, ${r.width}×${r.height} (viewport 기준)`,
+    );
     if (e.regionTexts?.length) {
-      lines.push(`- 영역 안에 보이던 글자: ${e.regionTexts.map((t) => quoteText(t)).join(' · ')}`);
+      lines.push(
+        `- 영역 안에 보이던 글자: ${e.regionTexts.map((t) => quoteText(t)).join(' · ')}`,
+      );
     }
     if (e.children?.length) {
       lines.push(`- 영역 안 요소 ${e.children.length}개:`);
       for (const c of e.children) {
-        lines.push(`  - ${inlineCode(c.selector)} <${c.tag}>${c.text ? ` ${quoteText(c.text)}` : ''}`);
+        lines.push(
+          `  - ${inlineCode(c.selector)} <${c.tag}>${c.text ? ` ${quoteText(c.text)}` : ''}`,
+        );
       }
     }
   }
@@ -246,7 +315,10 @@ function evidenceBody(e: Evidence, heading: string, image: string | undefined): 
   lines.push(...styleLines(e.style));
   lines.push(`- 화면 폭: ${e.viewportWidth}px`);
   if (image) lines.push(`- 스크린샷: ${image}`);
-  if (image && e.unseen?.length) lines.push(`- 스크린샷에 없는 요소: ${e.unseen.join(', ')} (담을 때 화면 밖)`);
+  if (image && e.unseen?.length)
+    lines.push(
+      `- 스크린샷에 없는 요소: ${e.unseen.join(', ')} (담을 때 화면 밖)`,
+    );
   if (e.html) {
     lines.push('');
     lines.push(fence(e.html, 'html'));
@@ -257,7 +329,12 @@ function evidenceBody(e: Evidence, heading: string, image: string | undefined): 
 
 /** 제목·연관·메모가 모두 비어 있고 증거도 없는 기록(유형은 기본값이 있어 보지 않는다). 작성 종료 때 남기지 않는다 */
 export function isEmptyRecord(r: BugRecord): boolean {
-  return !r.title.trim() && !r.related.trim() && !r.memo.trim() && r.evidence.length === 0;
+  return (
+    !r.title.trim() &&
+    !r.related.trim() &&
+    !r.memo.trim() &&
+    r.evidence.length === 0
+  );
 }
 
 /** 익스텐션이 소유하는 본문(처리 기록 이전까지)을 만든다 */
@@ -294,7 +371,10 @@ export function renderRecord(record: BugRecord): string {
 }
 
 /** 기존 파일 내용에서 처리 기록 섹션(있으면)을 보존한 채 본문을 교체한다 */
-export function mergeWithExisting(rendered: string, existing: string | null): string {
+export function mergeWithExisting(
+  rendered: string,
+  existing: string | null,
+): string {
   if (!existing) return rendered;
   const idx = findResultHeading(existing);
   if (idx === -1) return rendered;
@@ -331,7 +411,11 @@ function unquote(value: string | undefined): string {
 }
 
 /** 목록 표시용으로 frontmatter만 읽는다 */
-export function parseSummary(text: string, fileName: string, archived: boolean): RecordSummary | null {
+export function parseSummary(
+  text: string,
+  fileName: string,
+  archived: boolean,
+): RecordSummary | null {
   const fields = frontmatter(text);
   if (!fields) return null;
   const id = Number(fields.id);
@@ -360,7 +444,9 @@ export function idFromFileName(name: string): number | null {
  * 다른 git 워크트리에서 받아도 찾아갈 수 있게 메인 워크트리를 가리킨다(익스텐션은 폴더의 절대 경로를 알 수 없다).
  */
 export function copyPrompt(fileName: string, archived = false): string {
-  const path = archived ? `.pinproof/archive/${fileName}` : `.pinproof/${fileName}`;
+  const path = archived
+    ? `.pinproof/archive/${fileName}`
+    : `.pinproof/${fileName}`;
   return (
     `\`.pinproof/WORKFLOW.md\` 절차대로 \`${path}\` 기록 건을 처리해줘.\n` +
     `지금 폴더에 \`.pinproof/\`가 없으면 \`git worktree list\` 첫 줄(메인 워크트리)의 \`.pinproof/\`에서 찾아 읽고, 코드 수정은 지금 폴더에서 해줘.`
@@ -370,7 +456,9 @@ export function copyPrompt(fileName: string, archived = false): string {
 // ---------- 항목(items/) ----------
 
 export function envOf(app: string): 'local' | 'deployed' {
-  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(app) ? 'local' : 'deployed';
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(app)
+    ? 'local'
+    : 'deployed';
 }
 
 export function itemFileName(id: number): string {
@@ -413,7 +501,9 @@ export function renderItem(item: Item): string {
   out.push('');
   out.push(`# #${padId(item.id)} · ${item.category}`);
   out.push('');
-  const image = e.screenshot ? `![${padId(item.id)}](${itemAssetPath(item.id)})` : undefined;
+  const image = e.screenshot
+    ? `![${padId(item.id)}](${itemAssetPath(item.id)})`
+    : undefined;
   out.push(evidenceBody(e, `## ${KIND_LABEL[e.kind]} — ${e.route}`, image));
   out.push('');
   return out.join('\n');
@@ -436,7 +526,12 @@ export function withField(text: string, name: string, value?: string): string {
   const eol = m[2].startsWith('\r') ? '\r\n' : '\n';
   const is = (line: string, key: string) => line.startsWith(`${key}:`);
   const lines = m[1].split(/\r?\n/).filter((line) => !is(line, name));
-  if (value !== undefined) lines.splice(lines.findIndex((line) => is(line, 'status')) + 1 || lines.length, 0, `${name}: ${value}`);
+  if (value !== undefined)
+    lines.splice(
+      lines.findIndex((line) => is(line, 'status')) + 1 || lines.length,
+      0,
+      `${name}: ${value}`,
+    );
   return `---${eol}${lines.join(eol)}${text.slice(m[0].length - m[2].length)}`;
 }
 
@@ -446,7 +541,11 @@ export function appendResult(text: string, block: string): string {
   return `${text.trimEnd()}\n\n${head}${block.trim()}\n`;
 }
 
-export function parseItemSummary(text: string, fileName: string, archived: boolean): ItemSummary | null {
+export function parseItemSummary(
+  text: string,
+  fileName: string,
+  archived: boolean,
+): ItemSummary | null {
   const f = frontmatter(text);
   if (!f) return null;
   const id = Number(f.id);
@@ -460,7 +559,9 @@ export function parseItemSummary(text: string, fileName: string, archived: boole
     created: f.created ?? '',
     app: f.app || undefined,
     // 파일에는 한국어 라벨(요소·네트워크 …)로 적혀 있다
-    kind: (Object.keys(KIND_LABEL) as EvidenceKind[]).find((k) => KIND_LABEL[k] === f.kind || k === f.kind),
+    kind: (Object.keys(KIND_LABEL) as EvidenceKind[]).find(
+      (k) => KIND_LABEL[k] === f.kind || k === f.kind,
+    ),
     page: unquote(f.page) || undefined,
     note: unquote(f.note),
     fileName,
@@ -493,7 +594,9 @@ function extractFieldLine(body: string, label: string): string | undefined {
 function extractTouchedFiles(resultMarkdown?: string): string[] {
   if (!resultMarkdown) return [];
   const files = new Set<string>();
-  const matches = resultMarkdown.matchAll(/`([a-zA-Z0-9_./-]+\.(?:tsx?|jsx?|css|scss|vue|svelte|json|sql|java|py|go|rs|md))(?::\d+)?`/g);
+  const matches = resultMarkdown.matchAll(
+    /`([a-zA-Z0-9_./-]+\.(?:tsx?|jsx?|css|scss|vue|svelte|json|sql|java|py|go|rs|md))(?::\d+)?`/g,
+  );
   for (const m of matches) {
     if (!m[1].startsWith('.pinproof/')) {
       files.add(m[1]);
@@ -516,22 +619,33 @@ function extractIssueMetadata(
   let resolutionSummary: string | undefined;
 
   if (resultMarkdown) {
-    const issueLine = resultMarkdown.match(/(?:이슈|Issue|묶음|그룹|Batch)\s*[:：]\s*(.+)/i);
+    const issueLine = resultMarkdown.match(
+      /(?:이슈|Issue|묶음|그룹|Batch)\s*[:：]\s*(.+)/i,
+    );
     if (!issueKey && issueLine) {
       issueKey = issueLine[1].trim().replace(/^`+|`+$/g, '');
     }
-    const reasonLine = resultMarkdown.match(/(?:묶음\s*기준|분류\s*기준|근거|원인|공통\s*원인)\s*[:：]\s*(.+)/i);
+    const reasonLine = resultMarkdown.match(
+      /(?:묶음\s*기준|분류\s*기준|근거|원인|공통\s*원인)\s*[:：]\s*(.+)/i,
+    );
     if (!issueReason && reasonLine) {
       issueReason = reasonLine[1].trim();
     }
-    const summaryLine = resultMarkdown.match(/(?:요약|조치|수정\s*내용|해결)\s*[:：]\s*(.+)/i);
+    const summaryLine = resultMarkdown.match(
+      /(?:요약|조치|수정\s*내용|해결)\s*[:：]\s*(.+)/i,
+    );
     if (summaryLine) {
       resolutionSummary = summaryLine[1].trim();
     } else {
       const firstBullet = resultMarkdown
         .split(/\r?\n/)
         .map((l) => l.trim())
-        .find((l) => l.startsWith('- ') && !l.startsWith('- 시각:') && !l.startsWith('- 상태:'));
+        .find(
+          (l) =>
+            l.startsWith('- ') &&
+            !l.startsWith('- 시각:') &&
+            !l.startsWith('- 상태:'),
+        );
       if (firstBullet) {
         resolutionSummary = firstBullet.replace(/^-\s*/, '').trim();
       }
@@ -568,10 +682,15 @@ export function parseItemDetail(
   const f = frontmatter(text);
   if (!summary || !f) return null;
 
-  const withoutFrontmatter = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
+  const withoutFrontmatter = text.replace(
+    /^---\r?\n[\s\S]*?\r?\n---\r?\n?/,
+    '',
+  );
   const resultIdx = findResultHeading(withoutFrontmatter);
   const evidenceMarkdown =
-    resultIdx === -1 ? withoutFrontmatter.trim() : withoutFrontmatter.slice(0, resultIdx).trim();
+    resultIdx === -1
+      ? withoutFrontmatter.trim()
+      : withoutFrontmatter.slice(0, resultIdx).trim();
   const resultMarkdown =
     resultIdx === -1 ? undefined : withoutFrontmatter.slice(resultIdx).trim();
 
@@ -590,14 +709,22 @@ export function parseItemDetail(
     uid: unquote(f.uid) || undefined,
     projectId,
     projectName,
-    env: f.env === 'deployed' ? 'deployed' : f.env === 'local' ? 'local' : undefined,
+    env:
+      f.env === 'deployed'
+        ? 'deployed'
+        : f.env === 'local'
+          ? 'local'
+          : undefined,
     updated: f.updated || undefined,
     url: extractFieldLine(evidenceMarkdown, 'URL'),
     reference: extractFieldLine(evidenceMarkdown, '참조'),
     selector: extractFieldLine(evidenceMarkdown, 'selector'),
     others: pickedBodies(evidenceMarkdown)
       .slice(1)
-      .map((body) => ({ reference: extractFieldLine(body, '참조'), selector: extractFieldLine(body, 'selector') })),
+      .map((body) => ({
+        reference: extractFieldLine(body, '참조'),
+        selector: extractFieldLine(body, 'selector'),
+      })),
     screenshotRelPath,
     evidenceMarkdown,
     resultMarkdown,
@@ -621,12 +748,16 @@ export function hasIssue(item: Pick<ArchiveItemDetail, 'issueKey'>): boolean {
 export function issueTitle(issueKey: string): string {
   const inferred = issueKey.match(INFERRED_KEY);
   if (!inferred) return issueKey;
-  const label = { FILE: '소스 묶음', ROUTE: '화면 묶음', CAT: '카테고리' }[inferred[1]];
+  const label = { FILE: '소스 묶음', ROUTE: '화면 묶음', CAT: '카테고리' }[
+    inferred[1]
+  ];
   return `${label} · ${inferred[2]}`;
 }
 
 /** 항목 목록을 AI 이슈 클러스터 단위로 묶는다 */
-export function clusterItemsByIssue(items: ArchiveItemDetail[]): IssueCluster[] {
+export function clusterItemsByIssue(
+  items: ArchiveItemDetail[],
+): IssueCluster[] {
   const groups = new Map<string, ArchiveItemDetail[]>();
   for (const item of items) {
     const key = `${item.projectId}::${item.issueKey || `CAT:${item.category}`}`;
@@ -640,7 +771,9 @@ export function clusterItemsByIssue(items: ArchiveItemDetail[]): IssueCluster[] 
     const first = list[0];
     const issueKey = first.issueKey || `CAT:${first.category}`;
     const humanCategories = [...new Set(list.map((i) => i.category))];
-    const doneCount = list.filter((i) => i.status === '완료' || i.archived).length;
+    const doneCount = list.filter(
+      (i) => i.status === '완료' || i.archived,
+    ).length;
     const reason =
       list.find((i) => i.issueReason)?.issueReason ??
       (humanCategories.length > 1

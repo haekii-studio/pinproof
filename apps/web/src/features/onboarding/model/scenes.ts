@@ -20,12 +20,16 @@ export const SCENES: FilmScene[] = [
 /** 움직임 줄이기에서 보여 줄 완성 컷. 사이의 움직임은 건너뛴다 */
 export const STILLS = [0, 0.78, 2.62, 3.21, 4.2, 4.95];
 
-export const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+export const clamp = (value: number, min = 0, max = 1) =>
+  Math.min(max, Math.max(min, value));
 
-export const mix = (from: number, to: number, k: number) => from + (to - from) * k;
+export const mix = (from: number, to: number, k: number) =>
+  from + (to - from) * k;
 
 export const nearestStill = (at: number) =>
-  STILLS.reduce((best, still) => (Math.abs(still - at) < Math.abs(best - at) ? still : best));
+  STILLS.reduce((best, still) =>
+    Math.abs(still - at) < Math.abs(best - at) ? still : best,
+  );
 
 /** 장면 안에서 얼마나 왔는지(0 ~ 1) */
 export const sceneProgress = (scene: FilmScene, at: number) =>

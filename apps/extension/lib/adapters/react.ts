@@ -14,7 +14,11 @@ import { ComponentInfo } from '../types';
 type Fiber = {
   type: unknown;
   return: Fiber | null;
-  _debugSource?: { fileName: string; lineNumber: number; columnNumber?: number };
+  _debugSource?: {
+    fileName: string;
+    lineNumber: number;
+    columnNumber?: number;
+  };
   _debugStack?: { stack?: string } | string;
   _debugOwner?: Fiber | null;
 };
@@ -23,7 +27,10 @@ function fiberOf(node: Element | null): Fiber | null {
   let cur: Element | null = node;
   while (cur) {
     for (const key of Object.keys(cur)) {
-      if (key.startsWith('__reactFiber$') || key.startsWith('__reactInternalInstance$')) {
+      if (
+        key.startsWith('__reactFiber$') ||
+        key.startsWith('__reactInternalInstance$')
+      ) {
         return (cur as unknown as Record<string, Fiber>)[key];
       }
     }
@@ -39,7 +46,11 @@ function componentName(type: unknown): string | null {
     return t.displayName || t.name || null;
   }
   if (typeof type === 'object') {
-    const t = type as { displayName?: string; render?: unknown; type?: unknown };
+    const t = type as {
+      displayName?: string;
+      render?: unknown;
+      type?: unknown;
+    };
     if (t.displayName) return t.displayName;
     if (t.render) return componentName(t.render); // forwardRef
     if (t.type) return componentName(t.type); // memo
@@ -48,7 +59,8 @@ function componentName(type: unknown): string | null {
 }
 
 /** 프레임워크 내부·라이브러리 래퍼로 보이는 이름은 체인에서 뺀다 */
-const INTERNAL = /^(Fragment|StrictMode|Suspense|Profiler|Provider|Consumer|Context|Router|Routes|Route|ErrorBoundary|InnerLayoutRouter|OuterLayoutRouter|RenderFromTemplateContext|ScrollAndFocusHandler|RedirectBoundary|NotFoundBoundary|LoadingBoundary|HotReload|AppRouter|ServerRoot|Root)$/;
+const INTERNAL =
+  /^(Fragment|StrictMode|Suspense|Profiler|Provider|Consumer|Context|Router|Routes|Route|ErrorBoundary|InnerLayoutRouter|OuterLayoutRouter|RenderFromTemplateContext|ScrollAndFocusHandler|RedirectBoundary|NotFoundBoundary|LoadingBoundary|HotReload|AppRouter|ServerRoot|Root)$/;
 
 export function relativizePath(path: string): string {
   let p = path;
@@ -78,7 +90,12 @@ export function frameFromStack(stack: string): StackFrame | null {
     const m = line.match(/\(?((?:https?:\/\/|\/)[^\s()]+?):(\d+):(\d+)\)?\s*$/);
     if (!m) continue;
     const url = m[1];
-    if (/node_modules|\/\.vite\/deps\/|react-dom|react-jsx|jsx-dev-runtime|chunk-|\/@vite\/|\/_next\/static\/chunks\/(?!app\/)/.test(url)) continue;
+    if (
+      /node_modules|\/\.vite\/deps\/|react-dom|react-jsx|jsx-dev-runtime|chunk-|\/@vite\/|\/_next\/static\/chunks\/(?!app\/)/.test(
+        url,
+      )
+    )
+      continue;
     return { url, line: Number(m[2]), column: Number(m[3]) };
   }
   return null;
@@ -93,7 +110,15 @@ export function sourceFromStack(stack: string): string | null {
 /** 소스에서 요소를 다시 찾을 때 쓸 식별 문자열(우선순위 순) */
 function identifyingStrings(el: Element): string[] {
   const out: string[] = [];
-  for (const a of ['data-testid', 'aria-label', 'id', 'placeholder', 'title', 'alt', 'name']) {
+  for (const a of [
+    'data-testid',
+    'aria-label',
+    'id',
+    'placeholder',
+    'title',
+    'alt',
+    'name',
+  ]) {
     const v = el.getAttribute(a);
     if (v) out.push(v);
   }
@@ -112,7 +137,12 @@ export async function detectReact(el: Element): Promise<ComponentInfo | null> {
   let f: Fiber | null = host.return;
   while (f && chain.length < 6) {
     const name = componentName(f.type);
-    if (name && !INTERNAL.test(name) && /^[A-Z]/.test(name) && chain[chain.length - 1] !== name) {
+    if (
+      name &&
+      !INTERNAL.test(name) &&
+      /^[A-Z]/.test(name) &&
+      chain[chain.length - 1] !== name
+    ) {
       chain.push(name);
     }
     f = f.return;
@@ -124,15 +154,27 @@ export async function detectReact(el: Element): Promise<ComponentInfo | null> {
     const s = host._debugSource;
     source = `${relativizePath(s.fileName)}:${s.lineNumber}`;
   } else if (host._debugStack) {
-    const stack = typeof host._debugStack === 'string' ? host._debugStack : host._debugStack.stack;
+    const stack =
+      typeof host._debugStack === 'string'
+        ? host._debugStack
+        : host._debugStack.stack;
     const frame = stack ? frameFromStack(stack) : null;
     if (frame) {
       // 변환된 코드 위치 → 소스맵으로 원본 줄 복원. 실패하면 변환 코드 기준 근사값
-      const map = /^https?:/.test(frame.url) ? await loadSourceMap(frame.url) : null;
+      const map = /^https?:/.test(frame.url)
+        ? await loadSourceMap(frame.url)
+        : null;
       const orig = map ? originalPosition(map, frame.line, frame.column) : null;
       if (orig && map) {
-        const checked = await verifyLine(frame.url, map, orig, { tag: el.tagName.toLowerCase(), needles: identifyingStrings(el) });
-        const file = relativizePath(orig.source.startsWith('/') || /^https?:/.test(orig.source) ? orig.source : frame.url);
+        const checked = await verifyLine(frame.url, map, orig, {
+          tag: el.tagName.toLowerCase(),
+          needles: identifyingStrings(el),
+        });
+        const file = relativizePath(
+          orig.source.startsWith('/') || /^https?:/.test(orig.source)
+            ? orig.source
+            : frame.url,
+        );
         source = `${file}:${checked.line}`;
         sourceApprox = checked.approx;
       } else {

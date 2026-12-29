@@ -8,11 +8,15 @@ import { versionLabel } from '../lib/version';
 
 describe('versionLabel', () => {
   it('버전과 커밋을 함께 보여준다', () => {
-    expect(versionLabel('0.2.0', { hash: 'b80927f', dirty: false })).toBe('0.2.0 · b80927f');
+    expect(versionLabel('0.2.0', { hash: 'b80927f', dirty: false })).toBe(
+      '0.2.0 · b80927f',
+    );
   });
 
   it('커밋하지 않은 수정이 있으면 수정됨을 붙인다', () => {
-    expect(versionLabel('0.2.0', { hash: 'b80927f', dirty: true })).toBe('0.2.0 · b80927f · 수정됨');
+    expect(versionLabel('0.2.0', { hash: 'b80927f', dirty: true })).toBe(
+      '0.2.0 · b80927f · 수정됨',
+    );
   });
 
   it('Git 정보가 없으면 버전만 보여준다', () => {
@@ -22,7 +26,12 @@ describe('versionLabel', () => {
 
 describe('readBuildCommit', () => {
   let root: string;
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' }).trim();
+  const git = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim();
   const write = (file: string, text: string) => {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
@@ -30,7 +39,8 @@ describe('readBuildCommit', () => {
 
   beforeEach(() => {
     // Git 훅 안에서 테스트하면 GIT_DIR 등이 실제 저장소를 가리킨다. 임시 저장소만 건드리도록 지운다
-    for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) vi.stubEnv(key, undefined);
+    for (const key of Object.keys(process.env))
+      if (key.startsWith('GIT_')) vi.stubEnv(key, undefined);
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'pinproof-version-'));
   });
   afterEach(() => {
@@ -43,12 +53,25 @@ describe('readBuildCommit', () => {
     write('docs/guide.md', 'a');
     git('init', '-q');
     git('add', '.');
-    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'init');
+    git(
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.com',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-qm',
+      'init',
+    );
   };
 
   it('커밋한 상태면 커밋 앞자리를 읽는다', () => {
     commitAll();
-    expect(readBuildCommit(root)).toEqual({ hash: git('rev-parse', '--short=7', 'HEAD'), dirty: false });
+    expect(readBuildCommit(root)).toEqual({
+      hash: git('rev-parse', '--short=7', 'HEAD'),
+      dirty: false,
+    });
   });
 
   it('빌드에 들어가는 파일을 고치거나 추가하면 수정된 상태로 본다', () => {

@@ -22,7 +22,8 @@ export const RUNNER_STALE_MS = 20000;
  * done: 보낸 항목이 모두 완료 · incomplete: 에이전트는 정상으로 끝났지만 완료되지 않은 항목이 있음(권한 거부 · 질문), 또는 사용자가 멈춤 · failed: 실행 오류
  * launched: 터미널 · Claude 앱으로 보낸 기록. 러너는 처리하지 않고, 결과는 항목 파일의 완료로만 돌아온다
  */
-export type RunnerRequestState = 'queued' | 'running' | 'done' | 'incomplete' | 'failed' | 'launched';
+export type RunnerRequestState =
+  'queued' | 'running' | 'done' | 'incomplete' | 'failed' | 'launched';
 
 /** .pinproof/requests/<id>.json. 패널은 만들기만 하고, 이후 상태는 러너가 고친다 */
 export interface RunnerRequest {
@@ -64,15 +65,20 @@ export interface RunnerRequest {
 }
 
 /** 끝난 요청의 상태 */
-export const isFinished = (state: RunnerRequestState) => state === 'done' || state === 'incomplete' || state === 'failed';
+export const isFinished = (state: RunnerRequestState) =>
+  state === 'done' || state === 'incomplete' || state === 'failed';
 
 /**
  * 이 항목이 든 가장 최근 요청이 미완료 · 실패로 끝났고 이 항목이 완료되지 않았으면 그 요청. 아니면 undefined.
  * requests 는 최근 것부터(listRunnerRequests 의 순서).
  */
-export function stoppedRequestFor(requests: RunnerRequest[], fileName: string): (RunnerRequest & { state: 'incomplete' | 'failed' }) | undefined {
+export function stoppedRequestFor(
+  requests: RunnerRequest[],
+  fileName: string,
+): (RunnerRequest & { state: 'incomplete' | 'failed' }) | undefined {
   const latest = requests.find((r) => r.items.includes(fileName));
-  if (!latest || (latest.state !== 'incomplete' && latest.state !== 'failed')) return undefined;
+  if (!latest || (latest.state !== 'incomplete' && latest.state !== 'failed'))
+    return undefined;
   // 같은 요청의 다른 항목만 남았으면 이 항목은 완료된 것이다
   if (latest.completed?.includes(fileName)) return undefined;
   return latest as RunnerRequest & { state: 'incomplete' | 'failed' };
@@ -90,16 +96,30 @@ export interface RunnerStatus {
 }
 
 /** 러너가 켜져 있고 이 확장프로그램과 같은 형식을 쓰는지 */
-export function isRunnerReady(status: RunnerStatus | null, now = Date.now()): status is RunnerStatus {
+export function isRunnerReady(
+  status: RunnerStatus | null,
+  now = Date.now(),
+): status is RunnerStatus {
   if (!status || status.protocol !== RUNNER_PROTOCOL) return false;
   const at = Date.parse(status.updatedAt);
   return Number.isFinite(at) && now - at < RUNNER_STALE_MS;
 }
 
-export function newRunnerRequest(items: string[], category: string | undefined, now = new Date()): RunnerRequest {
+export function newRunnerRequest(
+  items: string[],
+  category: string | undefined,
+  now = new Date(),
+): RunnerRequest {
   // 파일 이름이 곧 만든 순서가 되도록 시각을 앞에 둔다
   const id = `${now.toISOString().replace(/[-:.]/g, '').replace('T', '-').slice(0, 15)}-${Math.random().toString(36).slice(2, 8)}`;
-  return { protocol: RUNNER_PROTOCOL, id, createdAt: now.toISOString(), category, items, state: 'queued' };
+  return {
+    protocol: RUNNER_PROTOCOL,
+    id,
+    createdAt: now.toISOString(),
+    category,
+    items,
+    state: 'queued',
+  };
 }
 
 /** 러너(Native Messaging)에 보내는 메시지 */
@@ -107,18 +127,40 @@ export type RunnerHostMessage =
   | { type: 'hello'; projectId?: string }
   | { type: 'link'; projectId: string; folderName: string }
   /** 요청 하나를 터미널 새 창의 watch 로 연다(진행 보기 · Ctrl+C 로 멈추고 직접 지시). app 이 desktop 이면 그 세션을 Claude 앱에서 이어 연다 */
-  | { type: 'open'; projectId: string; requestId: string; app?: 'terminal' | 'desktop' }
+  | {
+      type: 'open';
+      projectId: string;
+      requestId: string;
+      app?: 'terminal' | 'desktop';
+    }
   /** 보내는 곳이 터미널 · Claude 앱일 때: 이 항목들로 새 대화형 세션을 연다 */
-  | { type: 'launch'; projectId: string; target: 'terminal' | 'desktop'; items: string[]; category?: string }
+  | {
+      type: 'launch';
+      projectId: string;
+      target: 'terminal' | 'desktop';
+      items: string[];
+      category?: string;
+    }
   /** 백그라운드 요청을 멈춘다. 기다리던 요청은 시작하지 않고, 처리 중이면 에이전트를 끝낸다. 결과는 요청 파일로 본다 */
   | { type: 'stop'; projectId: string; requestId: string };
 
 /** 보내기의 대상. background: 러너가 헤드리스로 처리 · terminal: 터미널의 대화형 Claude · desktop: Claude 앱의 새 세션 */
 export type SendTarget = 'background' | 'terminal' | 'desktop';
 export const SEND_TARGETS: SendTarget[] = ['background', 'terminal', 'desktop'];
-export const SEND_TARGET_LABEL: Record<SendTarget, string> = { background: '백그라운드', terminal: '터미널', desktop: 'Claude 앱' };
+export const SEND_TARGET_LABEL: Record<SendTarget, string> = {
+  background: '백그라운드',
+  terminal: '터미널',
+  desktop: 'Claude 앱',
+};
 
 /** 러너의 답. linked: 이 프로젝트가 러너에 연결되어 있는지, path: 연결한 폴더 */
 export type RunnerHostReply =
-  | { ok: true; version: string; protocol: number; agent: string; linked: boolean; path?: string }
+  | {
+      ok: true;
+      version: string;
+      protocol: number;
+      agent: string;
+      linked: boolean;
+      path?: string;
+    }
   | { ok: false; error: string; cancelled?: boolean };

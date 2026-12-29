@@ -21,7 +21,9 @@ export function normalizeHost(input: string): string | null {
   const raw = input.trim();
   if (!raw) return null;
   try {
-    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `http://${raw}`);
+    const url = new URL(
+      /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `http://${raw}`,
+    );
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
     if (url.username || url.password || url.search || url.hash) return null;
     return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
@@ -34,7 +36,10 @@ export function normalizeHost(input: string): string | null {
 export function isInsecureHost(host: string): boolean {
   try {
     const url = new URL(host);
-    return url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    return (
+      url.protocol === 'http:' &&
+      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    );
   } catch {
     return false;
   }

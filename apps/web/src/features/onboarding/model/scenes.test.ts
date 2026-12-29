@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { FILM_LENGTH, SCENES, STILLS, nearestStill, sceneProgress } from './scenes';
+import {
+  FILM_LENGTH,
+  SCENES,
+  STILLS,
+  nearestStill,
+  sceneProgress,
+} from './scenes';
 
 describe('소개 페이지 필름 시간표', () => {
   it('장면은 겹치거나 비지 않고 필름 안에서 이어진다', () => {

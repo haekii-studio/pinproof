@@ -17,14 +17,18 @@ const timeOf = (iso: string) => Date.parse(iso) || 0;
  * 로컬 항목과 서버의 넘김을 합쳐 새것부터 돌려준다.
  * uid 가 같으면 한 줄이고, 서버에만 있는 항목은 모르는 값(프로젝트 · 상태 · 주소)을 채우지 않는다.
  */
-export function mergeHandoffs(items: ArchiveItemDetail[], handoffs: Handoff[]): ArchiveEntry[] {
+export function mergeHandoffs(
+  items: ArchiveItemDetail[],
+  handoffs: Handoff[],
+): ArchiveEntry[] {
   const byUid = new Map<string, Handoff[]>();
   for (const handoff of handoffs) {
     const list = byUid.get(handoff.uid);
     if (list) list.push(handoff);
     else byUid.set(handoff.uid, [handoff]);
   }
-  for (const list of byUid.values()) list.sort((a, b) => timeOf(a.at) - timeOf(b.at));
+  for (const list of byUid.values())
+    list.sort((a, b) => timeOf(a.at) - timeOf(b.at));
 
   const localUids = new Set<string>();
   const entries = items.map((item): ArchiveEntry => {
@@ -32,9 +36,12 @@ export function mergeHandoffs(items: ArchiveItemDetail[], handoffs: Handoff[]): 
     if (uid) localUids.add(uid);
     return { ...item, local: true, handoffs: (uid && byUid.get(uid)) || [] };
   });
-  for (const [uid, list] of byUid) if (!localUids.has(uid)) entries.push(serverOnly(uid, list));
+  for (const [uid, list] of byUid)
+    if (!localUids.has(uid)) entries.push(serverOnly(uid, list));
 
-  return entries.sort((a, b) => timeOf(b.created) - timeOf(a.created) || b.id - a.id);
+  return entries.sort(
+    (a, b) => timeOf(b.created) - timeOf(a.created) || b.id - a.id,
+  );
 }
 
 function serverOnly(uid: string, handoffs: Handoff[]): ArchiveEntry {

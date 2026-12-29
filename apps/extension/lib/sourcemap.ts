@@ -72,7 +72,8 @@ export function originalPosition(
   return { source, line: found.line + 1, sourceIndex: found.source };
 }
 
-const INLINE_MAP = /\/\/[#@] sourceMappingURL=data:application\/json;(?:charset=[\w-]+;)?base64,([A-Za-z0-9+/=]+)\s*$/m;
+const INLINE_MAP =
+  /\/\/[#@] sourceMappingURL=data:application\/json;(?:charset=[\w-]+;)?base64,([A-Za-z0-9+/=]+)\s*$/m;
 const EXTERNAL_MAP = /\/\/[#@] sourceMappingURL=(?!data:)(\S+)\s*$/m;
 
 function decodeBase64Utf8(b64: string): string {
@@ -85,16 +86,23 @@ function decodeBase64Utf8(b64: string): string {
 const cache = new Map<string, Promise<RawSourceMap | null>>();
 
 /** 모듈 URL의 소스맵을 가져온다(인라인 data URL 또는 외부 .map). 실패하면 null */
-export function loadSourceMap(moduleUrl: string, fetchFn: typeof fetch = fetch): Promise<RawSourceMap | null> {
+export function loadSourceMap(
+  moduleUrl: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<RawSourceMap | null> {
   let p = cache.get(moduleUrl);
   if (!p) {
     p = (async () => {
       try {
         const code = await (await fetchFn(moduleUrl)).text();
         const inline = code.match(INLINE_MAP);
-        if (inline) return JSON.parse(decodeBase64Utf8(inline[1])) as RawSourceMap;
+        if (inline)
+          return JSON.parse(decodeBase64Utf8(inline[1])) as RawSourceMap;
         const ext = code.match(EXTERNAL_MAP);
-        if (ext) return (await (await fetchFn(new URL(ext[1], moduleUrl).href)).json()) as RawSourceMap;
+        if (ext)
+          return (await (
+            await fetchFn(new URL(ext[1], moduleUrl).href)
+          ).json()) as RawSourceMap;
       } catch {
         /* 소스맵 없음 */
       }
@@ -134,13 +142,21 @@ export async function verifyLine(
   return relocate(raw, mapped.line, hints);
 }
 
-function relocate(raw: string, near: number, hints: { tag: string; needles: string[] }): { line: number; approx: boolean } {
+function relocate(
+  raw: string,
+  near: number,
+  hints: { tag: string; needles: string[] },
+): { line: number; approx: boolean } {
   const found = locateInSource(raw, near, hints);
   return { line: found.line, approx: !found.exact };
 }
 
 /** 식별 문자열(aria-label, data-testid, 텍스트 등)이 있는 줄 중 near에 가장 가까운 곳 → 위로 올라가 `<tag` 시작 줄 */
-export function locateInSource(raw: string, near: number, hints: { tag: string; needles: string[] }): { line: number; exact: boolean } {
+export function locateInSource(
+  raw: string,
+  near: number,
+  hints: { tag: string; needles: string[] },
+): { line: number; exact: boolean } {
   const lines = raw.split('\n');
   for (const needle of hints.needles) {
     if (!needle || needle.length < 2) continue;

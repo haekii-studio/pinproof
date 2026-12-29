@@ -26,7 +26,8 @@ class MemoryDir {
       this.entriesByName.set(name, new MemoryDir(name));
     }
     const entry = this.entriesByName.get(name);
-    if (!(entry instanceof MemoryDir)) throw new DOMException('없음', 'NotFoundError');
+    if (!(entry instanceof MemoryDir))
+      throw new DOMException('없음', 'NotFoundError');
     return entry;
   }
   async getFileHandle(name: string, options?: { create?: boolean }) {
@@ -34,15 +35,18 @@ class MemoryDir {
       this.entriesByName.set(name, new MemoryFile());
     }
     const entry = this.entriesByName.get(name);
-    if (!(entry instanceof MemoryFile)) throw new DOMException('없음', 'NotFoundError');
+    if (!(entry instanceof MemoryFile))
+      throw new DOMException('없음', 'NotFoundError');
     return entry;
   }
   async removeEntry(name: string) {
-    if (!this.entriesByName.delete(name)) throw new DOMException('없음', 'NotFoundError');
+    if (!this.entriesByName.delete(name))
+      throw new DOMException('없음', 'NotFoundError');
   }
 }
 
-const MD = '---\nid: 7\ncategory: "버그"\nstatus: 완료\nreviewed: 2026-12-14T10:00\n---\n\n본문\n';
+const MD =
+  '---\nid: 7\ncategory: "버그"\nstatus: 완료\nreviewed: 2026-12-14T10:00\n---\n\n본문\n';
 
 async function archivedItem() {
   const root = new MemoryDir('.pinproof');
@@ -51,10 +55,18 @@ async function archivedItem() {
   const assets = await archive.getDirectoryHandle('assets', { create: true });
   archive.entriesByName.set('007.md', new MemoryFile(new Blob([MD])));
   assets.entriesByName.set('007.png', new MemoryFile(new Blob(['before'])));
-  assets.entriesByName.set('007-after.png', new MemoryFile(new Blob(['after'])));
+  assets.entriesByName.set(
+    '007-after.png',
+    new MemoryFile(new Blob(['after'])),
+  );
   const item = (archived: boolean) =>
     ({ id: 7, fileName: '007.md', archived }) as ArchiveItemDetail;
-  return { root: root as unknown as FileSystemDirectoryHandle, items, assets, item };
+  return {
+    root: root as unknown as FileSystemDirectoryHandle,
+    items,
+    assets,
+    item,
+  };
 }
 
 describe('moving and deleting an item in the project folder', () => {
@@ -62,15 +74,23 @@ describe('moving and deleting an item in the project folder', () => {
     const { root, items, assets, item } = await archivedItem();
     await moveItemArchiveStateInFs(root, item(true), false);
 
-    const restored = await (await (await items.getFileHandle('007.md')).getFile()).text();
+    const restored = await (
+      await (await items.getFileHandle('007.md')).getFile()
+    ).text();
     expect(restored).toContain('status: 대기');
     expect(restored).not.toContain('reviewed:');
     expect(assets.entriesByName.size).toBe(0);
     const pictures = await items.getDirectoryHandle('assets');
-    expect([...pictures.entriesByName.keys()]).toEqual(['007.png', '007-after.png']);
+    expect([...pictures.entriesByName.keys()]).toEqual([
+      '007.png',
+      '007-after.png',
+    ]);
 
     await moveItemArchiveStateInFs(root, item(false), true);
-    expect([...assets.entriesByName.keys()]).toEqual(['007.png', '007-after.png']);
+    expect([...assets.entriesByName.keys()]).toEqual([
+      '007.png',
+      '007-after.png',
+    ]);
     expect(pictures.entriesByName.size).toBe(0);
   });
 

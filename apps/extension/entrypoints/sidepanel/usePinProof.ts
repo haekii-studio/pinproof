@@ -1,7 +1,13 @@
 import { BRAND, selectorsOf } from '@pinproof/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callRunnerHost } from '@/lib/runnerHost';
-import { connectFolder, isSupportedUrl, LEGACY_CONFIRM, routeOf, sitePattern } from '@/lib/connect';
+import {
+  connectFolder,
+  isSupportedUrl,
+  LEGACY_CONFIRM,
+  routeOf,
+  sitePattern,
+} from '@/lib/connect';
 import * as db from '@/lib/db';
 import { keepFolder } from '@/lib/keepFolder';
 import {
@@ -29,15 +35,56 @@ import {
   writeRunnerRequest,
 } from '@/lib/fs';
 import type { WorkflowStatus } from '@/lib/fs';
-import { copyPrompt, itemFileName, itemsPrompt, padId, pagePath, sameTarget } from '@/lib/markdown';
-import { EvidenceEdit, MarkerInfo, MeasureReply, OverlayState, PANEL_PORT, PortToContent, ToContent, ToPanel } from '@/lib/messages';
+import {
+  copyPrompt,
+  itemFileName,
+  itemsPrompt,
+  padId,
+  pagePath,
+  sameTarget,
+} from '@/lib/markdown';
+import {
+  EvidenceEdit,
+  MarkerInfo,
+  MeasureReply,
+  OverlayState,
+  PANEL_PORT,
+  PortToContent,
+  ToContent,
+  ToPanel,
+} from '@/lib/messages';
 import { evidenceFromTransfer } from '@/lib/paste';
-import { DEFAULT_CATEGORY, Evidence, isRunnerReady, SEND_TARGET_LABEL, SEND_TARGETS, SendTarget, stoppedRequestFor, Item, ItemEditField, ItemSummary, newRunnerRequest, PendingItemSave, RecordSummary, RunnerRequest, RunnerStatus } from '@/lib/types';
+import {
+  DEFAULT_CATEGORY,
+  Evidence,
+  isRunnerReady,
+  SEND_TARGET_LABEL,
+  SEND_TARGETS,
+  SendTarget,
+  stoppedRequestFor,
+  Item,
+  ItemEditField,
+  ItemSummary,
+  newRunnerRequest,
+  PendingItemSave,
+  RecordSummary,
+  RunnerRequest,
+  RunnerStatus,
+} from '@/lib/types';
 import { nowStamp } from '@/lib/stamp';
 import { ReviewTarget, useReview } from './useReview';
 import { useCollect } from './useCollect';
-import { buildHandoffEvent, buildVerdictEvent, type CollectVia } from '@/lib/collect';
-import { isCategorySaving, isItemSaving, leftoverSaves, useActiveSaves } from './useActiveSaves';
+import {
+  buildHandoffEvent,
+  buildVerdictEvent,
+  type CollectVia,
+} from '@/lib/collect';
+import {
+  isCategorySaving,
+  isItemSaving,
+  leftoverSaves,
+  useActiveSaves,
+} from './useActiveSaves';
 
 export type Connection = 'none' | 'prompt' | 'granted';
 
@@ -68,11 +115,17 @@ function markerOf(item: Item): MarkerInfo | null {
     anchor: e.anchor,
     label: e.label,
     tag: e.tag,
-    others: e.others?.map(({ selector, label, tag }) => ({ selector, label, tag })),
+    others: e.others?.map(({ selector, label, tag }) => ({
+      selector,
+      label,
+      tag,
+    })),
     quote: e.quote?.exact,
     rect: e.rect ? { width: e.rect.width, height: e.rect.height } : undefined,
     component: c?.chain.length ? c.chain.slice(0, 3).join(' › ') : undefined,
-    source: c?.source ? `${c.source}${c.sourceApprox ? ' 근처' : ''}` : undefined,
+    source: c?.source
+      ? `${c.source}${c.sourceApprox ? ' 근처' : ''}`
+      : undefined,
   };
 }
 
@@ -91,7 +144,10 @@ export function usePinProof() {
   const [sendTarget, setSendTargetState] = useState<SendTarget>('background');
   const requestStates = useRef(new Map<string, RunnerRequest['state']>());
   /** 러너를 이 컴퓨터에 설치했는지(Chrome 에 등록), 이 프로젝트를 러너에 연결했는지. 확인 전이면 null */
-  const [runnerHost, setRunnerHost] = useState<{ installed: boolean; linked: boolean } | null>(null);
+  const [runnerHost, setRunnerHost] = useState<{
+    installed: boolean;
+    linked: boolean;
+  } | null>(null);
   const [runnerLinking, setRunnerLinking] = useState(false);
   const [folderName, setFolderName] = useState('');
   /** 옛 기록(이슈 단위, 읽기 전용) */
@@ -104,7 +160,10 @@ export function usePinProof() {
   const [pendingSaves, setPendingSaves] = useState<PendingItemSave[]>([]);
   const [savingUids, setSavingUids] = useState<Set<string>>(new Set());
   const { activeSaves, holdSave } = useActiveSaves();
-  const [notice, setNotice] = useState<{ text: string; kind: 'ok' | 'warn' } | null>(null);
+  const [notice, setNotice] = useState<{
+    text: string;
+    kind: 'ok' | 'warn';
+  } | null>(null);
   /** 방금 담은 증거(uid). 패널에서 그 항목을 펼쳐 보여준다 */
   const [freshUid, setFreshUid] = useState<string | null>(null);
   /** 프로젝트의 WORKFLOW.md가 옛 버전이면 [업데이트] 버튼을 보여준다 */
@@ -117,7 +176,8 @@ export function usePinProof() {
   const [siteAllowed, setSiteAllowed] = useState(false);
   const local = isSupportedUrl(tabUrl);
   const pattern = local ? null : sitePattern(tabUrl);
-  const origin = local || (pattern && siteAllowed) ? new URL(tabUrl).origin : null;
+  const origin =
+    local || (pattern && siteAllowed) ? new URL(tabUrl).origin : null;
   const originRef = useRef(origin);
   originRef.current = origin;
   const handleRef = useRef<FileSystemDirectoryHandle | null>(null);
@@ -125,30 +185,46 @@ export function usePinProof() {
   modelsRef.current = models;
   const categoryRef = useRef(category);
   categoryRef.current = category;
-  const noteTimers = useRef(new Map<number, { timer: number; release: () => void }>());
+  const noteTimers = useRef(
+    new Map<number, { timer: number; release: () => void }>(),
+  );
   /** 저장 대기 목록을 읽은 순서. 늦게 끝난 옛 읽기가 새 목록을 덮지 않게 한다 */
   const pendingReads = useRef({ started: 0, shown: 0 });
   const saveRuns = useRef(new Map<string, Promise<boolean>>());
   const latestSaveRevision = useRef(new Map<string, string>());
   /** 항목을 연달아 만들 때 번호가 겹치지 않게 차례로 */
   const creating = useRef<Promise<unknown>>(Promise.resolve());
-  const pendingFlash = useRef<{ url: string; selectors: string[]; uid: string; arrived?: () => void } | null>(null);
+  const pendingFlash = useRef<{
+    url: string;
+    selectors: string[];
+    uid: string;
+    arrived?: () => void;
+  } | null>(null);
   const portRef = useRef<chrome.runtime.Port | null>(null);
 
   /** 패널 목록: 이 주소에서 만든 대기 항목 / 다른 주소의 대기 항목(읽기 전용) / 검수 대기(완료했지만 승인 전, 주소와 상관없이) / 보관함 */
   const views = useMemo(() => {
-    const view = (s: ItemSummary): ItemView => ({ summary: s, item: s.app === origin ? (models.get(s.id) ?? null) : null });
+    const view = (s: ItemSummary): ItemView => ({
+      summary: s,
+      item: s.app === origin ? (models.get(s.id) ?? null) : null,
+    });
     const pending = summaries.filter((s) => !s.archived && s.status === '대기');
     const mine = pending.filter((s) => s.app === origin).map(view);
     const others = pending.filter((s) => s.app !== origin).map(view);
-    const reviewing = summaries.filter((s) => !s.archived && s.status === '완료');
+    const reviewing = summaries.filter(
+      (s) => !s.archived && s.status === '완료',
+    );
     const archived = summaries.filter((s) => s.archived).map(view);
     return { mine, others, reviewing, archived };
   }, [summaries, models, origin]);
 
   const nextNumber = useMemo(() => {
     if (connection !== 'granted') return null;
-    const ids = [...records.map((r) => r.id), ...summaries.map((s) => s.id), ...pendingSaves.map((s) => s.item.id)];
+    const ids = [
+      ...records.map((r) => r.id),
+      ...summaries.map((s) => s.id),
+      ...pendingSaves.map((s) => s.item.id),
+    ];
     return (ids.length ? Math.max(...ids) : 0) + 1;
   }, [connection, records, summaries, pendingSaves]);
 
@@ -160,7 +236,9 @@ export function usePinProof() {
     }
     return {
       category,
-      categories: categories.includes(category) ? categories : [...categories, category],
+      categories: categories.includes(category)
+        ? categories
+        : [...categories, category],
       nextNumber,
       markers,
     };
@@ -170,7 +248,10 @@ export function usePinProof() {
 
   const say = useCallback((text: string, kind: 'ok' | 'warn' = 'ok') => {
     setNotice({ text, kind });
-    window.setTimeout(() => setNotice((n) => (n?.text === text ? null : n)), 3500);
+    window.setTimeout(
+      () => setNotice((n) => (n?.text === text ? null : n)),
+      3500,
+    );
   }, []);
 
   // ---------- 대상 탭 추적 ----------
@@ -181,7 +262,10 @@ export function usePinProof() {
         setTabUrl(t.url ?? '');
         return;
       }
-      const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
+      const [t] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
       if (t?.id !== undefined) {
         setTabId(t.id);
         setTabUrl(t.url ?? '');
@@ -208,7 +292,10 @@ export function usePinProof() {
       setSiteAllowed(false);
       return;
     }
-    const check = () => chrome.permissions.contains({ origins: [pattern] }).then(setSiteAllowed, () => setSiteAllowed(false));
+    const check = () =>
+      chrome.permissions
+        .contains({ origins: [pattern] })
+        .then(setSiteAllowed, () => setSiteAllowed(false));
     check();
     chrome.permissions.onAdded.addListener(check);
     chrome.permissions.onRemoved.addListener(check);
@@ -222,10 +309,14 @@ export function usePinProof() {
   const toggleSite = useCallback(
     async (on: boolean) => {
       if (!pattern || tabId === null) return;
-      const ok = on ? await chrome.permissions.request({ origins: [pattern] }) : await chrome.permissions.remove({ origins: [pattern] });
+      const ok = on
+        ? await chrome.permissions.request({ origins: [pattern] })
+        : await chrome.permissions.remove({ origins: [pattern] });
       if (!ok) return;
       setSiteAllowed(on);
-      await chrome.runtime.sendMessage({ type: 'bn:sync-sites' }).catch(() => {});
+      await chrome.runtime
+        .sendMessage({ type: 'bn:sync-sites' })
+        .catch(() => {});
       await chrome.tabs.reload(tabId);
     },
     [pattern, tabId],
@@ -234,7 +325,7 @@ export function usePinProof() {
   const disableSite = useCallback(() => toggleSite(false), [toggleSite]);
 
   const toContent = useCallback(
-    async <T = unknown,>(msg: ToContent): Promise<T | null> => {
+    async <T = unknown>(msg: ToContent): Promise<T | null> => {
       if (tabId === null) return null;
       try {
         return (await chrome.tabs.sendMessage(tabId, msg)) as T;
@@ -250,7 +341,10 @@ export function usePinProof() {
   /** 상태를 보낸다. 포트가 이미 끊겼으면 false */
   const postState = useCallback((port: chrome.runtime.Port): boolean => {
     try {
-      port.postMessage({ type: 'bn:state', state: overlayRef.current } satisfies PortToContent);
+      port.postMessage({
+        type: 'bn:state',
+        state: overlayRef.current,
+      } satisfies PortToContent);
       return true;
     } catch {
       if (portRef.current === port) portRef.current = null;
@@ -316,52 +410,86 @@ export function usePinProof() {
   }, [loadPendingSaves, say]);
 
   const attemptSave = useCallback(
-    async (save: PendingItemSave, requestPermission = false): Promise<boolean> => {
+    async (
+      save: PendingItemSave,
+      requestPermission = false,
+    ): Promise<boolean> => {
       const uid = save.item.evidence.uid;
       const previous = saveRuns.current.get(uid) ?? Promise.resolve(false);
-      const run: Promise<boolean> = previous.catch(() => false).then(async () => {
-        const current = await db.getPendingSave(uid);
-        if (!current || current.revision !== save.revision) {
-          // 그사이 지웠거나 더 새 저장이 생겼다. 맡은 것을 내려놓기 전에 목록부터 맞춘다
-          if (handleRef.current) await loadPendingSaves(handleRef.current);
-          return false;
-        }
-        if (save.revision && !latestSaveRevision.current.has(uid)) latestSaveRevision.current.set(uid, save.revision);
-        setSavingUids((uids) => new Set(uids).add(save.item.evidence.uid));
-        try {
-          if (!(await ensurePermission(save.folder, requestPermission))) throw new Error('폴더 쓰기 권한이 필요합니다.');
-          const summary = await writeItem(save.folder, { ...save.item, updated: nowStamp() }, save.create, save.fields);
-          const item = { ...save.item, category: summary.category, status: summary.status, sent: summary.sent, evidence: { ...save.item.evidence, note: summary.note } };
-          const settled = await db.settlePendingSave(save, { item });
-          const folder = handleRef.current;
-          const sameFolder = folder && await folder.isSameEntry(save.folder);
-          if (settled && sameFolder && handleRef.current === folder && latestSaveRevision.current.get(uid) === save.revision && item.app === originRef.current) {
-            modelsRef.current = new Map(modelsRef.current).set(item.id, item);
-            setModels(modelsRef.current);
+      const run: Promise<boolean> = previous
+        .catch(() => false)
+        .then(async () => {
+          const current = await db.getPendingSave(uid);
+          if (!current || current.revision !== save.revision) {
+            // 그사이 지웠거나 더 새 저장이 생겼다. 맡은 것을 내려놓기 전에 목록부터 맞춘다
+            if (handleRef.current) await loadPendingSaves(handleRef.current);
+            return false;
           }
-          return settled;
-        } catch (e) {
-          if (await db.settlePendingSave(save, { error: String(e) })) say(`파일 저장 실패: ${String(e)}`, 'warn');
-          return false;
-        } finally {
-          setSavingUids((uids) => {
-            const next = new Set(uids);
-            next.delete(save.item.evidence.uid);
-            return next;
-          });
-          const h = handleRef.current;
-          if (h) await loadPendingSaves(h);
-        }
-      });
+          if (save.revision && !latestSaveRevision.current.has(uid))
+            latestSaveRevision.current.set(uid, save.revision);
+          setSavingUids((uids) => new Set(uids).add(save.item.evidence.uid));
+          try {
+            if (!(await ensurePermission(save.folder, requestPermission)))
+              throw new Error('폴더 쓰기 권한이 필요합니다.');
+            const summary = await writeItem(
+              save.folder,
+              { ...save.item, updated: nowStamp() },
+              save.create,
+              save.fields,
+            );
+            const item = {
+              ...save.item,
+              category: summary.category,
+              status: summary.status,
+              sent: summary.sent,
+              evidence: { ...save.item.evidence, note: summary.note },
+            };
+            const settled = await db.settlePendingSave(save, { item });
+            const folder = handleRef.current;
+            const sameFolder =
+              folder && (await folder.isSameEntry(save.folder));
+            if (
+              settled &&
+              sameFolder &&
+              handleRef.current === folder &&
+              latestSaveRevision.current.get(uid) === save.revision &&
+              item.app === originRef.current
+            ) {
+              modelsRef.current = new Map(modelsRef.current).set(item.id, item);
+              setModels(modelsRef.current);
+            }
+            return settled;
+          } catch (e) {
+            if (await db.settlePendingSave(save, { error: String(e) }))
+              say(`파일 저장 실패: ${String(e)}`, 'warn');
+            return false;
+          } finally {
+            setSavingUids((uids) => {
+              const next = new Set(uids);
+              next.delete(save.item.evidence.uid);
+              return next;
+            });
+            const h = handleRef.current;
+            if (h) await loadPendingSaves(h);
+          }
+        });
       saveRuns.current.set(uid, run);
-      void run.finally(() => { if (saveRuns.current.get(uid) === run) saveRuns.current.delete(uid); }).catch(() => {});
+      void run
+        .finally(() => {
+          if (saveRuns.current.get(uid) === run) saveRuns.current.delete(uid);
+        })
+        .catch(() => {});
       return run;
     },
     [origin, loadPendingSaves, say],
   );
 
   const queueSave = useCallback(
-    async (item: Item, create: boolean, fields: ItemEditField[]): Promise<PendingItemSave | null> => {
+    async (
+      item: Item,
+      create: boolean,
+      fields: ItemEditField[],
+    ): Promise<PendingItemSave | null> => {
       const h = handleRef.current;
       if (!h) return null;
       const revision = crypto.randomUUID();
@@ -373,30 +501,45 @@ export function usePinProof() {
     [loadPendingSaves],
   );
 
-  const persistItem = useCallback(async (item: Item, create = false, fields: ItemEditField[] = ['note', 'category', 'sent']): Promise<boolean> => {
-    const release = holdSave(item, fields.every((field) => field === 'sent') ? 'sent' : 'edit');
-    try {
-      const save = await queueSave(item, create, fields);
-      return save ? await attemptSave(save) : false;
-    } finally {
-      release();
-    }
-  }, [holdSave, queueSave, attemptSave]);
+  const persistItem = useCallback(
+    async (
+      item: Item,
+      create = false,
+      fields: ItemEditField[] = ['note', 'category', 'sent'],
+    ): Promise<boolean> => {
+      const release = holdSave(
+        item,
+        fields.every((field) => field === 'sent') ? 'sent' : 'edit',
+      );
+      try {
+        const save = await queueSave(item, create, fields);
+        return save ? await attemptSave(save) : false;
+      } finally {
+        release();
+      }
+    },
+    [holdSave, queueSave, attemptSave],
+  );
 
-  const retrySave = useCallback(async (uid: string) => {
-    const h = handleRef.current;
-    if (!h) return;
-    const save = (await db.listPendingSaves(h)).find((entry) => entry.item.evidence.uid === uid);
-    if (!save) return;
-    const release = holdSave(save.item, 'retry');
-    try {
-      if (!await attemptSave(save, true)) return;
-      await refreshRecords();
-      say(`#${padId(save.item.id)} 항목을 저장했습니다.`);
-    } finally {
-      release();
-    }
-  }, [holdSave, attemptSave, refreshRecords, say]);
+  const retrySave = useCallback(
+    async (uid: string) => {
+      const h = handleRef.current;
+      if (!h) return;
+      const save = (await db.listPendingSaves(h)).find(
+        (entry) => entry.item.evidence.uid === uid,
+      );
+      if (!save) return;
+      const release = holdSave(save.item, 'retry');
+      try {
+        if (!(await attemptSave(save, true))) return;
+        await refreshRecords();
+        say(`#${padId(save.item.id)} 항목을 저장했습니다.`);
+      } finally {
+        release();
+      }
+    },
+    [holdSave, attemptSave, refreshRecords, say],
+  );
 
   /** 증거 하나로 지금 카테고리에 새 항목을 만든다 */
   const createItem = useCallback(
@@ -405,16 +548,20 @@ export function usePinProof() {
         const h = handleRef.current;
         if (!origin || !h || !(await ensurePermission(h, false))) return null;
         const pending = await db.listPendingSaves(h);
-        if (pending.some((save) => save.item.evidence.uid === evidence.uid)) return null;
+        if (pending.some((save) => save.item.evidence.uid === evidence.uid))
+          return null;
         const item: Item = {
-          id: Math.max(await nextItemId(h), ...pending.map((save) => save.item.id + 1)),
+          id: Math.max(
+            await nextItemId(h),
+            ...pending.map((save) => save.item.id + 1),
+          ),
           category,
           status: '대기',
           created: nowStamp(),
           app: origin,
           evidence: { ...evidence, letter: undefined },
         };
-        return await persistItem(item, true) ? item : null;
+        return (await persistItem(item, true)) ? item : null;
       });
       creating.current = run.catch(() => {});
       return run;
@@ -423,19 +570,28 @@ export function usePinProof() {
   );
 
   /** 러너에게 인사한다. 러너가 꺼져 있으면 이때 켜지고, 이 프로젝트가 연결되어 있는지 알려 준다 */
-  const probeRunner = useCallback(async (h: FileSystemDirectoryHandle | null) => {
-    const hello = await callRunnerHost({ type: 'hello' });
-    if (!hello?.ok) {
-      setRunnerHost({ installed: false, linked: false });
-      return;
-    }
-    if (!h) {
-      setRunnerHost({ installed: true, linked: false });
-      return;
-    }
-    const reply = await callRunnerHost({ type: 'hello', projectId: await ensureProjectId(h) });
-    setRunnerHost({ installed: true, linked: Boolean(reply?.ok && reply.linked) });
-  }, []);
+  const probeRunner = useCallback(
+    async (h: FileSystemDirectoryHandle | null) => {
+      const hello = await callRunnerHost({ type: 'hello' });
+      if (!hello?.ok) {
+        setRunnerHost({ installed: false, linked: false });
+        return;
+      }
+      if (!h) {
+        setRunnerHost({ installed: true, linked: false });
+        return;
+      }
+      const reply = await callRunnerHost({
+        type: 'hello',
+        projectId: await ensureProjectId(h),
+      });
+      setRunnerHost({
+        installed: true,
+        linked: Boolean(reply?.ok && reply.linked),
+      });
+    },
+    [],
+  );
 
   const loadOrigin = useCallback(async () => {
     handleRef.current = null;
@@ -492,17 +648,30 @@ export function usePinProof() {
   const openForReview = useCallback(
     async ({ url, selectors, uid, arrived }: ReviewTarget) => {
       if (tabId === null) return;
-      pendingFlash.current = selectors.length ? { url, selectors, uid, arrived } : null;
+      pendingFlash.current = selectors.length
+        ? { url, selectors, uid, arrived }
+        : null;
       if (url === tabUrl) await chrome.tabs.reload(tabId);
       else await chrome.tabs.update(tabId, { url });
     },
     [tabId, tabUrl],
   );
   const measure = useCallback(
-    async (selector: string, tag?: string) => (await toContent<MeasureReply>({ type: 'bn:measure', selector, tag }))?.measured ?? null,
+    async (selector: string, tag?: string) =>
+      (await toContent<MeasureReply>({ type: 'bn:measure', selector, tag }))
+        ?.measured ?? null,
     [toContent],
   );
-  const review = useReview({ folder: handleRef, waiting: views.reviewing, say, reload: refreshRecords, open: openForReview, measure, recordVerdict: collect.recordVerdict, recordUndone: collect.recordUndone });
+  const review = useReview({
+    folder: handleRef,
+    waiting: views.reviewing,
+    say,
+    reload: refreshRecords,
+    open: openForReview,
+    measure,
+    recordVerdict: collect.recordVerdict,
+    recordUndone: collect.recordUndone,
+  });
 
   /** 지금 담을 카테고리(앱별로 기억) */
   const setCategory = useCallback(
@@ -524,16 +693,26 @@ export function usePinProof() {
       // 이 화면에서 이미 담은(대기 중인) 대상이면 새로 담지 않고 그 항목을 가리킨다
       const page = pagePath(evidence.url);
       const existing = [...modelsRef.current.values()].find(
-        (i) => i.status === '대기' && pagePath(i.evidence.url) === page && sameTarget(i.evidence, evidence),
+        (i) =>
+          i.status === '대기' &&
+          pagePath(i.evidence.url) === page &&
+          sameTarget(i.evidence, evidence),
       );
       if (existing && views.mine.some((v) => v.summary.id === existing.id)) {
         setFreshUid(null);
         window.setTimeout(() => setFreshUid(existing.evidence.uid), 0);
-        say(`이미 #${padId(existing.id)}(${existing.category})로 담은 요소입니다.`, 'warn');
+        say(
+          `이미 #${padId(existing.id)}(${existing.category})로 담은 요소입니다.`,
+          'warn',
+        );
         return;
       }
       // 팝오버가 열린 사이 그 카테고리를 지우거나 이름을 바꿨으면 지금 카테고리로 담는다
-      const to = picked && (categories.includes(picked) || picked === categoryRef.current) ? picked : categoryRef.current;
+      const to =
+        picked &&
+        (categories.includes(picked) || picked === categoryRef.current)
+          ? picked
+          : categoryRef.current;
       const item = await createItem(evidence, to);
       if (!item) return false;
       // 팝오버에서 고른 카테고리를 다음 담기의 기본값으로 기억한다
@@ -542,7 +721,16 @@ export function usePinProof() {
       await refreshRecords();
       return true;
     },
-    [origin, connection, views, categories, createItem, setCategory, refreshRecords, say],
+    [
+      origin,
+      connection,
+      views,
+      categories,
+      createItem,
+      setCategory,
+      refreshRecords,
+      say,
+    ],
   );
 
   /** 메모: 편집용 원본은 바로, 파일은 잠시 모았다가 쓴다 */
@@ -559,7 +747,9 @@ export function usePinProof() {
       window.clearTimeout(waiting?.timer);
       const timer = window.setTimeout(() => {
         noteTimers.current.delete(id);
-        persistItem(modelsRef.current.get(id) ?? next, false, ['note']).then(refreshRecords);
+        persistItem(modelsRef.current.get(id) ?? next, false, ['note']).then(
+          refreshRecords,
+        );
         release(); // 이제 persistItem 이 맡는다
       }, 600);
       noteTimers.current.set(id, { timer, release });
@@ -579,7 +769,8 @@ export function usePinProof() {
     async (id: number, to: string) => {
       const item = modelsRef.current.get(id);
       if (!item || item.category === to) return;
-      if (!await persistItem({ ...item, category: to }, false, ['category'])) return;
+      if (!(await persistItem({ ...item, category: to }, false, ['category'])))
+        return;
       await refreshRecords();
       say(`#${padId(id)} 를 "${to}"(으)로 옮겼습니다.`);
     },
@@ -594,15 +785,25 @@ export function usePinProof() {
     async (id: number, archived: boolean, ask = true) => {
       const h = handleRef.current;
       if (!h || !origin) return;
-      if (ask && !window.confirm(`${archived ? '보관한 항목' : '항목'} #${padId(id)} 를 삭제할까요?\n\nmd 파일과 스크린샷이 지워지며 되돌릴 수 없습니다.`)) return;
+      if (
+        ask &&
+        !window.confirm(
+          `${archived ? '보관한 항목' : '항목'} #${padId(id)} 를 삭제할까요?\n\nmd 파일과 스크린샷이 지워지며 되돌릴 수 없습니다.`,
+        )
+      )
+        return;
       const release = cancelNoteSave(id);
       try {
-        const pending = (await db.listPendingSaves(h)).filter((save) => save.item.id === id);
+        const pending = (await db.listPendingSaves(h)).filter(
+          (save) => save.item.id === id,
+        );
         for (const save of pending) {
           await db.removePendingSave(save.item.evidence.uid);
           latestSaveRevision.current.delete(save.item.evidence.uid);
         }
-        await Promise.all(pending.map((save) => saveRuns.current.get(save.item.evidence.uid)));
+        await Promise.all(
+          pending.map((save) => saveRuns.current.get(save.item.evidence.uid)),
+        );
         await deleteItem(h, id, archived);
         await db.deleteItemModel(origin, id);
         setModels((m) => {
@@ -628,17 +829,27 @@ export function usePinProof() {
     async (list: ItemSummary[], question: string): Promise<boolean> => {
       const h = handleRef.current;
       if (!h || !origin) return false;
-      if (!list.length || !window.confirm(`${question}\n\nmd 파일과 스크린샷이 지워지며 되돌릴 수 없습니다.`)) return false;
+      if (
+        !list.length ||
+        !window.confirm(
+          `${question}\n\nmd 파일과 스크린샷이 지워지며 되돌릴 수 없습니다.`,
+        )
+      )
+        return false;
       const releases: (() => void)[] = [];
       try {
         const ids = new Set(list.map((summary) => summary.id));
-        const pending = (await db.listPendingSaves(h)).filter((save) => ids.has(save.item.id));
+        const pending = (await db.listPendingSaves(h)).filter((save) =>
+          ids.has(save.item.id),
+        );
         for (const save of pending) {
           releases.push(cancelNoteSave(save.item.id));
           await db.removePendingSave(save.item.evidence.uid);
           latestSaveRevision.current.delete(save.item.evidence.uid);
         }
-        await Promise.all(pending.map((save) => saveRuns.current.get(save.item.evidence.uid)));
+        await Promise.all(
+          pending.map((save) => saveRuns.current.get(save.item.evidence.uid)),
+        );
         for (const s of list) {
           releases.push(cancelNoteSave(s.id));
           await deleteItem(h, s.id, true);
@@ -666,7 +877,10 @@ export function usePinProof() {
   /** 보관함 비우기: 보관함 항목 전부 */
   const clearArchive = useCallback(() => {
     const list = summaries.filter((s) => s.archived);
-    return removeArchived(list, `보관함 항목 ${list.length}개를 모두 삭제할까요?`);
+    return removeArchived(
+      list,
+      `보관함 항목 ${list.length}개를 모두 삭제할까요?`,
+    );
   }, [summaries, removeArchived]);
 
   /** 보관함에서 되돌리기: 다시 대기 항목으로 */
@@ -701,15 +915,22 @@ export function usePinProof() {
         const item = modelsRef.current.get(id);
         if (!item) continue;
         handed.push(item);
-        if (!await persistItem({ ...item, sent }, false, ['sent'])) saved = false;
+        if (!(await persistItem({ ...item, sent }, false, ['sent'])))
+          saved = false;
       }
       await refreshRecords();
       if (collectOn) {
         // 전송은 넘기기를 기다리게 하지 않는다. 반려 기록은 항목 md 에서 읽는다
         const h = handleRef.current;
-        void Promise.all(handed.map(async (item) => ({ item, text: (h && (await readItemFiles(h, item.id).catch(() => null))?.text) || '' }))).then((entries) =>
-          recordHandoff(entries, via, runnerStatus?.agent),
-        );
+        void Promise.all(
+          handed.map(async (item) => ({
+            item,
+            text:
+              (h &&
+                (await readItemFiles(h, item.id).catch(() => null))?.text) ||
+              '',
+          })),
+        ).then((entries) => recordHandoff(entries, via, runnerStatus?.agent));
       }
       return saved;
     },
@@ -727,7 +948,8 @@ export function usePinProof() {
 
   const copyItem = useCallback(
     async (id: number) => {
-      if (await sendItems([id], itemsPrompt([itemFileName(id)]))) say(`#${padId(id)} 프롬프트를 복사했습니다.`);
+      if (await sendItems([id], itemsPrompt([itemFileName(id)])))
+        say(`#${padId(id)} 프롬프트를 복사했습니다.`);
     },
     [sendItems, say],
   );
@@ -737,7 +959,10 @@ export function usePinProof() {
     (name: string) => {
       const pending = views.mine.filter((v) => v.summary.category === name);
       const fresh = pending.filter((v) => !v.summary.sent);
-      return { ids: (fresh.length ? fresh : pending).map((v) => v.summary.id), fresh: fresh.length > 0 };
+      return {
+        ids: (fresh.length ? fresh : pending).map((v) => v.summary.id),
+        fresh: fresh.length > 0,
+      };
     },
     [views],
   );
@@ -750,7 +975,11 @@ export function usePinProof() {
         return;
       }
       if (await sendItems(ids, itemsPrompt(ids.map(itemFileName), name))) {
-        say(fresh ? `"${name}"의 새 항목 ${ids.length}건을 복사했습니다.` : `"${name}"의 대기 항목 ${ids.length}건을 다시 복사했습니다.`);
+        say(
+          fresh
+            ? `"${name}"의 새 항목 ${ids.length}건을 복사했습니다.`
+            : `"${name}"의 대기 항목 ${ids.length}건을 다시 복사했습니다.`,
+        );
       }
     },
     [categoryTargets, sendItems, say],
@@ -765,13 +994,26 @@ export function usePinProof() {
     async (ids: number[], category: string | undefined) => {
       const h = handleRef.current;
       if (!h || sendTarget === 'background') return false;
-      const reply = await callRunnerHost({ type: 'launch', projectId: await ensureProjectId(h), target: sendTarget, items: ids.map(itemFileName), category });
+      const reply = await callRunnerHost({
+        type: 'launch',
+        projectId: await ensureProjectId(h),
+        target: sendTarget,
+        items: ids.map(itemFileName),
+        category,
+      });
       if (reply?.ok) {
         // 보낸 기록을 남긴다. 앞서 미완료 · 실패한 요청의 표시가 이 기록으로 가려진다(러너는 launched 를 처리하지 않는다)
-        await writeRunnerRequest(h, { ...newRunnerRequest(ids.map(itemFileName), category), state: 'launched', target: sendTarget }).catch(() => {});
+        await writeRunnerRequest(h, {
+          ...newRunnerRequest(ids.map(itemFileName), category),
+          state: 'launched',
+          target: sendTarget,
+        }).catch(() => {});
         return true;
       }
-      say(`${SEND_TARGET_LABEL[sendTarget]}에서 열지 못했습니다: ${reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`}`, 'warn');
+      say(
+        `${SEND_TARGET_LABEL[sendTarget]}에서 열지 못했습니다: ${reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`}`,
+        'warn',
+      );
       return false;
     },
     [sendTarget, say],
@@ -783,16 +1025,30 @@ export function usePinProof() {
       const { ids, fresh } = categoryTargets(name);
       if (!h || ids.length === 0) return;
       if (sendTarget !== 'background') {
-        if ((await launchInteractive(ids, name)) && (await markSent(ids, sendTarget))) say(`"${name}"의 항목 ${ids.length}건을 ${SEND_TARGET_LABEL[sendTarget]}에서 열었습니다.`);
+        if (
+          (await launchInteractive(ids, name)) &&
+          (await markSent(ids, sendTarget))
+        )
+          say(
+            `"${name}"의 항목 ${ids.length}건을 ${SEND_TARGET_LABEL[sendTarget]}에서 열었습니다.`,
+          );
         return;
       }
       try {
-        await writeRunnerRequest(h, newRunnerRequest(ids.map(itemFileName), name));
+        await writeRunnerRequest(
+          h,
+          newRunnerRequest(ids.map(itemFileName), name),
+        );
       } catch (e) {
         say(`보내지 못했습니다: ${String(e)}`, 'warn');
         return;
       }
-      if (await markSent(ids, 'background')) say(fresh ? `"${name}"의 새 항목 ${ids.length}건을 보냈습니다.` : `"${name}"의 대기 항목 ${ids.length}건을 다시 보냈습니다.`);
+      if (await markSent(ids, 'background'))
+        say(
+          fresh
+            ? `"${name}"의 새 항목 ${ids.length}건을 보냈습니다.`
+            : `"${name}"의 대기 항목 ${ids.length}건을 다시 보냈습니다.`,
+        );
     },
     [categoryTargets, markSent, say, sendTarget, launchInteractive],
   );
@@ -804,16 +1060,26 @@ export function usePinProof() {
       const item = modelsRef.current.get(id);
       if (!h || !item) return;
       if (sendTarget !== 'background') {
-        if ((await launchInteractive([id], item.category)) && (await markSent([id], sendTarget))) say(`#${padId(id)} 를 ${SEND_TARGET_LABEL[sendTarget]}에서 열었습니다.`);
+        if (
+          (await launchInteractive([id], item.category)) &&
+          (await markSent([id], sendTarget))
+        )
+          say(
+            `#${padId(id)} 를 ${SEND_TARGET_LABEL[sendTarget]}에서 열었습니다.`,
+          );
         return;
       }
       try {
-        await writeRunnerRequest(h, newRunnerRequest([itemFileName(id)], item.category));
+        await writeRunnerRequest(
+          h,
+          newRunnerRequest([itemFileName(id)], item.category),
+        );
       } catch (e) {
         say(`보내지 못했습니다: ${String(e)}`, 'warn');
         return;
       }
-      if (await markSent([id], 'background')) say(`#${padId(id)} 를 보냈습니다.`);
+      if (await markSent([id], 'background'))
+        say(`#${padId(id)} 를 보냈습니다.`);
     },
     [markSent, say, sendTarget, launchInteractive],
   );
@@ -824,14 +1090,26 @@ export function usePinProof() {
     for (const r of runnerRequests) {
       const before = seen.get(r.id);
       if (before && before !== r.state) {
-        if (r.state === 'done') say(`"${r.category ?? '항목'}" 처리를 마쳤습니다.`);
-        if (r.state === 'incomplete' && r.handedOff) say(`"${r.category ?? '항목'}" 처리를 터미널로 넘겼습니다.`);
-        else if (r.state === 'incomplete' && r.stopped) say(`"${r.category ?? '항목'}" 처리를 멈췄습니다. 항목은 대기로 남았습니다.`);
+        if (r.state === 'done')
+          say(`"${r.category ?? '항목'}" 처리를 마쳤습니다.`);
+        if (r.state === 'incomplete' && r.handedOff)
+          say(`"${r.category ?? '항목'}" 처리를 터미널로 넘겼습니다.`);
+        else if (r.state === 'incomplete' && r.stopped)
+          say(
+            `"${r.category ?? '항목'}" 처리를 멈췄습니다. 항목은 대기로 남았습니다.`,
+          );
         else if (r.state === 'incomplete') {
           const done = r.completed?.length ?? 0;
-          say(`"${r.category ?? '항목'}" 처리가 미완료로 끝났습니다${done ? ` (완료 ${done}건 · 미완료 ${r.incomplete?.length ?? 0}건)` : ''}.`, 'warn');
+          say(
+            `"${r.category ?? '항목'}" 처리가 미완료로 끝났습니다${done ? ` (완료 ${done}건 · 미완료 ${r.incomplete?.length ?? 0}건)` : ''}.`,
+            'warn',
+          );
         }
-        if (r.state === 'failed') say(`"${r.category ?? '항목'}" 처리가 실패했습니다: ${r.error ?? '로그를 확인하세요'}`, 'warn');
+        if (r.state === 'failed')
+          say(
+            `"${r.category ?? '항목'}" 처리가 실패했습니다: ${r.error ?? '로그를 확인하세요'}`,
+            'warn',
+          );
       }
       seen.set(r.id, r.state);
     }
@@ -862,20 +1140,32 @@ export function usePinProof() {
         return;
       }
       const changed = await renameItemCategory(h, from, to);
-      await writeCategories(h, categories.map((c) => (c === from ? to : c)));
-      const changedKeys = new Map(changed.map((summary) => [`${summary.app}#${summary.id}`, summary]));
+      await writeCategories(
+        h,
+        categories.map((c) => (c === from ? to : c)),
+      );
+      const changedKeys = new Map(
+        changed.map((summary) => [`${summary.app}#${summary.id}`, summary]),
+      );
       for (const item of await db.listAllItemModels()) {
         const summary = changedKeys.get(`${item.app}#${item.id}`);
         if (!summary) continue;
         const next = { ...item, category: to, status: summary.status };
         await db.setItemModel(item.app, next);
-        if (item.app === origin) modelsRef.current = new Map(modelsRef.current).set(item.id, next);
+        if (item.app === origin)
+          modelsRef.current = new Map(modelsRef.current).set(item.id, next);
       }
       setModels(modelsRef.current);
       for (const save of await db.listPendingSaves(h)) {
         if (save.item.category === from) {
-          const next = await db.setPendingSave({ ...save, item: { ...save.item, category: to } });
-          latestSaveRevision.current.set(save.item.evidence.uid, next.revision!);
+          const next = await db.setPendingSave({
+            ...save,
+            item: { ...save.item, category: to },
+          });
+          latestSaveRevision.current.set(
+            save.item.evidence.uid,
+            next.revision!,
+          );
         }
       }
       if (categoryRef.current === from) setCategory(to);
@@ -893,7 +1183,9 @@ export function usePinProof() {
     async (name: string) => {
       const h = handleRef.current;
       if (!h || !origin || name === DEFAULT_CATEGORY) return;
-      const pending = summaries.filter((s) => !s.archived && s.status === '대기' && s.category === name);
+      const pending = summaries.filter(
+        (s) => !s.archived && s.status === '대기' && s.category === name,
+      );
       if (
         !window.confirm(
           pending.length
@@ -914,8 +1206,17 @@ export function usePinProof() {
           if (pending.some((summary) => summary.id === save.item.id)) {
             await db.removePendingSave(save.item.evidence.uid);
           } else if (save.item.category === name) {
-            const next = await db.setPendingSave({ ...save, item: { ...save.item, category: DEFAULT_CATEGORY }, fields: [...new Set([...(save.fields ?? []), 'category' as const])] });
-            latestSaveRevision.current.set(save.item.evidence.uid, next.revision!);
+            const next = await db.setPendingSave({
+              ...save,
+              item: { ...save.item, category: DEFAULT_CATEGORY },
+              fields: [
+                ...new Set([...(save.fields ?? []), 'category' as const]),
+              ],
+            });
+            latestSaveRevision.current.set(
+              save.item.evidence.uid,
+              next.revision!,
+            );
           }
         }
         await loadPendingSaves(h);
@@ -926,7 +1227,10 @@ export function usePinProof() {
             return n;
           });
         }
-        await writeCategories(h, categories.filter((c) => c !== name));
+        await writeCategories(
+          h,
+          categories.filter((c) => c !== name),
+        );
         if (categoryRef.current === name) setCategory(DEFAULT_CATEGORY);
       } catch (e) {
         say(String(e), 'warn');
@@ -937,13 +1241,24 @@ export function usePinProof() {
         releases.forEach((release) => release());
       }
     },
-    [origin, categories, summaries, setCategory, cancelNoteSave, loadPendingSaves, refreshRecords, say],
+    [
+      origin,
+      categories,
+      summaries,
+      setCategory,
+      cancelNoteSave,
+      loadPendingSaves,
+      refreshRecords,
+      say,
+    ],
   );
 
   /** 페이지 위 편집 팝오버에서 고친 내용 반영 */
   const onEdit = useCallback(
     (uid: string, edit: EvidenceEdit) => {
-      const item = [...modelsRef.current.values()].find((i) => i.evidence.uid === uid);
+      const item = [...modelsRef.current.values()].find(
+        (i) => i.evidence.uid === uid,
+      );
       if (!item) return;
       if (edit.action === 'note') updateNote(item.id, edit.note);
       else removeItem(item.id, false, false);
@@ -952,7 +1267,11 @@ export function usePinProof() {
   );
 
   useEffect(() => {
-    const listener = (msg: ToPanel, sender: chrome.runtime.MessageSender, sendResponse: (r?: unknown) => void) => {
+    const listener = (
+      msg: ToPanel,
+      sender: chrome.runtime.MessageSender,
+      sendResponse: (r?: unknown) => void,
+    ) => {
       if (sender.tab?.id !== tabId) return;
       if (msg.type === 'bn:captured') {
         onCaptured(msg.evidence, msg.category);
@@ -970,7 +1289,11 @@ export function usePinProof() {
         if (pf && msg.url === pf.url) {
           pendingFlash.current = null;
           window.setTimeout(() => {
-            void toContent({ type: 'bn:flash', selectors: pf.selectors, uid: pf.uid });
+            void toContent({
+              type: 'bn:flash',
+              selectors: pf.selectors,
+              uid: pf.uid,
+            });
             pf.arrived?.();
           }, 700);
         }
@@ -988,11 +1311,19 @@ export function usePinProof() {
     if (!h) return;
     setRunnerLinking(true);
     try {
-      const reply = await callRunnerHost({ type: 'link', projectId: await ensureProjectId(h), folderName: h.name });
+      const reply = await callRunnerHost({
+        type: 'link',
+        projectId: await ensureProjectId(h),
+        folderName: h.name,
+      });
       if (!reply) {
-        say(`에이전트를 연결하지 못했습니다. ${BRAND} 업데이트를 다시 실행해 주세요.`, 'warn');
+        say(
+          `에이전트를 연결하지 못했습니다. ${BRAND} 업데이트를 다시 실행해 주세요.`,
+          'warn',
+        );
       } else if (!reply.ok) {
-        if (!reply.cancelled) say(`에이전트를 연결하지 못했습니다: ${reply.error}`, 'warn');
+        if (!reply.cancelled)
+          say(`에이전트를 연결하지 못했습니다: ${reply.error}`, 'warn');
       } else {
         setRunnerHost({ installed: true, linked: true });
         say('에이전트를 연결했습니다.');
@@ -1008,31 +1339,46 @@ export function usePinProof() {
 
   /** 폴더를 골라 연결한다. withRunner 면 러너에도 연결한다 */
   /** 폴더를 고르고 연결한다. 연결했으면 true(패널이 티켓을 붙이는 전환을 보여 준다) */
-  const connect = useCallback(async (withRunner = false): Promise<boolean> => {
-    if (!origin) return false;
-    let root: FileSystemDirectoryHandle;
-    try {
-      root = USE_OPFS
-        ? await navigator.storage.getDirectory()
-        : await (window as unknown as { showDirectoryPicker: (o: object) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({
-            mode: 'readwrite',
-            id: 'pinproof-project',
-          });
-    } catch (e) {
-      const name = (e as DOMException).name;
-      if (name === 'AbortError') return false;
-      // 사이드 패널에서 폴더 선택이 막히는 환경이면 익스텐션 탭에서 대신 고른다
-      await chrome.tabs.create({ url: chrome.runtime.getURL(`/connect.html?origin=${encodeURIComponent(origin)}`) });
-      return false;
-    }
-    const ok = await connectFolder(origin, root, { confirmLegacy: () => USE_OPFS || window.confirm(LEGACY_CONFIRM) });
-    if (ok) {
-      await loadOrigin();
-      say(`"${root.name}" 폴더에 연결했습니다.`);
-      if (withRunner) await linkRunner();
-    }
-    return ok;
-  }, [origin, loadOrigin, linkRunner, say]);
+  const connect = useCallback(
+    async (withRunner = false): Promise<boolean> => {
+      if (!origin) return false;
+      let root: FileSystemDirectoryHandle;
+      try {
+        root = USE_OPFS
+          ? await navigator.storage.getDirectory()
+          : await (
+              window as unknown as {
+                showDirectoryPicker: (
+                  o: object,
+                ) => Promise<FileSystemDirectoryHandle>;
+              }
+            ).showDirectoryPicker({
+              mode: 'readwrite',
+              id: 'pinproof-project',
+            });
+      } catch (e) {
+        const name = (e as DOMException).name;
+        if (name === 'AbortError') return false;
+        // 사이드 패널에서 폴더 선택이 막히는 환경이면 익스텐션 탭에서 대신 고른다
+        await chrome.tabs.create({
+          url: chrome.runtime.getURL(
+            `/connect.html?origin=${encodeURIComponent(origin)}`,
+          ),
+        });
+        return false;
+      }
+      const ok = await connectFolder(origin, root, {
+        confirmLegacy: () => USE_OPFS || window.confirm(LEGACY_CONFIRM),
+      });
+      if (ok) {
+        await loadOrigin();
+        say(`"${root.name}" 폴더에 연결했습니다.`);
+        if (withRunner) await linkRunner();
+      }
+      return ok;
+    },
+    [origin, loadOrigin, linkRunner, say],
+  );
 
   const reconnect = useCallback(async () => {
     const h = handleRef.current;
@@ -1069,8 +1415,15 @@ export function usePinProof() {
     try {
       const { skipped } = await migrateLegacy(h);
       await refreshRecords();
-      if (skipped.length) say(`번호가 겹치는 기록(${skipped.map((n) => `#${padId(n)}`).join(', ')})은 옮기지 않았습니다. .bugnotes/ 에 남아 있습니다.`, 'warn');
-      else say('.bugnotes/ 를 .pinproof/ 로 옮겼습니다. 커맨드는 이제 /pinproof 입니다.');
+      if (skipped.length)
+        say(
+          `번호가 겹치는 기록(${skipped.map((n) => `#${padId(n)}`).join(', ')})은 옮기지 않았습니다. .bugnotes/ 에 남아 있습니다.`,
+          'warn',
+        );
+      else
+        say(
+          '.bugnotes/ 를 .pinproof/ 로 옮겼습니다. 커맨드는 이제 /pinproof 입니다.',
+        );
     } catch (e) {
       say(`옮기기 실패: ${String(e)}`, 'warn');
     }
@@ -1096,7 +1449,9 @@ export function usePinProof() {
 
   // connect.html 탭에서 연결을 마치면 다시 읽는다
   useEffect(() => {
-    const onChange = (changes: Record<string, chrome.storage.StorageChange>) => {
+    const onChange = (
+      changes: Record<string, chrome.storage.StorageChange>,
+    ) => {
       if (changes.lastConnected) loadOrigin();
     };
     chrome.storage.local.onChanged.addListener(onChange);
@@ -1107,7 +1462,10 @@ export function usePinProof() {
   const addPasted = useCallback(
     async (dt: DataTransfer) => {
       if (!tabUrl || !origin) return;
-      const items = await evidenceFromTransfer(dt, { url: tabUrl, route: routeOf(tabUrl) });
+      const items = await evidenceFromTransfer(dt, {
+        url: tabUrl,
+        route: routeOf(tabUrl),
+      });
       if (items.length === 0) {
         say('붙여넣을 이미지나 텍스트가 없습니다.', 'warn');
         return;
@@ -1122,15 +1480,24 @@ export function usePinProof() {
   const goTo = useCallback(
     async (ev: Evidence) => {
       if (tabId === null || !ev.selector) {
-        if (tabId !== null && ev.url !== tabUrl) await chrome.tabs.update(tabId, { url: ev.url });
+        if (tabId !== null && ev.url !== tabUrl)
+          await chrome.tabs.update(tabId, { url: ev.url });
         return;
       }
       if (ev.url === tabUrl) {
-        const res = await toContent<{ found: boolean }>({ type: 'bn:flash', selectors: selectorsOf(ev), uid: ev.uid });
+        const res = await toContent<{ found: boolean }>({
+          type: 'bn:flash',
+          selectors: selectorsOf(ev),
+          uid: ev.uid,
+        });
         if (!res) say('이 탭에서 요소를 찾지 못했습니다.', 'warn');
         return;
       }
-      pendingFlash.current = { url: ev.url, selectors: selectorsOf(ev), uid: ev.uid };
+      pendingFlash.current = {
+        url: ev.url,
+        selectors: selectorsOf(ev),
+        uid: ev.uid,
+      };
       await chrome.tabs.update(tabId, { url: ev.url });
     },
     [tabId, tabUrl, toContent, say],
@@ -1139,7 +1506,8 @@ export function usePinProof() {
   /** 목록에서 고른 증거가 지금 페이지(주소 전체가 같은 화면)에 있으면 그 마커를 반짝인다 */
   const locate = useCallback(
     (ev: Evidence) => {
-      if (!ev.selector || !tabUrl || pagePath(ev.url) !== pagePath(tabUrl)) return;
+      if (!ev.selector || !tabUrl || pagePath(ev.url) !== pagePath(tabUrl))
+        return;
       toContent({ type: 'bn:flash', selectors: selectorsOf(ev), uid: ev.uid });
     },
     [tabUrl, toContent],
@@ -1156,22 +1524,42 @@ export function usePinProof() {
    * 터미널을 열 수 없으면 이어 열기 명령을 복사한다.
    */
   const openRunnerTerminal = useCallback(
-    async (request: RunnerRequest, app: 'terminal' | 'desktop' = 'terminal') => {
+    async (
+      request: RunnerRequest,
+      app: 'terminal' | 'desktop' = 'terminal',
+    ) => {
       const h = handleRef.current;
       if (!h) return;
-      const reply = await callRunnerHost({ type: 'open', projectId: await ensureProjectId(h), requestId: request.id, app });
+      const reply = await callRunnerHost({
+        type: 'open',
+        projectId: await ensureProjectId(h),
+        requestId: request.id,
+        app,
+      });
       if (reply?.ok) {
-        say(app === 'desktop' ? 'Claude 앱에서 열었습니다.' : '터미널을 열었습니다.');
+        say(
+          app === 'desktop'
+            ? 'Claude 앱에서 열었습니다.'
+            : '터미널을 열었습니다.',
+        );
         return;
       }
       if (app === 'desktop') {
-        say(`Claude 앱에서 열지 못했습니다: ${reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`}`, 'warn');
+        say(
+          `Claude 앱에서 열지 못했습니다: ${reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`}`,
+          'warn',
+        );
         return;
       }
-      const why = reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`;
+      const why = reply
+        ? reply.error
+        : `${BRAND} 업데이트를 다시 실행해 주세요`;
       if (request.resumeCommand) {
         await navigator.clipboard.writeText(request.resumeCommand);
-        say(`터미널을 열지 못해 이어 열기 명령을 복사했습니다(${why}).`, 'warn');
+        say(
+          `터미널을 열지 못해 이어 열기 명령을 복사했습니다(${why}).`,
+          'warn',
+        );
       } else {
         say(`터미널을 열지 못했습니다: ${why}`, 'warn');
       }
@@ -1184,9 +1572,22 @@ export function usePinProof() {
     async (request: RunnerRequest) => {
       const h = handleRef.current;
       if (!h) return;
-      const reply = await callRunnerHost({ type: 'stop', projectId: await ensureProjectId(h), requestId: request.id });
-      if (reply?.ok) say(request.state === 'queued' ? '보내기를 취소했습니다.' : '멈추는 중입니다.');
-      else say(`멈추지 못했습니다: ${reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`}`, 'warn');
+      const reply = await callRunnerHost({
+        type: 'stop',
+        projectId: await ensureProjectId(h),
+        requestId: request.id,
+      });
+      if (reply?.ok)
+        say(
+          request.state === 'queued'
+            ? '보내기를 취소했습니다.'
+            : '멈추는 중입니다.',
+        );
+      else
+        say(
+          `멈추지 못했습니다: ${reply ? reply.error : `${BRAND} 업데이트를 다시 실행해 주세요`}`,
+          'warn',
+        );
     },
     [say],
   );
@@ -1207,7 +1608,11 @@ export function usePinProof() {
       try {
         await archiveRecord(h, summary.id, summary.archived);
         await refreshRecords();
-        say(summary.archived ? `#${summary.id} 를 되돌렸습니다.` : `#${summary.id} 를 보관했습니다.`);
+        say(
+          summary.archived
+            ? `#${summary.id} 를 되돌렸습니다.`
+            : `#${summary.id} 를 보관했습니다.`,
+        );
       } catch (e) {
         say(String(e), 'warn');
       }
@@ -1221,7 +1626,9 @@ export function usePinProof() {
       const h = handleRef.current;
       if (!h || !origin) return;
       const label = `#${padId(id)} "${title || '제목 없음'}"`;
-      const ok = window.confirm(`${label} 기록을 삭제할까요?\n\nmd 파일과 스크린샷이 프로젝트 폴더에서 지워지며 되돌릴 수 없습니다.\n(나중에 다시 볼 수도 있다면 [보관]을 쓰세요)`);
+      const ok = window.confirm(
+        `${label} 기록을 삭제할까요?\n\nmd 파일과 스크린샷이 프로젝트 폴더에서 지워지며 되돌릴 수 없습니다.\n(나중에 다시 볼 수도 있다면 [보관]을 쓰세요)`,
+      );
       if (!ok) return;
       try {
         await deleteRecord(h, id, archived);
@@ -1240,7 +1647,11 @@ export function usePinProof() {
     async (list: RecordSummary[], question: string): Promise<boolean> => {
       const h = handleRef.current;
       if (!h || !origin) return false;
-      const ok = list.length > 0 && window.confirm(`${question}\n\n보관한 기록까지 md 파일과 스크린샷이 프로젝트 폴더에서 지워지며 되돌릴 수 없습니다.`);
+      const ok =
+        list.length > 0 &&
+        window.confirm(
+          `${question}\n\n보관한 기록까지 md 파일과 스크린샷이 프로젝트 폴더에서 지워지며 되돌릴 수 없습니다.`,
+        );
       if (!ok) return false;
       // 이미 사라진 파일(다른 탭·에이전트가 먼저 지움)이 있어도 멈추지 않고 나머지를 지운다
       const failed: string[] = [];
@@ -1252,7 +1663,11 @@ export function usePinProof() {
           failed.push(`#${padId(r.id)}`);
         }
       }
-      if (failed.length) say(`이전 기록 ${list.length - failed.length}개를 삭제했습니다. ${failed.join(', ')} 는 지우지 못했습니다.`, 'warn');
+      if (failed.length)
+        say(
+          `이전 기록 ${list.length - failed.length}개를 삭제했습니다. ${failed.join(', ')} 는 지우지 못했습니다.`,
+          'warn',
+        );
       else say(`이전 기록 ${list.length}개를 삭제했습니다.`);
       await refreshRecords();
       return true;
@@ -1261,7 +1676,14 @@ export function usePinProof() {
   );
 
   /** 옛 기록 전부 삭제(보관한 기록 포함) */
-  const clearRecords = useCallback(() => removeRecords(records, `이전 기록 ${records.length}개를 모두 삭제할까요?`), [records, removeRecords]);
+  const clearRecords = useCallback(
+    () =>
+      removeRecords(
+        records,
+        `이전 기록 ${records.length}개를 모두 삭제할까요?`,
+      ),
+    [records, removeRecords],
+  );
 
   return {
     tabUrl,
@@ -1277,7 +1699,13 @@ export function usePinProof() {
     pendingSaves: leftoverSaves(pendingSaves, activeSaves),
     /** 저장이 끝나기 전에 넘기거나 옮기거나 지우면 안 되는 항목 · 카테고리인지 */
     itemSaving: (summary: ItemSummary) => isItemSaving(activeSaves, summary),
-    categorySaving: (name: string, list: ItemView[]) => isCategorySaving(activeSaves, origin, name, list.map((v) => v.summary)),
+    categorySaving: (name: string, list: ItemView[]) =>
+      isCategorySaving(
+        activeSaves,
+        origin,
+        name,
+        list.map((v) => v.summary),
+      ),
     savingUids,
     /** 진행 중이거나 남은 저장이 하나라도 있는지 */
     saving: pendingSaves.length > 0 || activeSaves.length > 0,
@@ -1316,9 +1744,15 @@ export function usePinProof() {
     /** 보내는 곳과, 그곳으로 [보내기] 를 쓸 수 있는지. 백그라운드는 러너가 켜져 있어야 하고, 터미널 · Claude 앱은 호스트에 연결만 돼 있으면 된다 */
     sendTarget,
     setSendTarget,
-    sendReady: sendTarget === 'background' ? isRunnerReady(runnerStatus) : Boolean(runnerHost?.installed && runnerHost.linked),
+    sendReady:
+      sendTarget === 'background'
+        ? isRunnerReady(runnerStatus)
+        : Boolean(runnerHost?.installed && runnerHost.linked),
     /** 보내기 버튼의 이름에 쓰는 에이전트 */
-    sendAgent: sendTarget === 'background' ? (runnerStatus?.agent ?? '에이전트') : 'Claude',
+    sendAgent:
+      sendTarget === 'background'
+        ? (runnerStatus?.agent ?? '에이전트')
+        : 'Claude',
     runnerAgent: runnerStatus?.agent,
     /** 러너를 설치했는지 · 이 프로젝트를 연결했는지 · 연결 중인지 */
     runnerInstalled: runnerHost?.installed ?? false,
@@ -1326,13 +1760,24 @@ export function usePinProof() {
     runnerLinking,
     linkRunner,
     /** 이 카테고리에서 러너가 아직 끝내지 않은 요청 */
-    runnerPending: (name: string) => runnerRequests.find((r) => r.category === name && (r.state === 'queued' || r.state === 'running')),
+    runnerPending: (name: string) =>
+      runnerRequests.find(
+        (r) =>
+          r.category === name &&
+          (r.state === 'queued' || r.state === 'running'),
+      ),
     /** 이 항목이 든 마지막 요청이 끝났는데 항목이 완료되지 않았으면 그 요청(멈춘 이유 · 이어 열기) */
-    runnerStoppedItem: (id: number) => stoppedRequestFor(runnerRequests, itemFileName(id)),
+    runnerStoppedItem: (id: number) =>
+      stoppedRequestFor(runnerRequests, itemFileName(id)),
     readRequestLog,
     openRunnerTerminal,
     stopRunnerRequest,
-    runnerPendingItem: (id: number) => runnerRequests.find((r) => r.items.includes(itemFileName(id)) && (r.state === 'queued' || r.state === 'running')),
+    runnerPendingItem: (id: number) =>
+      runnerRequests.find(
+        (r) =>
+          r.items.includes(itemFileName(id)) &&
+          (r.state === 'queued' || r.state === 'running'),
+      ),
     addPasted,
     goTo,
     locate,
@@ -1352,8 +1797,19 @@ export function usePinProof() {
       if (!item) return null;
       const installId = '(처음 연결할 때 만듦)';
       return [
-        buildHandoffEvent({ item, text: '', via: 'copy', installId, id: '(넘길 때마다 새로 만듦)' }),
-        buildVerdictEvent({ uid: item.evidence.uid, installId, id: '(검수할 때마다 새로 만듦)', rejected: { type: '기타', memo: '(반려할 때 쓴 메모)' } }),
+        buildHandoffEvent({
+          item,
+          text: '',
+          via: 'copy',
+          installId,
+          id: '(넘길 때마다 새로 만듦)',
+        }),
+        buildVerdictEvent({
+          uid: item.evidence.uid,
+          installId,
+          id: '(검수할 때마다 새로 만듦)',
+          rejected: { type: '기타', memo: '(반려할 때 쓴 메모)' },
+        }),
       ];
     },
   };

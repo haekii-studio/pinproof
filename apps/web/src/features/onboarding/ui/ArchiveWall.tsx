@@ -5,23 +5,78 @@ import { cn } from '@/shared/lib/cn';
 import { prefersReducedMotion } from '@/shared/lib/motion';
 
 const ITEMS = [
-  { project: '정산 콘솔', no: '#024', category: 'UI·UX 개선', memo: '합계가 카드 밖으로 넘쳐요' },
-  { project: '예약 앱', no: '#008', category: '버그', memo: '날짜를 바꾸면 인원이 초기화돼요' },
-  { project: '사내 위키', no: '#041', category: '문구', memo: '저장과 등록이 섞여 있어요' },
+  {
+    project: '정산 콘솔',
+    no: '#024',
+    category: 'UI·UX 개선',
+    memo: '합계가 카드 밖으로 넘쳐요',
+  },
+  {
+    project: '예약 앱',
+    no: '#008',
+    category: '버그',
+    memo: '날짜를 바꾸면 인원이 초기화돼요',
+  },
+  {
+    project: '사내 위키',
+    no: '#041',
+    category: '문구',
+    memo: '저장과 등록이 섞여 있어요',
+  },
   {
     project: '정산 콘솔',
     no: '#025',
     category: 'UI·UX 개선',
     memo: '내보내기 버튼이 화면 밖으로 잘려요',
   },
-  { project: '사내 위키', no: '#042', category: 'UI·UX 개선', memo: '표 머리글이 스크롤에 가려요' },
-  { project: '예약 앱', no: '#009', category: 'UI·UX 개선', memo: '선택한 날짜가 눈에 안 띄어요' },
-  { project: '정산 콘솔', no: '#026', category: 'UI·UX 개선', memo: '상태 글자가 다 안 보여요' },
-  { project: '예약 앱', no: '#011', category: '문구', memo: '취소 버튼이 두 개로 읽혀요' },
-  { project: '정산 콘솔', no: '#031', category: '버그', memo: '필터를 지워도 목록이 그대로예요' },
-  { project: '사내 위키', no: '#045', category: '버그', memo: '다크 모드에서 링크가 안 보여요' },
-  { project: '예약 앱', no: '#014', category: '버그', memo: '뒤로 가면 결제창이 다시 떠요' },
-  { project: '정산 콘솔', no: '#033', category: '문구', memo: '빈 화면에 안내가 없어요' },
+  {
+    project: '사내 위키',
+    no: '#042',
+    category: 'UI·UX 개선',
+    memo: '표 머리글이 스크롤에 가려요',
+  },
+  {
+    project: '예약 앱',
+    no: '#009',
+    category: 'UI·UX 개선',
+    memo: '선택한 날짜가 눈에 안 띄어요',
+  },
+  {
+    project: '정산 콘솔',
+    no: '#026',
+    category: 'UI·UX 개선',
+    memo: '상태 글자가 다 안 보여요',
+  },
+  {
+    project: '예약 앱',
+    no: '#011',
+    category: '문구',
+    memo: '취소 버튼이 두 개로 읽혀요',
+  },
+  {
+    project: '정산 콘솔',
+    no: '#031',
+    category: '버그',
+    memo: '필터를 지워도 목록이 그대로예요',
+  },
+  {
+    project: '사내 위키',
+    no: '#045',
+    category: '버그',
+    memo: '다크 모드에서 링크가 안 보여요',
+  },
+  {
+    project: '예약 앱',
+    no: '#014',
+    category: '버그',
+    memo: '뒤로 가면 결제창이 다시 떠요',
+  },
+  {
+    project: '정산 콘솔',
+    no: '#033',
+    category: '문구',
+    memo: '빈 화면에 안내가 없어요',
+  },
 ];
 
 const PROJECTS = [...new Set(ITEMS.map((item) => item.project))];
@@ -40,7 +95,9 @@ export function ArchiveWall() {
     if (!wall || next === project) return;
     // 줄어든 목록 때문에 아래 구역이 튀어 오르지 않게 높이를 붙잡아 둔다
     wall.style.minHeight = `${wall.offsetHeight}px`;
-    before.current = cards().map((card) => (card.hidden ? null : card.getBoundingClientRect()));
+    before.current = cards().map((card) =>
+      card.hidden ? null : card.getBoundingClientRect(),
+    );
     setProject(next);
   };
 
@@ -68,7 +125,13 @@ export function ArchiveWall() {
         });
         ghosts.append(ghost);
         ghost.animate(
-          [{}, { transform: `translateY(260px) rotate(${i % 2 ? 14 : -14}deg)`, opacity: 0 }],
+          [
+            {},
+            {
+              transform: `translateY(260px) rotate(${i % 2 ? 14 : -14}deg)`,
+              opacity: 0,
+            },
+          ],
           { duration: 480, easing: 'cubic-bezier(.5,0,.9,.5)' },
         ).onfinish = () => ghost.remove();
         return;
@@ -77,14 +140,21 @@ export function ArchiveWall() {
       card.animate(
         old
           ? [
-              { transform: `translate(${old.left - now.left}px,${old.top - now.top}px)` },
+              {
+                transform: `translate(${old.left - now.left}px,${old.top - now.top}px)`,
+              },
               { transform: 'none' },
             ]
           : [
               { transform: 'translateY(-160px) rotate(-9deg)', opacity: 0 },
               { transform: 'none', opacity: 1 },
             ],
-        { duration: 680, delay: old ? 0 : i * 22, easing: EASE, fill: 'backwards' },
+        {
+          duration: 680,
+          delay: old ? 0 : i * 22,
+          easing: EASE,
+          fill: 'backwards',
+        },
       );
     });
   }, [project]);
@@ -109,7 +179,12 @@ export function ArchiveWall() {
               },
               { transform: 'none' },
             ],
-            { duration: 1050, delay: 120 + i * 45, easing: EASE, fill: 'backwards' },
+            {
+              duration: 1050,
+              delay: 120 + i * 45,
+              easing: EASE,
+              fill: 'backwards',
+            },
           );
         });
       },
@@ -120,29 +195,31 @@ export function ArchiveWall() {
   }, []);
 
   return (
-    <section className="archive">
-      <div className="wrap">
-        <div className="archive-head">
+    <section className='archive'>
+      <div className='wrap'>
+        <div className='archive-head'>
           <h2>쌓인 디테일을 한눈에, {ARCHIVE_NAME}</h2>
-          <Link className="btn reversed" to="/archive">
+          <Link className='btn reversed' to='/archive'>
             Archive 열기
           </Link>
         </div>
-        <div className="filters" role="group" aria-label="프로젝트">
+        <div className='filters' role='group' aria-label='프로젝트'>
           {[null, ...PROJECTS].map((name) => (
             <button
               key={name ?? 'all'}
-              type="button"
+              type='button'
               aria-pressed={project === name}
               onClick={() => choose(name)}
             >
               {name ?? '모든 프로젝트'}
-              <span>{ITEMS.filter((item) => !name || item.project === name).length}</span>
+              <span>
+                {ITEMS.filter((item) => !name || item.project === name).length}
+              </span>
             </button>
           ))}
         </div>
-        <div className="wall-area">
-          <div className="wall" ref={wallRef}>
+        <div className='wall-area'>
+          <div className='wall' ref={wallRef}>
             {ITEMS.map((item) => (
               <article
                 key={item.no}
@@ -161,9 +238,9 @@ export function ArchiveWall() {
               </article>
             ))}
           </div>
-          <div className="ghosts" ref={ghostsRef} aria-hidden="true" />
+          <div className='ghosts' ref={ghostsRef} aria-hidden='true' />
         </div>
-        <p className="note">화면 속 항목은 예시입니다.</p>
+        <p className='note'>화면 속 항목은 예시입니다.</p>
       </div>
     </section>
   );

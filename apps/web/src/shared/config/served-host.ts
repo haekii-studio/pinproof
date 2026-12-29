@@ -3,6 +3,7 @@
  * 표시를 넣는 쪽은 apps/server/src/archive.mjs 의 SERVED_META.
  */
 export const SERVED_HOST: string | null =
-  typeof document !== 'undefined' && document.querySelector('meta[name="pinproof-server"]')
+  typeof document !== 'undefined' &&
+  document.querySelector('meta[name="pinproof-server"]')
     ? window.location.origin
     : null;

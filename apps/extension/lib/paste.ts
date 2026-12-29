@@ -16,9 +16,13 @@ function readAsDataUrl(blob: Blob): Promise<string> {
 async function imageToDataUrl(file: Blob): Promise<string> {
   try {
     const bmp = await createImageBitmap(file);
-    if (bmp.width <= MAX_WIDTH && file.type === 'image/png') return readAsDataUrl(file);
+    if (bmp.width <= MAX_WIDTH && file.type === 'image/png')
+      return readAsDataUrl(file);
     const k = Math.min(1, MAX_WIDTH / bmp.width);
-    const canvas = new OffscreenCanvas(Math.round(bmp.width * k), Math.round(bmp.height * k));
+    const canvas = new OffscreenCanvas(
+      Math.round(bmp.width * k),
+      Math.round(bmp.height * k),
+    );
     canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
     return readAsDataUrl(await canvas.convertToBlob({ type: 'image/png' }));
   } catch {
@@ -30,7 +34,10 @@ async function imageToDataUrl(file: Blob): Promise<string> {
  * 붙여넣기/끌어다 놓기 데이터를 증거로 바꾼다.
  * 이미지는 각각 하나의 증거, 텍스트는(이미지가 없을 때만) 하나의 증거로 만든다.
  */
-export async function evidenceFromTransfer(dt: DataTransfer, page: { url: string; route: string }): Promise<Evidence[]> {
+export async function evidenceFromTransfer(
+  dt: DataTransfer,
+  page: { url: string; route: string },
+): Promise<Evidence[]> {
   const base = (): Evidence => ({
     uid: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     kind: 'paste',
@@ -40,12 +47,20 @@ export async function evidenceFromTransfer(dt: DataTransfer, page: { url: string
     viewportWidth: 0,
     note: '',
   });
-  const images = Array.from(dt.files).filter((f) => f.type.startsWith('image/'));
+  const images = Array.from(dt.files).filter((f) =>
+    f.type.startsWith('image/'),
+  );
   const out: Evidence[] = [];
-  for (const img of images) out.push({ ...base(), screenshot: await imageToDataUrl(img) });
+  for (const img of images)
+    out.push({ ...base(), screenshot: await imageToDataUrl(img) });
   if (out.length === 0) {
     const text = dt.getData('text/plain').trim();
-    if (text) out.push({ ...base(), pastedText: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text });
+    if (text)
+      out.push({
+        ...base(),
+        pastedText:
+          text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text,
+      });
   }
   return out;
 }

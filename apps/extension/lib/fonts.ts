@@ -17,9 +17,19 @@ const FILES: [number, string][] = [
  */
 export function registerFonts() {
   if (typeof FontFace === 'undefined') return;
-  const unicodeRange = PAPERLOGY_RANGE.split(',').map((r) => `U+${r}`).join(',');
+  const unicodeRange = PAPERLOGY_RANGE.split(',')
+    .map((r) => `U+${r}`)
+    .join(',');
   for (const [weight, file] of FILES) {
-    const url = chrome.runtime.getURL(`/fonts/Paperlogy-${file}.woff2` as '/fonts/Paperlogy-4Regular.woff2');
-    document.fonts.add(new FontFace('Paperlogy', `url(${url}) format('woff2')`, { weight: String(weight), display: 'swap', unicodeRange }));
+    const url = chrome.runtime.getURL(
+      `/fonts/Paperlogy-${file}.woff2` as '/fonts/Paperlogy-4Regular.woff2',
+    );
+    document.fonts.add(
+      new FontFace('Paperlogy', `url(${url}) format('woff2')`, {
+        weight: String(weight),
+        display: 'swap',
+        unicodeRange,
+      }),
+    );
   }
 }

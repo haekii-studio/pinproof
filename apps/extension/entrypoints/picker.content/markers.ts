@@ -2,9 +2,20 @@ import { findBySelector } from '@/lib/dom';
 import { MarkerInfo } from '@/lib/messages';
 import { pagePath } from '@/lib/markdown';
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string) =>
+  s.replace(
+    /[&<>"]/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!,
+  );
 
-type Item = { m: MarkerInfo; el: HTMLButtonElement; target: Element | null; lastFind: number; x: number; y: number };
+type Item = {
+  m: MarkerInfo;
+  el: HTMLButtonElement;
+  target: Element | null;
+  lastFind: number;
+  x: number;
+  y: number;
+};
 
 /** 요소를 다시 찾는 간격(프레임워크가 다시 그려 요소가 바뀐 경우) */
 const REFIND_MS = 500;
@@ -72,7 +83,9 @@ export class Markers {
   }
 
   /** 마커 자리(화면 좌표). 화면에 없으면 null */
-  pointOf(uid: string): { x: number; y: number; target: Element | null } | null {
+  pointOf(
+    uid: string,
+  ): { x: number; y: number; target: Element | null } | null {
     const it = this.items.get(uid);
     if (!it || it.el.hidden) return null;
     return { x: it.x, y: it.y, target: it.target };
@@ -86,7 +99,8 @@ export class Markers {
   }
 
   setEditing(uid: string | null) {
-    for (const [id, it] of this.items) it.el.classList.toggle('editing', id === uid);
+    for (const [id, it] of this.items)
+      it.el.classList.toggle('editing', id === uid);
   }
 
   /** 패널 목록에서 고른 마커: 펄스 3회 + 남색 링 */
@@ -101,7 +115,10 @@ export class Markers {
   }
 
   /** 증거의 마커 자리를 계산한다(화면 좌표) */
-  locate(m: MarkerInfo, target: Element | null): { x: number; y: number } | null {
+  locate(
+    m: MarkerInfo,
+    target: Element | null,
+  ): { x: number; y: number } | null {
     if (m.kind === 'region') {
       if (!m.anchor) return null;
       return { x: m.anchor.x - scrollX, y: m.anchor.y - scrollY };
@@ -109,7 +126,10 @@ export class Markers {
     if (!target) return null;
     const r = target.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) return null;
-    return { x: r.left + Math.min(1, Math.max(0, m.anchor?.x ?? 0.5)) * r.width, y: r.top };
+    return {
+      x: r.left + Math.min(1, Math.max(0, m.anchor?.x ?? 0.5)) * r.width,
+      y: r.top,
+    };
   }
 
   tick() {
@@ -118,7 +138,12 @@ export class Markers {
       const here = it.m.page === page;
       const target = here && it.m.kind !== 'region' ? this.find(it) : null;
       const p = here ? this.locate(it.m, target) : null;
-      const visible = !!p && p.y > -12 && p.y < innerHeight + 12 && p.x > -12 && p.x < innerWidth + 12;
+      const visible =
+        !!p &&
+        p.y > -12 &&
+        p.y < innerHeight + 12 &&
+        p.x > -12 &&
+        p.x < innerWidth + 12;
       if (it.el.hidden === visible) it.el.hidden = !visible;
       if (!visible || !p) continue;
       if (p.x !== it.x || p.y !== it.y) {
