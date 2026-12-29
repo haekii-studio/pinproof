@@ -35,6 +35,24 @@ try {
   c.check((await diskBuild()) !== first, '커밋이 같아도 다시 빌드하면 값이 달라짐');
   c.check(await shown(), '새 빌드가 생기면 [새 버전 적용] 이 뜸');
   await h.snap('new-build');
+  // 맨 아래 줄이 가장 붐빌 때(대역: 러너를 설치했을 때의 [에이전트 연결] 을 넣는다)에도 버튼 글자가 꺾이지 않는지
+  const wrapped = [];
+  await panel.evaluate(() => document.querySelector('.end-actions').insertAdjacentHTML('beforeend', '<button id="stand-in" class="btn ghost runner-link">에이전트 연결</button>'));
+  for (const width of [300, 320, 360, 400]) {
+    await panel.setViewportSize({ width, height: 900 });
+    const bad = await panel.evaluate(() => {
+      const tall = [...document.querySelectorAll('.panel-end button')].filter((b) => {
+        const range = document.createRange();
+        range.selectNodeContents(b);
+        return range.getBoundingClientRect().height > 20;
+      });
+      return [...tall.map((b) => b.textContent.trim()), ...(document.documentElement.scrollWidth > innerWidth ? ['가로 넘침'] : [])];
+    });
+    if (bad.length) wrapped.push(`${width}px ${bad.join(' · ')}`);
+    if (width === 320) await h.snap('narrow-foot');
+  }
+  await panel.evaluate(() => document.querySelector('#stand-in').remove());
+  c.check(wrapped.length === 0, `버튼이 함께 나와도 글자가 한 줄임${wrapped.length ? `: ${wrapped.join(', ')}` : ''}`);
 
   // 앱 쪽이 새로고침됐는지, 막혔을 때 다시 켜지지 않았는지 보는 표시
   await app.evaluate(() => (window.__before = true));
