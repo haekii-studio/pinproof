@@ -49,7 +49,9 @@ import {
   MeasureReply,
   OverlayState,
   PANEL_PORT,
+  PageSize,
   PortToContent,
+  PortToPanel,
   ToContent,
   ToPanel,
 } from '@/lib/messages';
@@ -131,6 +133,8 @@ function markerOf(item: Item): MarkerInfo | null {
 
 export function usePinProof() {
   const [tabId, setTabId] = useState<number | null>(FIXED_TAB);
+  /** 대상 탭의 화면(뷰포트) 크기. 페이지와 이어지지 않았으면 null */
+  const [pageSize, setPageSize] = useState<PageSize | null>(null);
   const [tabUrl, setTabUrl] = useState<string>('');
   const [connection, setConnection] = useState<Connection>('none');
   /** 러너(apps/runner)의 연결 표시와 최근 요청. 러너가 없으면 null · [] */
@@ -355,13 +359,20 @@ export function usePinProof() {
   const connectPort = useCallback(() => {
     portRef.current?.disconnect();
     portRef.current = null;
+    setPageSize(null);
     if (tabId === null || !origin) return;
     try {
       const port = chrome.tabs.connect(tabId, { name: PANEL_PORT });
       portRef.current = port;
       port.onDisconnect.addListener(() => {
         void chrome.runtime.lastError;
-        if (portRef.current === port) portRef.current = null;
+        if (portRef.current !== port) return;
+        portRef.current = null;
+        setPageSize(null);
+      });
+      port.onMessage.addListener((msg: PortToPanel) => {
+        if (msg.type === 'bn:size' && portRef.current === port)
+          setPageSize(msg.size);
       });
       postState(port);
     } catch {
@@ -1719,6 +1730,7 @@ export function usePinProof() {
     reconnect,
     disconnect,
     // 카테고리·항목
+    pageSize,
     categories,
     category,
     setCategory,

@@ -185,6 +185,14 @@
   white-space: nowrap;
   min-width: 0;
 }
+/* 지금 화면의 너비 × 높이: 담을 곳 줄의 오른쪽 끝 */
+.page-size {
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-soft);
+}
 .cat-menu {
   position: absolute;
   z-index: 20;

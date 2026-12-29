@@ -1272,6 +1272,11 @@ function CategoryBar({ bn }: { bn: PanelModel }) {
         <span className='cat-trigger-name'>{bn.category}</span>
         <Chevron />
       </button>
+      {bn.pageSize && (
+        <span className='page-size' title='화면 크기'>
+          {bn.pageSize.width} × {bn.pageSize.height}
+        </span>
+      )}
       {open && (
         <div className='cat-menu'>
           <ul>

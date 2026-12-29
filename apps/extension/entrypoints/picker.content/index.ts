@@ -22,6 +22,7 @@ import {
   PANEL_PORT,
   PickMode,
   PortToContent,
+  PortToPanel,
   TARGET_ATTR,
   ToContent,
   ToPanel,
@@ -246,6 +247,7 @@ class Picker {
         this.markers.clear();
         this.toolbar.hide();
       });
+      this.postSize();
       this.toolbar.show();
     });
 
@@ -290,6 +292,8 @@ class Picker {
     for (const t of ['pointerdown', 'blur'] as const)
       window.addEventListener(t, () => this.chordTaps.reset(), true);
 
+    window.addEventListener('resize', () => this.postSize());
+
     // SPA route 변경 감지 → 패널에 현재 URL을 알린다
     setInterval(() => {
       if (location.href !== this.lastUrl) {
@@ -313,6 +317,14 @@ class Picker {
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+  }
+
+  /** 패널에 지금 화면(뷰포트)의 크기를 알린다 */
+  private postSize() {
+    this.port?.postMessage({
+      type: 'bn:size',
+      size: { width: innerWidth, height: innerHeight },
+    } satisfies PortToPanel);
   }
 
   private hello() {
