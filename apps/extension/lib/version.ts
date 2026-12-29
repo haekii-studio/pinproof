@@ -4,5 +4,7 @@ export type BuildCommit = { hash: string; dirty: boolean } | null;
 /** 패널에 보이는 버전. 예: `0.2.0 · b80927f`, 커밋하지 않은 수정이 있으면 `0.2.0 · b80927f · 수정됨` */
 export function versionLabel(version: string, commit: BuildCommit): string {
   if (!commit) return version;
-  return [version, commit.hash, ...(commit.dirty ? ['수정됨'] : [])].join(' · ');
+  return [version, commit.hash, ...(commit.dirty ? ['수정됨'] : [])].join(
+    ' · ',
+  );
 }

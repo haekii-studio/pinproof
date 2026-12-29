@@ -30,8 +30,16 @@ export class Outlines {
     this.items.forEach(({ el, box, num }, i) => {
       const r = rects[i];
       box.hidden = num.hidden = !el.isConnected;
-      Object.assign(box.style, { left: `${r.left - 2}px`, top: `${r.top - 2}px`, width: `${r.width + 4}px`, height: `${r.height + 4}px` });
-      Object.assign(num.style, { left: `${spots[i].x}px`, top: `${spots[i].y}px` });
+      Object.assign(box.style, {
+        left: `${r.left - 2}px`,
+        top: `${r.top - 2}px`,
+        width: `${r.width + 4}px`,
+        height: `${r.height + 4}px`,
+      });
+      Object.assign(num.style, {
+        left: `${spots[i].x}px`,
+        top: `${spots[i].y}px`,
+      });
       // 위로 스크롤해 화면을 벗어난 요소의 번호가 위 모서리에 남지 않게
       if (r.bottom <= 0 || r.right <= 0) num.hidden = true;
     });

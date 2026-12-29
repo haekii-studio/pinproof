@@ -1,7 +1,17 @@
 import { clusterItemsByIssue } from '@pinproof/shared';
-import { mergeHandoffs, type ArchiveEntry } from '@/entities/handoff/model/archive-entry';
+import {
+  mergeHandoffs,
+  type ArchiveEntry,
+} from '@/entities/handoff/model/archive-entry';
 import { describe, expect, it } from 'vitest';
-import { EMPTY_FILTERS, dateOf, filterItems, issueGroupKey, kindOf, type StatusFilter } from './filter-items';
+import {
+  EMPTY_FILTERS,
+  dateOf,
+  filterItems,
+  issueGroupKey,
+  kindOf,
+  type StatusFilter,
+} from './filter-items';
 
 function item(id: number, over: Partial<ArchiveEntry> = {}): ArchiveEntry {
   return {
@@ -27,7 +37,12 @@ function item(id: number, over: Partial<ArchiveEntry> = {}): ArchiveEntry {
 
 const items = [
   item(1, { issueKey: 'ISSUE-1' }),
-  item(2, { issueKey: 'ISSUE-1', category: '문구', archived: true, status: '완료' }),
+  item(2, {
+    issueKey: 'ISSUE-1',
+    category: '문구',
+    archived: true,
+    status: '완료',
+  }),
   item(3, { created: '2026-12-02T09:00:00Z' }),
   item(4, { kind: 'region' }),
 ];

@@ -7,7 +7,12 @@ function setup(text: string | null, running: () => Promise<unknown>) {
     if (text === null) throw new TypeError('Failed to fetch');
     return new Response(text);
   });
-  vi.stubGlobal('chrome', { runtime: { getURL: (file: string) => `chrome-extension://id/${file}`, sendMessage: running } });
+  vi.stubGlobal('chrome', {
+    runtime: {
+      getURL: (file: string) => `chrome-extension://id/${file}`,
+      sendMessage: running,
+    },
+  });
   vi.stubGlobal('fetch', read);
   return read;
 }
@@ -18,7 +23,9 @@ describe('hasNewBuild', () => {
   it('폴더의 빌드가 실행 중인 빌드와 다르면 새 빌드다', async () => {
     const read = setup(buildFileText('b'), async () => 'a');
     expect(await hasNewBuild()).toBe(true);
-    expect(read).toHaveBeenCalledWith(`chrome-extension://id/${BUILD_FILE}`, { cache: 'no-store' });
+    expect(read).toHaveBeenCalledWith(`chrome-extension://id/${BUILD_FILE}`, {
+      cache: 'no-store',
+    });
   });
 
   it('같은 빌드면 새 빌드가 아니다', async () => {
@@ -32,7 +39,9 @@ describe('hasNewBuild', () => {
   });
 
   it('background 에 묻지 못하면 새 빌드로 보지 않는다', async () => {
-    setup(buildFileText('b'), async () => Promise.reject(new Error('Receiving end does not exist')));
+    setup(buildFileText('b'), async () =>
+      Promise.reject(new Error('Receiving end does not exist')),
+    );
     expect(await hasNewBuild()).toBe(false);
   });
 

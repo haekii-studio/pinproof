@@ -61,12 +61,18 @@ async function readItemsFromDir(
   projectName: string,
 ): Promise<ArchiveItemDetail[]> {
   const result: ArchiveItemDetail[] = [];
-  const entries = (dir as unknown as AsyncIterable<[string, FileSystemHandle]>);
+  const entries = dir as unknown as AsyncIterable<[string, FileSystemHandle]>;
   for await (const [name, handle] of entries) {
     if (handle.kind !== 'file' || itemIdFromFileName(name) === null) continue;
     const text = await readTextFile(dir, name);
     if (!text) continue;
-    const parsed = parseItemDetail(text, name, archived, projectId, projectName);
+    const parsed = parseItemDetail(
+      text,
+      name,
+      archived,
+      projectId,
+      projectName,
+    );
     if (!parsed) continue;
     const assetRel = parsed.screenshotRelPath || itemAssetPath(parsed.id);
     const screenshotUrl = await readAssetBlobUrl(dir, assetRel);
@@ -105,7 +111,14 @@ export async function loadProjectFromHandle(
     try {
       const parsed = JSON.parse(catText);
       if (Array.isArray(parsed)) {
-        categories = [...new Set([DEFAULT_CATEGORY, ...parsed.filter((v): v is string => typeof v === 'string').map(normalizeCategory)])];
+        categories = [
+          ...new Set([
+            DEFAULT_CATEGORY,
+            ...parsed
+              .filter((v): v is string => typeof v === 'string')
+              .map(normalizeCategory),
+          ]),
+        ];
       }
     } catch {
       // ignore invalid json
@@ -153,7 +166,9 @@ async function copyAssetIfExists(
     const file = await fh.getFile();
     const dstAssets = await getSubDir(dstDir, 'assets', true);
     if (!dstAssets) return;
-    const dstFh = await dstAssets.getFileHandle(assetFileName, { create: true });
+    const dstFh = await dstAssets.getFileHandle(assetFileName, {
+      create: true,
+    });
     const writable = await dstFh.createWritable();
     await writable.write(await file.arrayBuffer());
     await writable.close();
@@ -165,7 +180,9 @@ async function copyAssetIfExists(
 
 /** 항목의 그림: 담을 때 찍은 화면과 검수할 때 다시 찍은 화면 */
 const assetNames = (id: number) =>
-  [itemAssetPath(id), itemAfterAssetPath(id)].map((path) => path.split('/').pop()!);
+  [itemAssetPath(id), itemAfterAssetPath(id)].map((path) =>
+    path.split('/').pop()!,
+  );
 
 async function resolveItemsDir(
   rootHandle: FileSystemDirectoryHandle,
@@ -183,7 +200,9 @@ export async function moveItemArchiveStateInFs(
   toArchived: boolean,
 ): Promise<void> {
   const itemsDir = await resolveItemsDir(rootHandle);
-  const archiveDir = await itemsDir.getDirectoryHandle('archive', { create: true });
+  const archiveDir = await itemsDir.getDirectoryHandle('archive', {
+    create: true,
+  });
   const srcDir = item.archived ? archiveDir : itemsDir;
   const dstDir = toArchived ? archiveDir : itemsDir;
   if (srcDir === dstDir) return;

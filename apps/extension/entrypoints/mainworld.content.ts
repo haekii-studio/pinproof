@@ -1,5 +1,10 @@
 import { detectReact } from '@/lib/adapters/react';
-import { BRIDGE_KEY, BridgeRequest, BridgeResponse, TARGET_ATTR } from '@/lib/messages';
+import {
+  BRIDGE_KEY,
+  BridgeRequest,
+  BridgeResponse,
+  TARGET_ATTR,
+} from '@/lib/messages';
 
 /**
  * 페이지 JS와 같은 MAIN world에서 document_start에 실행된다.
@@ -26,7 +31,12 @@ export default defineContentScript({
           data = null;
         }
       }
-      const res: BridgeResponse = { key: BRIDGE_KEY, dir: 'res', id: msg.id, data };
+      const res: BridgeResponse = {
+        key: BRIDGE_KEY,
+        dir: 'res',
+        id: msg.id,
+        data,
+      };
       window.postMessage(res, location.origin);
     });
   },

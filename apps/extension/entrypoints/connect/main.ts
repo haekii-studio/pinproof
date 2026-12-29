@@ -12,19 +12,28 @@ loadTheme().then((p) => applyTheme(document.documentElement, p));
 
 document.getElementById('pick')!.addEventListener('click', async () => {
   try {
-    const root = await (window as unknown as { showDirectoryPicker: (o: object) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({
+    const root = await (
+      window as unknown as {
+        showDirectoryPicker: (o: object) => Promise<FileSystemDirectoryHandle>;
+      }
+    ).showDirectoryPicker({
       mode: 'readwrite',
       id: 'pinproof-project',
     });
-    const ok = await connectFolder(origin, root, { confirmLegacy: () => window.confirm(LEGACY_CONFIRM) });
+    const ok = await connectFolder(origin, root, {
+      confirmLegacy: () => window.confirm(LEGACY_CONFIRM),
+    });
     if (!ok) {
       status.textContent = '취소했습니다.';
       return;
     }
-    await chrome.storage.local.set({ lastConnected: { origin, at: Date.now() } });
+    await chrome.storage.local.set({
+      lastConnected: { origin, at: Date.now() },
+    });
     status.textContent = `"${root.name}" 폴더에 연결했습니다. 이 탭은 닫아도 됩니다.`;
     setTimeout(() => window.close(), 1200);
   } catch (e) {
-    if ((e as DOMException).name !== 'AbortError') status.textContent = `연결 실패: ${String(e)}`;
+    if ((e as DOMException).name !== 'AbortError')
+      status.textContent = `연결 실패: ${String(e)}`;
   }
 });

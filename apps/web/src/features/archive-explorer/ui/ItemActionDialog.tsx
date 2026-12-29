@@ -54,17 +54,17 @@ export function ItemActionDialog({
   return (
     <AlertDialog
       ref={ref}
-      id="archive-item-action"
+      id='archive-item-action'
       label={`${target} ${copy.ask}`}
-      describedBy="archive-item-action-body"
+      describedBy='archive-item-action-body'
       onClose={onClose}
     >
       <h2>
         {target} {copy.ask}
       </h2>
-      <p id="archive-item-action-body">{copy.body}</p>
+      <p id='archive-item-action-body'>{copy.body}</p>
       <footer>
-        <Button variant="outlined" onClick={onClose}>
+        <Button variant='outlined' onClick={onClose}>
           취소
         </Button>
         <Button

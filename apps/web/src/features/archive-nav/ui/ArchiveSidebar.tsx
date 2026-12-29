@@ -48,7 +48,7 @@ export interface ArchiveSidebarProps {
 
 export function ArchiveBrand() {
   return (
-    <span className="inline-flex items-center gap-2 text-sm font-extrabold tracking-tight">
+    <span className='inline-flex items-center gap-2 text-sm font-extrabold tracking-tight'>
       <PinIcon size={22} />
       {ARCHIVE_NAME}
     </span>
@@ -75,23 +75,25 @@ export function ArchiveSidebar({
   return (
     <SidebarNavigation
       label={`${ARCHIVE_NAME} 메뉴`}
-      className="h-full"
+      className='h-full'
       header={<ArchiveBrand />}
       footer={
         <>
-          <div className="flex items-center gap-2">
+          <div className='flex items-center gap-2'>
             <Link
-              to="/"
-              className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-line px-2 text-[11px] text-ink-soft transition-colors hover:bg-wash hover:text-ink"
+              to='/'
+              className='inline-flex h-7 items-center gap-1 rounded-[2px] border border-line px-2 text-[11px] text-ink-soft transition-colors hover:bg-wash hover:text-ink'
             >
               온보딩 페이지
               <ExternalIcon size={11} />
             </Link>
-            <span className="font-mono text-[11px] text-ink-soft">{ARCHIVE_VERSION}</span>
+            <span className='font-mono text-[11px] text-ink-soft'>
+              {ARCHIVE_VERSION}
+            </span>
             <Button
-              size="s"
-              variant="plain"
-              className="ml-auto"
+              size='s'
+              variant='plain'
+              className='ml-auto'
               aria-label={`테마: ${themeLabel(theme)} · 누르면 ${themeLabel(nextThemePref(theme))}`}
               title={`테마: ${themeLabel(theme)}`}
               start={<ThemeModeIcon pref={theme} size={16} />}
@@ -119,7 +121,7 @@ export function ArchiveSidebar({
         </SidebarNavigationItem>
       </SidebarNavigationGroup>
 
-      <SidebarNavigationGroup label="프로젝트">
+      <SidebarNavigationGroup label='프로젝트'>
         {showAll && (
           <SidebarNavigationItem
             icon={<LayersIcon size={15} />}

@@ -1,4 +1,11 @@
-import { FILM_LENGTH, SCENES, clamp, mix, nearestStill, sceneProgress } from '../model/scenes';
+import {
+  FILM_LENGTH,
+  SCENES,
+  clamp,
+  mix,
+  nearestStill,
+  sceneProgress,
+} from '../model/scenes';
 
 type Ease = (k: number) => number;
 type Point = [number, number];
@@ -25,7 +32,9 @@ const INTRO_END = 1400;
 export function mountFilm(film: HTMLElement): () => void {
   const el = <T extends Element = HTMLElement>(name: string) =>
     film.querySelector<T>(`[data-el="${name}"]`)!;
-  const all = (selector: string) => [...film.querySelectorAll<HTMLElement>(selector)];
+  const all = (selector: string) => [
+    ...film.querySelectorAll<HTMLElement>(selector),
+  ];
 
   const stage = el('stage');
   const night = el('night');
@@ -46,7 +55,9 @@ export function mountFilm(film: HTMLElement): () => void {
   const pins = all('.pin');
   const tickets = all('.tk');
   const approvals = all('.tk em');
-  const flaws = [0, 1, 2].map((i) => film.querySelector<HTMLElement>(`[data-flaw="${i}"]`)!);
+  const flaws = [0, 1, 2].map((i) =>
+    film.querySelector<HTMLElement>(`[data-flaw="${i}"]`)!,
+  );
   const captions = all('.cap').map((node) => ({
     node,
     from: Number(node.dataset.in),
@@ -66,7 +77,14 @@ export function mountFilm(film: HTMLElement): () => void {
   const seg = (from: number, to: number, ease: Ease = inOut) =>
     ease(clamp((t - from) / (to - from)));
 
-  const place = (node: HTMLElement, x: number, y: number, s = 1, rotate = 0, opacity = 1) => {
+  const place = (
+    node: HTMLElement,
+    x: number,
+    y: number,
+    s = 1,
+    rotate = 0,
+    opacity = 1,
+  ) => {
     node.style.transform = `translate(${x}px,${y}px) rotate(${rotate}deg) scale(${s})`;
     node.style.opacity = String(opacity);
     node.style.visibility = opacity < 0.01 ? 'hidden' : 'visible';
@@ -81,7 +99,10 @@ export function mountFilm(film: HTMLElement): () => void {
       Math.min(r.left + r.width * 0.4, w.right - r.width * 0.12),
       r.left + r.width * 0.55,
     ][i];
-    return [(x - base.left) / scale, (r.top + r.height * 0.3 - base.top) / scale];
+    return [
+      (x - base.left) / scale,
+      (r.top + r.height * 0.3 - base.top) / scale,
+    ];
   };
 
   const measure = () => {
@@ -113,11 +134,18 @@ export function mountFilm(film: HTMLElement): () => void {
     const fixed = seg(3.62, 3.95);
     const filed = seg(4.34, 4.62);
     const zoom = mix(1.02, 1, flat) * (1 + 0.5 * close);
-    const worldScale = zoom * (1 - 0.3 * leave * (1 - back)) * mix(1, 0.16, filed);
+    const worldScale =
+      zoom * (1 - 0.3 * leave * (1 - back)) * mix(1, 0.16, filed);
     const slam =
-      t > 4.02 && t < 4.14 ? Math.sin((t - 4.02) * 150) * 5 * (1 - (t - 4.02) / 0.12) : 0;
+      t > 4.02 && t < 4.14
+        ? Math.sin((t - 4.02) * 150) * 5 * (1 - (t - 4.02) / 0.12)
+        : 0;
     const x = (320 - fx) * zoom + slam + tilt * (-22 + pointer.x * 10);
-    const y = (320 - fy) * zoom - 105 * close + 190 * filed + tilt * (18 + pointer.y * 8);
+    const y =
+      (320 - fy) * zoom -
+      105 * close +
+      190 * filed +
+      tilt * (18 + pointer.y * 8);
     world.style.transform =
       `perspective(1500px) translate(${x}px,${y}px) rotateX(${tilt * (34 - pointer.y * 5)}deg) ` +
       `rotateY(${tilt * pointer.x * 7}deg) rotateZ(${tilt * -15}deg) scale(${worldScale})`;
@@ -140,7 +168,8 @@ export function mountFilm(film: HTMLElement): () => void {
     pins.forEach((pin, i) => {
       const fall = dropped[i];
       const pulled = seg(3.66 + i * 0.09, 3.86 + i * 0.09);
-      const hop = picked[i] > 0 && picked[i] < 1 ? Math.sin(picked[i] * Math.PI) * 24 : 0;
+      const hop =
+        picked[i] > 0 && picked[i] < 1 ? Math.sin(picked[i] * Math.PI) * 24 : 0;
       place(
         pin,
         spots[i][0],
@@ -162,8 +191,16 @@ export function mountFilm(film: HTMLElement): () => void {
       const straight = 1 - seg(2.4, 2.6);
       if (t <= 4.3) {
         const tx = mix(mix(320, [122, 320, 518][i], park), 320, gather);
-        const ty = mix(mix(mix(330, 408, pop), 574, park), 320 + (i - 1) * 146, gather);
-        const rot = mix(mix((1 - born) * -10, [-4, 2, -2][i], park), [-3, 2, -1.5][i], gather);
+        const ty = mix(
+          mix(mix(330, 408, pop), 574, park),
+          320 + (i - 1) * 146,
+          gather,
+        );
+        const rot = mix(
+          mix((1 - born) * -10, [-4, 2, -2][i], park),
+          [-3, 2, -1.5][i],
+          gather,
+        );
         place(
           ticket,
           tx,
@@ -213,12 +250,15 @@ export function mountFilm(film: HTMLElement): () => void {
 
     // 보관함, 그리고 Archive 구역으로 이어지는 반전 면
     const raised = seg(4.32, 4.5, outQuart);
-    box.forEach((part) => place(part, 0, (1 - raised) * 280, 1, 0, raised ? 1 : 0));
+    box.forEach((part) =>
+      place(part, 0, (1 - raised) * 280, 1, 0, raised ? 1 : 0),
+    );
     const v = view.getBoundingClientRect();
     const s = stage.getBoundingClientRect();
     const full = Math.hypot(s.width, s.height);
     const ending = t > 4.3;
-    const radius = full * (ending ? seg(5, 5.3) : seg(1.88, 2.14) * (1 - seg(3.26, 3.5)));
+    const radius =
+      full * (ending ? seg(5, 5.3) : seg(1.88, 2.14) * (1 - seg(3.26, 3.5)));
     const cx = v.left - s.left + v.width / 2;
     const cy = v.top - s.top + v.height / 2 + (ending ? 205 * scale : 0);
     night.style.clipPath = `circle(${radius}px at ${cx}px ${cy}px)`;
@@ -230,7 +270,8 @@ export function mountFilm(film: HTMLElement): () => void {
       const opacity = enter * (1 - exit);
       node.style.opacity = String(opacity);
       // 버튼이 있는 첫 문구만 초점에서도 뺀다. 나머지는 화면 낭독기가 언제나 읽을 수 있게 둔다
-      if (i === 0) node.style.visibility = opacity < 0.02 ? 'hidden' : 'visible';
+      if (i === 0)
+        node.style.visibility = opacity < 0.02 ? 'hidden' : 'visible';
       node.style.transform = `translateY(${t < to ? (1 - enter) * 34 : exit * -34}px)`;
     });
     railButtons.forEach((button, i) =>
@@ -244,7 +285,8 @@ export function mountFilm(film: HTMLElement): () => void {
   const travel = () => film.offsetHeight - stage.offsetHeight;
 
   const target = () => {
-    const at = clamp(-film.getBoundingClientRect().top / travel()) * FILM_LENGTH;
+    const at =
+      clamp(-film.getBoundingClientRect().top / travel()) * FILM_LENGTH;
     return reduced.matches ? nearestStill(at) : at;
   };
 
@@ -253,8 +295,12 @@ export function mountFilm(film: HTMLElement): () => void {
     const elapsed = now - introStart;
     introDone = elapsed > INTRO_END || reduced.matches;
     dropped = [0, 1, 2].map((i) => {
-      const k = introDone ? 1 : clamp((elapsed - PIN_DELAY - i * PIN_STAGGER) / PIN_FALL);
-      return k < 0.72 ? (k / 0.72) ** 2.4 : 1 - Math.sin(((k - 0.72) / 0.28) * Math.PI) * 0.05;
+      const k = introDone
+        ? 1
+        : clamp((elapsed - PIN_DELAY - i * PIN_STAGGER) / PIN_FALL);
+      return k < 0.72
+        ? (k / 0.72) ** 2.4
+        : 1 - Math.sin(((k - 0.72) / 0.28) * Math.PI) * 0.05;
     });
   };
 
@@ -286,7 +332,10 @@ export function mountFilm(film: HTMLElement): () => void {
     'pointermove',
     (e) => {
       if (e.pointerType !== 'mouse' || t > 0.5 || reduced.matches) return;
-      pointer = { x: (e.clientX / innerWidth) * 2 - 1, y: (e.clientY / innerHeight) * 2 - 1 };
+      pointer = {
+        x: (e.clientX / innerWidth) * 2 - 1,
+        y: (e.clientY / innerHeight) * 2 - 1,
+      };
       wake();
     },
     { signal },

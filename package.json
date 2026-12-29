@@ -21,7 +21,7 @@
     "rename:brand": "node .github/scripts/rename-brand.mjs",
     "runner": "node apps/runner/bin/pinproof-runner.mjs",
     "server": "node apps/server/bin/pinproof-server.mjs",
-    "format:css": "prettier --write \"apps/**/*.css\" \"packages/**/*.css\""
+    "format": "prettier --write \"apps/**/*.{ts,tsx,css}\" \"packages/**/*.{ts,tsx,css}\""
   },
   "devDependencies": {
     "prettier": "^3.10.1"

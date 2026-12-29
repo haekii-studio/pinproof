@@ -21,46 +21,46 @@ export function LocalFlow() {
   const [connected, setConnected] = useState(false);
 
   return (
-    <section className="local">
-      <div className="wrap">
+    <section className='local'>
+      <div className='wrap'>
         <h2>기록은 내 프로젝트 폴더에 남습니다</h2>
-        <div className="flow" data-on={connected}>
-          <div className="node">
+        <div className='flow' data-on={connected}>
+          <div className='node'>
             <b>Chrome</b>
             <span>화면에서 담기</span>
           </div>
-          <div className="wire">
+          <div className='wire'>
             <i />
           </div>
-          <div className="node solid">
+          <div className='node solid'>
             <b>.pinproof/</b>
             <span>내 프로젝트 폴더</span>
           </div>
-          <div className="wire late">
+          <div className='wire late'>
             <i />
           </div>
-          <div className="node">
+          <div className='node'>
             <b>에이전트</b>
             <span>읽고 고치기</span>
           </div>
-          <div className="up l">
+          <div className='up l'>
             <i />
           </div>
-          <div className="up r">
+          <div className='up r'>
             <i />
           </div>
-          <div className="server">
+          <div className='server'>
             <div>
               <b>{BRAND} 서버</b>
               <span>
-                직접 띄우는 Docker 서버. 넘긴 메모를 모아 에이전트가 MCP로 읽습니다.{' '}
-                <a href={LINKS.serverGuide}>서버 설치 안내</a>
+                직접 띄우는 Docker 서버. 넘긴 메모를 모아 에이전트가 MCP로
+                읽습니다. <a href={LINKS.serverGuide}>서버 설치 안내</a>
               </span>
             </div>
             <button
-              type="button"
-              role="switch"
-              className="sw"
+              type='button'
+              role='switch'
+              className='sw'
               aria-checked={connected}
               aria-label={`${BRAND} 서버 연결 예시`}
               onClick={() => setConnected((on) => !on)}
@@ -69,7 +69,7 @@ export function LocalFlow() {
             </button>
           </div>
         </div>
-        <div className="faq">
+        <div className='faq'>
           {FAQ.map((item) => (
             <details key={item.q}>
               <summary>{item.q}</summary>

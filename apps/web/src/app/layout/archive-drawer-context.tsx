@@ -1,4 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   applyThemePref,
   nextThemePref,
@@ -14,7 +20,9 @@ interface ArchiveDrawerContextValue {
   cycleTheme: () => void;
 }
 
-const ArchiveDrawerContext = createContext<ArchiveDrawerContextValue | null>(null);
+const ArchiveDrawerContext = createContext<ArchiveDrawerContextValue | null>(
+  null,
+);
 
 export function ArchiveDrawerProvider({ children }: { children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -42,7 +50,9 @@ export function ArchiveDrawerProvider({ children }: { children: ReactNode }) {
 export function useArchiveDrawer(): ArchiveDrawerContextValue {
   const ctx = useContext(ArchiveDrawerContext);
   if (!ctx) {
-    throw new Error('useArchiveDrawer must be used inside ArchiveDrawerProvider');
+    throw new Error(
+      'useArchiveDrawer must be used inside ArchiveDrawerProvider',
+    );
   }
   return ctx;
 }

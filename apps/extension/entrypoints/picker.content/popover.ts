@@ -5,9 +5,14 @@ import { Outlines } from './outlines';
 
 export type Box = { left: number; top: number; width: number; height: number };
 
-const CHEVRON_DOWN = '<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4L5 6.5l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEVRON_DOWN =
+  '<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4L5 6.5l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string) =>
+  s.replace(
+    /[&<>"]/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!,
+  );
 
 export interface PopoverHead {
   /** 요소 이름 (예: `<td>`), 없으면 생략 */
@@ -97,7 +102,10 @@ export class Popover {
     const to = o.to
       ? `<label class="p-to pick" title="#${pad(o.to.num)} 로 담깁니다. 카테고리를 고르세요"><span class="lt temp">${o.to.num}</span>` +
         `<select class="p-cat" aria-label="담을 카테고리">${o.to.categories
-          .map((c) => `<option value="${esc(c)}"${c === o.to!.category ? ' selected' : ''}>${esc(c)}</option>`)
+          .map(
+            (c) =>
+              `<option value="${esc(c)}"${c === o.to!.category ? ' selected' : ''}>${esc(c)}</option>`,
+          )
           .join('')}</select>${CHEVRON_DOWN}</label>`
       : '<span class="p-to loose" title="사이드 패널에서 프로젝트 폴더를 연결하면 담을 수 있습니다">폴더 미연결</span>';
     const card = this.build(
@@ -152,7 +160,10 @@ export class Popover {
     if (o.pin) {
       this.pin.textContent = o.to ? String(o.to.num) : '';
       this.pin.classList.toggle('loose', !o.to);
-      Object.assign(this.pin.style, { left: `${o.pin.x}px`, top: `${o.pin.y}px` });
+      Object.assign(this.pin.style, {
+        left: `${o.pin.x}px`,
+        top: `${o.pin.y}px`,
+      });
       this.pin.hidden = false;
     }
     this.mount(card, o.x, o.target);
@@ -237,7 +248,12 @@ export class Popover {
     if (!this.trackEl || this.sel.hidden) return;
     if (!this.trackEl.isConnected) return;
     const r = this.trackEl.getBoundingClientRect();
-    this.placeSel({ left: r.left, top: r.top, width: r.width, height: r.height });
+    this.placeSel({
+      left: r.left,
+      top: r.top,
+      width: r.width,
+      height: r.height,
+    });
   }
 
   private build(cls: string, label: string, body: string): HTMLElement {
@@ -246,11 +262,20 @@ export class Popover {
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-label', label);
     card.innerHTML = `<button class="handle" aria-label="팝오버 옮기기" tabindex="-1"></button>${body}`;
-    card.querySelector('.handle')!.addEventListener('mousedown', (e) => this.dragCard(card, e as MouseEvent));
+    card
+      .querySelector('.handle')!
+      .addEventListener('mousedown', (e) =>
+        this.dragCard(card, e as MouseEvent),
+      );
     return card;
   }
 
-  private wire(card: HTMLElement, ta: HTMLTextAreaElement, submit: () => void, acts: Record<string, () => void>) {
+  private wire(
+    card: HTMLElement,
+    ta: HTMLTextAreaElement,
+    submit: () => void,
+    acts: Record<string, () => void>,
+  ) {
     const grow = () => {
       ta.style.height = 'auto';
       ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`;
@@ -275,7 +300,9 @@ export class Popover {
       }
     });
     card.addEventListener('click', (e) => {
-      const act = (e.target as Element).closest('[data-act]')?.getAttribute('data-act');
+      const act = (e.target as Element)
+        .closest('[data-act]')
+        ?.getAttribute('data-act');
       if (act && acts[act]) acts[act]();
       else if (act === 'cancel') this.cancel();
     });
@@ -289,7 +316,12 @@ export class Popover {
   }
 
   private placeSel(b: Box) {
-    Object.assign(this.sel.style, { left: `${b.left - 2}px`, top: `${b.top - 2}px`, width: `${b.width + 4}px`, height: `${b.height + 4}px` });
+    Object.assign(this.sel.style, {
+      left: `${b.left - 2}px`,
+      top: `${b.top - 2}px`,
+      width: `${b.width + 4}px`,
+      height: `${b.height + 4}px`,
+    });
   }
 
   /** 클릭 x 를 가운데로, 대상 아래 10px. 아래가 모자라면 위로, 그래도 안 되면 화면 아래에 붙인다 */
@@ -303,8 +335,17 @@ export class Popover {
     const left = Math.min(Math.max(10, x - w / 2), innerWidth - w - 10);
     const below = target.top + target.height + 10;
     const above = target.top - h - 10;
-    const top = below + h <= innerHeight - 10 ? below : above >= 10 ? above : Math.max(10, innerHeight - h - 10);
-    Object.assign(card.style, { left: `${left}px`, top: `${top}px`, visibility: '' });
+    const top =
+      below + h <= innerHeight - 10
+        ? below
+        : above >= 10
+          ? above
+          : Math.max(10, innerHeight - h - 10);
+    Object.assign(card.style, {
+      left: `${left}px`,
+      top: `${top}px`,
+      visibility: '',
+    });
   }
 
   private dragCard(card: HTMLElement, e: MouseEvent) {
@@ -335,7 +376,9 @@ function gapsHtml(gaps: ElementGap[] = []): string {
       const label = GAP_LABEL[g.side];
       return `<button type="button" class="p-gap" data-text="${label} 간격 ${g.px}px" title="${esc(g.to)} 까지. 누르면 메모에 넣습니다">${label} ${g.px}</button>`;
     });
-  return buttons.length ? `<div class="p-gaps" role="group" aria-label="간격(px)">${buttons.join('')}</div>` : '';
+  return buttons.length
+    ? `<div class="p-gaps" role="group" aria-label="간격(px)">${buttons.join('')}</div>`
+    : '';
 }
 
 function headHtml(h: PopoverHead, right: string): string {
@@ -344,17 +387,25 @@ function headHtml(h: PopoverHead, right: string): string {
   return (
     `<div class="p-row"><span class="p-name">${name}${quote}</span>${right}</div>` +
     (h.meta ? `<div class="p-meta">${esc(h.meta)}</div>` : '') +
-    (h.src ? `<div class="p-src" title="${esc(h.src)}">${esc(h.src)}</div>` : '')
+    (h.src
+      ? `<div class="p-src" title="${esc(h.src)}">${esc(h.src)}</div>`
+      : '')
   );
 }
 
-export function pickedHead(els: { label?: string; tag?: string }[]): PopoverHead {
-  return { name: `요소 ${els.length}개`, meta: els.map((e, i) => `${i + 1} <${e.label ?? e.tag}>`).join('  ') };
+export function pickedHead(
+  els: { label?: string; tag?: string }[],
+): PopoverHead {
+  return {
+    name: `요소 ${els.length}개`,
+    meta: els.map((e, i) => `${i + 1} <${e.label ?? e.tag}>`).join('  '),
+  };
 }
 
 /** 마커 정보로 팝오버 머리를 만든다 */
 export function headOf(m: MarkerInfo): PopoverHead {
-  if (m.kind === 'region') return { name: `영역 ${m.rect?.width ?? 0}×${m.rect?.height ?? 0}` };
+  if (m.kind === 'region')
+    return { name: `영역 ${m.rect?.width ?? 0}×${m.rect?.height ?? 0}` };
   if (m.others?.length) return pickedHead([m, ...m.others]);
   return {
     name: m.label || m.tag ? `<${m.label ?? m.tag}>` : undefined,

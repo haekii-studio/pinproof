@@ -11,7 +11,9 @@ const MAX_MS = 2600;
  */
 export function useReplay(steps: number) {
   const [run, setRun] = useState(0);
-  const [step, setStep] = useState(() => (prefersReducedMotion() ? Infinity : 0));
+  const [step, setStep] = useState(() =>
+    prefersReducedMotion() ? Infinity : 0,
+  );
 
   useEffect(() => {
     if (prefersReducedMotion()) {
@@ -31,5 +33,9 @@ export function useReplay(steps: number) {
     // 항목을 새로 읽어 날짜 수가 바뀌어도 다시 재생하지 않는다
   }, [run]);
 
-  return { step, playing: step !== Infinity, replay: () => setRun((n) => n + 1) };
+  return {
+    step,
+    playing: step !== Infinity,
+    replay: () => setRun((n) => n + 1),
+  };
 }

@@ -62,7 +62,8 @@ export interface OverlayState {
 export type PortToContent = { type: 'bn:state'; state: OverlayState };
 
 /** 페이지 위 편집 팝오버에서 고친 내용 (content → 패널) */
-export type EvidenceEdit = { action: 'note'; note: string } | { action: 'delete' };
+export type EvidenceEdit =
+  { action: 'note'; note: string } | { action: 'delete' };
 
 /** content script → 사이드 패널 (chrome.runtime.sendMessage) */
 export type ToPanel =
@@ -88,7 +89,17 @@ export type ToKeeper = { type: 'bn:keep-folder'; origin: string };
 
 /** isolated world ↔ MAIN world (window.postMessage) */
 export const BRIDGE_KEY = '__pinproof_bridge__';
-export type BridgeRequest =
-  | { key: typeof BRIDGE_KEY; dir: 'req'; id: string; op: 'component'; target: string };
-export type BridgeResponse = { key: typeof BRIDGE_KEY; dir: 'res'; id: string; data: unknown };
+export type BridgeRequest = {
+  key: typeof BRIDGE_KEY;
+  dir: 'req';
+  id: string;
+  op: 'component';
+  target: string;
+};
+export type BridgeResponse = {
+  key: typeof BRIDGE_KEY;
+  dir: 'res';
+  id: string;
+  data: unknown;
+};
 export const TARGET_ATTR = 'data-pinproof-target';

@@ -20,15 +20,15 @@ function OnboardingHeader() {
   const { theme, cycleTheme } = useArchiveDrawer();
   return (
     <header>
-      <Link className="logo" to="/">
+      <Link className='logo' to='/'>
         <PinIcon size={21} />
         {BRAND}
       </Link>
-      <nav aria-label="주요 메뉴">
-        <Link to="/archive">Archive</Link>
-        <a href="#start">설치</a>
+      <nav aria-label='주요 메뉴'>
+        <Link to='/archive'>Archive</Link>
+        <a href='#start'>설치</a>
         <button
-          type="button"
+          type='button'
           onClick={cycleTheme}
           aria-label={`테마 변경 (현재: ${themeLabel(theme)})`}
         >
@@ -41,7 +41,7 @@ function OnboardingHeader() {
 
 function OnboardingPage() {
   return (
-    <div className="onb">
+    <div className='onb'>
       <main>
         <WorkflowFilm header={<OnboardingHeader />} />
         <ArchiveWall />
@@ -49,7 +49,7 @@ function OnboardingPage() {
         <InstallSection />
       </main>
       <footer>
-        <div className="wrap">
+        <div className='wrap'>
           <span>
             <b>{BRAND}</b> 버전 {ONBOARDING_VERSION}
           </span>

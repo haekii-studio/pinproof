@@ -1,4 +1,11 @@
-import { Button, Callout, Drawer, EmptyState, Spinner, useToast } from '@haekii-studio/ui-react';
+import {
+  Button,
+  Callout,
+  Drawer,
+  EmptyState,
+  Spinner,
+  useToast,
+} from '@haekii-studio/ui-react';
 import { ARCHIVE_NAME } from '@pinproof/shared';
 import { createFileRoute } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -10,7 +17,10 @@ import {
 import { mergeHandoffs } from '@/entities/handoff/model/archive-entry';
 import { useServerHandoffs } from '@/entities/handoff/model/use-server-handoffs';
 import { ArchiveAnalyticsPanel } from '@/features/archive-analytics/ui/ArchiveAnalyticsPanel';
-import { EMPTY_FILTERS, type ItemFilters } from '@/features/archive-explorer/model/filter-items';
+import {
+  EMPTY_FILTERS,
+  type ItemFilters,
+} from '@/features/archive-explorer/model/filter-items';
 import { ArchiveExplorer } from '@/features/archive-explorer/ui/ArchiveExplorer';
 import type { ItemAction } from '@/features/archive-explorer/ui/ItemActionDialog';
 import {
@@ -18,10 +28,18 @@ import {
   ArchiveSidebar,
   type ArchiveView,
 } from '@/features/archive-nav/ui/ArchiveSidebar';
-import { ServerDialog, serverErrorText } from '@/features/server-connect/ui/ServerDialog';
+import {
+  ServerDialog,
+  serverErrorText,
+} from '@/features/server-connect/ui/ServerDialog';
 import { SERVED_HOST } from '@/shared/config/served-host';
 import { cn } from '@/shared/lib/cn';
-import { FolderPlusIcon, MenuIcon, RefreshIcon, ServerIcon } from '@/shared/ui/kit/icon';
+import {
+  FolderPlusIcon,
+  MenuIcon,
+  RefreshIcon,
+  ServerIcon,
+} from '@/shared/ui/kit/icon';
 import { useModal } from '@/shared/ui/kit/use-modal';
 
 export const Route = createFileRoute('/archive/')({
@@ -59,9 +77,13 @@ function ArchivePage() {
   // 서버에만 있는 항목은 프로젝트를 모르므로 모든 프로젝트에서만 나온다
   const showAll = projects.length !== 1 || entries.some((e) => !e.local);
   // 고른 프로젝트의 연결이 끊기면 모든 프로젝트로 돌아간다
-  const project = projects.find((p) => p.id === chosenId) ?? (showAll ? null : projects[0]);
+  const project =
+    projects.find((p) => p.id === chosenId) ?? (showAll ? null : projects[0]);
   const items = useMemo(
-    () => (project ? entries.filter((e) => e.local && e.projectId === project.id) : entries),
+    () =>
+      project
+        ? entries.filter((e) => e.local && e.projectId === project.id)
+        : entries,
     [project, entries],
   );
   const connected = projects.length > 0 || server.host !== null;
@@ -74,7 +96,8 @@ function ArchivePage() {
 
   const runAction = async (action: ItemAction) => {
     if (action.kind === 'delete') await archive.deleteItems(action.items);
-    else await archive.setItemsArchived(action.items, action.kind === 'archive');
+    else
+      await archive.setItemsArchived(action.items, action.kind === 'archive');
     setSelectedKey(null);
   };
 
@@ -103,7 +126,11 @@ function ArchivePage() {
         archive.connectFolder();
       }}
       serverHost={server.host}
-      serverCount={server.isRead ? entries.filter((e) => e.handoffs.length > 0).length : null}
+      serverCount={
+        server.isRead
+          ? entries.filter((e) => e.handoffs.length > 0).length
+          : null
+      }
       onOpenServer={() => {
         setMenuOpen(false);
         setServerOpen(true);
@@ -133,15 +160,15 @@ function ArchivePage() {
   );
 
   return (
-    <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh border-r border-line bg-surface p-3 lg:block">
+    <div className='lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]'>
+      <aside className='sticky top-0 hidden h-dvh border-r border-line bg-surface p-3 lg:block'>
         {sidebar}
       </aside>
 
-      <div className="sticky top-0 z-20 flex h-13 items-center gap-1 border-b border-line bg-surface px-2 lg:hidden">
+      <div className='sticky top-0 z-20 flex h-13 items-center gap-1 border-b border-line bg-surface px-2 lg:hidden'>
         <Button
-          variant="plain"
-          aria-label="메뉴 열기"
+          variant='plain'
+          aria-label='메뉴 열기'
           start={<MenuIcon size={17} />}
           onClick={() => setMenuOpen(true)}
         />
@@ -149,8 +176,8 @@ function ArchivePage() {
       </div>
       <Drawer
         ref={menuRef}
-        id="archive-menu"
-        placement="start"
+        id='archive-menu'
+        placement='start'
         label={ARCHIVE_NAME}
         onClose={() => setMenuOpen(false)}
       >
@@ -164,15 +191,15 @@ function ArchivePage() {
           view === 'explorer' && 'lg:h-dvh',
         )}
       >
-        <header className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-bold tracking-tight">
+        <header className='flex flex-wrap items-center justify-between gap-2'>
+          <h1 className='text-xl font-bold tracking-tight'>
             {project?.name ?? (connected ? '모든 프로젝트' : ARCHIVE_NAME)}
           </h1>
-          <div className="flex gap-1.5">
+          <div className='flex gap-1.5'>
             {project && (
               <Button
-                size="s"
-                variant="plain"
+                size='s'
+                variant='plain'
                 onClick={() => archive.disconnectProject(project.id)}
               >
                 연결 해제
@@ -180,10 +207,12 @@ function ArchivePage() {
             )}
             {connected && (
               <Button
-                size="s"
-                variant="outlined"
+                size='s'
+                variant='outlined'
                 start={<RefreshIcon size={13} />}
-                onClick={() => Promise.all([server.refresh(), archive.refresh()])}
+                onClick={() =>
+                  Promise.all([server.refresh(), archive.refresh()])
+                }
               >
                 새로 읽기
               </Button>
@@ -192,20 +221,24 @@ function ArchivePage() {
         </header>
 
         {archive.permissionNeeded.map((entry) => (
-          <Callout key={entry.id} color="neutral" size="s">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <Callout key={entry.id} color='neutral' size='s'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
               <span>
-                <strong>{entry.name}</strong> 폴더를 다시 열려면 권한이 필요합니다.
+                <strong>{entry.name}</strong> 폴더를 다시 열려면 권한이
+                필요합니다.
               </span>
-              <span className="flex gap-1.5">
+              <span className='flex gap-1.5'>
                 <Button
-                  size="s"
-                  variant="plain"
+                  size='s'
+                  variant='plain'
                   onClick={() => archive.disconnectProject(entry.id)}
                 >
                   연결 해제
                 </Button>
-                <Button size="s" onClick={() => archive.grantStoredPermission(entry)}>
+                <Button
+                  size='s'
+                  onClick={() => archive.grantStoredPermission(entry)}
+                >
                   권한 허용
                 </Button>
               </span>
@@ -214,10 +247,14 @@ function ArchivePage() {
         ))}
 
         {server.error && (
-          <Callout color="danger" size="s" role="alert">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <Callout color='danger' size='s' role='alert'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
               <span>{serverErrorText(server.error)}</span>
-              <Button size="s" variant="plain" onClick={() => setServerOpen(true)}>
+              <Button
+                size='s'
+                variant='plain'
+                onClick={() => setServerOpen(true)}
+              >
                 연결 바꾸기
               </Button>
             </div>
@@ -225,13 +262,13 @@ function ArchivePage() {
         )}
 
         {archive.isLoading || (server.isLoading && projects.length === 0) ? (
-          <div className="flex flex-1 items-center justify-center py-24">
-            <Spinner label="불러오는 중" />
+          <div className='flex flex-1 items-center justify-center py-24'>
+            <Spinner label='불러오는 중' />
           </div>
         ) : !connected ? (
           <EmptyState
-            className="min-h-[60dvh]"
-            title="연결된 폴더나 서버가 없습니다"
+            className='min-h-[60dvh]'
+            title='연결된 폴더나 서버가 없습니다'
             description={
               SERVED_HOST
                 ? '서버를 연결하면 쌓인 항목이 열립니다.'
@@ -249,7 +286,10 @@ function ArchivePage() {
         ) : items.length === 0 ? (
           // 서버를 못 읽었으면 항목이 없는지 알 수 없다
           !server.error && (
-            <EmptyState className="min-h-[60dvh]" title="아직 담은 항목이 없습니다" />
+            <EmptyState
+              className='min-h-[60dvh]'
+              title='아직 담은 항목이 없습니다'
+            />
           )
         ) : view === 'analytics' ? (
           <ArchiveAnalyticsPanel
@@ -266,15 +306,15 @@ function ArchivePage() {
             notConnected={{
               local: projects.length === 0 && (
                 <EmptyState
-                  className="flex-1"
-                  title="연결된 폴더가 없습니다"
+                  className='flex-1'
+                  title='연결된 폴더가 없습니다'
                   actions={connectFolderButton}
                 />
               ),
               db: server.host === null && (
                 <EmptyState
-                  className="flex-1"
-                  title="연결된 서버가 없습니다"
+                  className='flex-1'
+                  title='연결된 서버가 없습니다'
                   actions={connectServerButton}
                 />
               ),

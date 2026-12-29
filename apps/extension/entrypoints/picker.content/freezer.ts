@@ -28,10 +28,19 @@ export class Freezer {
     if (!this.rates) return;
     for (const root of this.roots) {
       for (const a of root.getAnimations()) {
-        if (a.playState !== 'running' || a.playbackRate === 0 || this.rates.has(a)) continue;
+        if (
+          a.playState !== 'running' ||
+          a.playbackRate === 0 ||
+          this.rates.has(a)
+        )
+          continue;
         // 스크롤에 묶인 애니메이션은 시간이 아니라 사용자가 움직인다
         if (a.timeline !== document.timeline) continue;
-        if ((a.effect as KeyframeEffect | null)?.target?.getRootNode() === this.own) continue;
+        if (
+          (a.effect as KeyframeEffect | null)?.target?.getRootNode() ===
+          this.own
+        )
+          continue;
         this.rates.set(a, a.playbackRate);
         a.playbackRate = 0;
       }
@@ -46,7 +55,8 @@ export class Freezer {
   /** 멈춘 것만 멈춘 자리에서 다시 재생한다 */
   release() {
     if (!this.rates) return;
-    for (const [a, rate] of this.rates) if (a.playbackRate === 0) a.playbackRate = rate;
+    for (const [a, rate] of this.rates)
+      if (a.playbackRate === 0) a.playbackRate = rate;
     for (const v of this.videos) if (v.isConnected) v.play().catch(() => {});
     this.rates = null;
     this.videos.clear();

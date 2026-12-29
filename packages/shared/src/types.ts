@@ -2,7 +2,8 @@ export type RecordType = '버그' | '수정 요청' | '확인 요청';
 export const RECORD_TYPES: RecordType[] = ['버그', '수정 요청', '확인 요청'];
 
 /** network 는 0.3.0 까지 담던 종류다. 새로 담지 않지만 이미 저장된 항목을 읽고 다시 쓰기 위해 남겨 둔다 */
-export type EvidenceKind = 'element' | 'container' | 'text' | 'region' | 'network' | 'paste';
+export type EvidenceKind =
+  'element' | 'container' | 'text' | 'region' | 'network' | 'paste';
 
 export const KIND_LABEL: Record<EvidenceKind, string> = {
   element: '요소',
@@ -70,7 +71,17 @@ export interface ElementStyle {
 }
 
 /** 함께 고른 요소 하나. 첫 요소는 Evidence 자신이다 */
-export type PickedElement = Pick<Evidence, 'selector' | 'tag' | 'label' | 'text' | 'html' | 'style' | 'component' | 'table'>;
+export type PickedElement = Pick<
+  Evidence,
+  | 'selector'
+  | 'tag'
+  | 'label'
+  | 'text'
+  | 'html'
+  | 'style'
+  | 'component'
+  | 'table'
+>;
 
 export interface Evidence {
   /** 기록 건 안에서의 문자(A, B, …). 기본 카테고리에서는 비어 있음 */

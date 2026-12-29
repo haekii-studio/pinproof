@@ -8,7 +8,7 @@ export const Route = createFileRoute('/archive')({
 
 function ArchiveLayout() {
   return (
-    <div data-hkui-theme="pinproof" className="min-h-dvh bg-bg text-ink">
+    <div data-hkui-theme='pinproof' className='min-h-dvh bg-bg text-ink'>
       <ToastProvider>
         <Outlet />
       </ToastProvider>

@@ -27,8 +27,12 @@ export interface ArchiveNotice {
 
 export function useArchiveProjects(notify: (notice: ArchiveNotice) => void) {
   const queryClient = useQueryClient();
-  const [permissionNeeded, setPermissionNeeded] = useState<StoredProjectHandle[]>([]);
-  const handleMapRef = useRef<Map<string, FileSystemDirectoryHandle>>(new Map());
+  const [permissionNeeded, setPermissionNeeded] = useState<
+    StoredProjectHandle[]
+  >([]);
+  const handleMapRef = useRef<Map<string, FileSystemDirectoryHandle>>(
+    new Map(),
+  );
 
   const fsQuery = useQuery({
     queryKey: QUERY_KEY,
@@ -47,7 +51,11 @@ export function useArchiveProjects(notify: (notice: ArchiveNotice) => void) {
           continue;
         }
         try {
-          const project = await loadProjectFromHandle(entry.id, entry.name, entry.handle);
+          const project = await loadProjectFromHandle(
+            entry.id,
+            entry.name,
+            entry.handle,
+          );
           loaded.push(project);
         } catch {
           needPerm.push(entry);
@@ -63,13 +71,18 @@ export function useArchiveProjects(notify: (notice: ArchiveNotice) => void) {
 
   const connectFolder = useCallback(async () => {
     if (!supportsDirectoryPicker()) {
-      notify({ message: '폴더 연결은 Chrome 이나 Edge 에서 할 수 있습니다.', failed: true });
+      notify({
+        message: '폴더 연결은 Chrome 이나 Edge 에서 할 수 있습니다.',
+        failed: true,
+      });
       return;
     }
     try {
       const picker = (
         window as unknown as {
-          showDirectoryPicker: (opts?: { mode?: 'read' | 'readwrite' }) => Promise<FileSystemDirectoryHandle>;
+          showDirectoryPicker: (opts?: {
+            mode?: 'read' | 'readwrite';
+          }) => Promise<FileSystemDirectoryHandle>;
         }
       ).showDirectoryPicker;
       const handle = await picker({ mode: 'readwrite' });
@@ -91,7 +104,10 @@ export function useArchiveProjects(notify: (notice: ArchiveNotice) => void) {
       });
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
-      notify({ message: '폴더를 열지 못했습니다. 읽기/쓰기 권한을 확인해 주세요.', failed: true });
+      notify({
+        message: '폴더를 열지 못했습니다. 읽기/쓰기 권한을 확인해 주세요.',
+        failed: true,
+      });
     }
   }, [queryClient, notify]);
 
@@ -120,7 +136,10 @@ export function useArchiveProjects(notify: (notice: ArchiveNotice) => void) {
   const changeItems = useCallback(
     async (
       items: ArchiveItemDetail[],
-      change: (handle: FileSystemDirectoryHandle, item: ArchiveItemDetail) => Promise<void>,
+      change: (
+        handle: FileSystemDirectoryHandle,
+        item: ArchiveItemDetail,
+      ) => Promise<void>,
     ): Promise<boolean> => {
       try {
         for (const item of items) {
@@ -129,7 +148,10 @@ export function useArchiveProjects(notify: (notice: ArchiveNotice) => void) {
         }
         return true;
       } catch {
-        notify({ message: '파일을 고치지 못했습니다. 폴더 권한을 확인해 주세요.', failed: true });
+        notify({
+          message: '파일을 고치지 못했습니다. 폴더 권한을 확인해 주세요.',
+          failed: true,
+        });
         return false;
       } finally {
         await queryClient.invalidateQueries({ queryKey: QUERY_KEY });

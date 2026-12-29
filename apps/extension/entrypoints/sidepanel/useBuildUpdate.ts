@@ -9,15 +9,24 @@ const BLOCKED_MS = 3500;
 async function draftingOnPage(): Promise<boolean> {
   const tabs = await chrome.tabs.query({});
   const ask = async (id: number) => {
-    const reply = (await chrome.tabs.sendMessage(id, { type: 'bn:drafting' } satisfies ToContent)) as { drafting?: boolean } | undefined;
+    const reply = (await chrome.tabs.sendMessage(id, {
+      type: 'bn:drafting',
+    } satisfies ToContent)) as { drafting?: boolean } | undefined;
     return reply?.drafting === true;
   };
-  const replies = await Promise.all(tabs.map((t) => (t.id === undefined || t.discarded ? false : ask(t.id).catch(() => false))));
+  const replies = await Promise.all(
+    tabs.map((t) =>
+      t.id === undefined || t.discarded ? false : ask(t.id).catch(() => false),
+    ),
+  );
   return replies.includes(true);
 }
 
 /** 패널에 쓰다 만 글(data-draft 를 붙인 입력칸)이 있는지. 항목 메모는 쓰는 즉시 저장 대기에 들어가 saving 으로 본다 */
-const draftingInPanel = () => [...document.querySelectorAll<HTMLInputElement>('input[data-draft]')].some((el) => el.value.trim() !== '');
+const draftingInPanel = () =>
+  [...document.querySelectorAll<HTMLInputElement>('input[data-draft]')].some(
+    (el) => el.value.trim() !== '',
+  );
 
 /**
  * Chrome 이 읽는 폴더에 새 빌드가 있으면 ready. apply 는 확장프로그램을 다시 켜 그 빌드로 바꾼다(패널은 닫힌다).
@@ -57,7 +66,8 @@ export function useBuildUpdate(saving: boolean) {
     const drafting = draftingInPanel() || (await draftingOnPage());
     // 버튼이 뜬 뒤에 다시 빌드를 시작했을 수 있다. 다 만들어진 빌드가 있을 때만 켠다
     if (!(await hasNewBuild())) return setReady(false);
-    if (savingRef.current) return setBlocked('저장이 끝나지 않은 항목이 있습니다');
+    if (savingRef.current)
+      return setBlocked('저장이 끝나지 않은 항목이 있습니다');
     if (drafting) return setBlocked('작성 중인 메모가 있습니다');
     await chrome.storage.local.set({ [APPLIED_KEY]: true });
     chrome.runtime.reload();

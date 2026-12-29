@@ -2,16 +2,22 @@ import { BRAND } from '@pinproof/shared';
 import { OverlayState, PickMode } from '@/lib/messages';
 import { ICON, PIN_LOGO } from './icons';
 
-const MODE_NAME: Record<PickMode, string> = { element: '요소', text: '텍스트', region: '영역' };
+const MODE_NAME: Record<PickMode, string> = {
+  element: '요소',
+  text: '텍스트',
+  region: '영역',
+};
 /** 모드 중 안내 띠의 모드 이름을 누르면 여는 선택 메뉴 항목 */
 const MENU: { pick: PickMode; name: string; key: string }[] = [
   { pick: 'element', name: '요소', key: '⌥⇧E' },
   { pick: 'text', name: '텍스트', key: '⌥⇧T' },
   { pick: 'region', name: '영역', key: '⌥⇧R' },
 ];
-const CHEVRON = '<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 6.5L5 4l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEVRON =
+  '<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 6.5L5 4l2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const MODE_HINT: Record<PickMode, string> = {
-  element: '클릭해서 담기<span class="dot3"></span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 이동<span class="dot3"></span><kbd>Shift</kbd> 여러 개<span class="dot3"></span><kbd>Alt</kbd> 페이지 조작',
+  element:
+    '클릭해서 담기<span class="dot3"></span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 이동<span class="dot3"></span><kbd>Shift</kbd> 여러 개<span class="dot3"></span><kbd>Alt</kbd> 페이지 조작',
   text: '글자를 드래그해서 담기',
   region: '사각형을 그려서 담기',
 };
@@ -53,7 +59,10 @@ export class Toolbar {
   /** 메뉴가 열린 동안 페이지를 덮어, 바깥을 눌러도 요소가 담기지 않고 메뉴만 닫히게 한다 */
   private shield: HTMLElement;
 
-  constructor(root: ShadowRoot, private h: ToolbarHandlers) {
+  constructor(
+    root: ShadowRoot,
+    private h: ToolbarHandlers,
+  ) {
     this.el = document.createElement('div');
     this.el.className = 'tb';
     this.el.setAttribute('role', 'toolbar');
@@ -103,7 +112,8 @@ export class Toolbar {
       .get(this.key)
       .then((v) => {
         const p = v[this.key] as Pos | undefined;
-        if (p && typeof p.right === 'number' && typeof p.top === 'number') this.pos = p;
+        if (p && typeof p.right === 'number' && typeof p.top === 'number')
+          this.pos = p;
         this.place();
       })
       .catch(() => {});
@@ -147,21 +157,27 @@ export class Toolbar {
 
   setPageInteraction(active: boolean) {
     if (this.mode !== 'element') return;
-    this.guide.querySelector('.hint')!.innerHTML = active ? '페이지 조작 중<span class="dot3"></span><kbd>Alt</kbd>를 놓으면 요소 선택' : MODE_HINT.element;
+    this.guide.querySelector('.hint')!.innerHTML = active
+      ? '페이지 조작 중<span class="dot3"></span><kbd>Alt</kbd>를 놓으면 요소 선택'
+      : MODE_HINT.element;
     this.fitSwap();
   }
 
   /** Shift 를 누른 채 고른 요소 수. 0 이면 원래 안내로 */
   setPicked(count: number) {
     if (this.mode !== 'element') return;
-    this.guide.querySelector('.hint')!.innerHTML = count ? `${count}개 고름<span class="dot3"></span><kbd>Shift</kbd>를 놓으면 담기` : MODE_HINT.element;
+    this.guide.querySelector('.hint')!.innerHTML = count
+      ? `${count}개 고름<span class="dot3"></span><kbd>Shift</kbd>를 놓으면 담기`
+      : MODE_HINT.element;
     this.fitSwap();
   }
 
   setMarkersHidden(hidden: boolean) {
     this.eye.setAttribute('aria-pressed', String(hidden));
     this.eye.innerHTML = hidden ? ICON.eyeOff : ICON.eye;
-    this.eye.title = hidden ? '마커 보이기 (Alt+Shift+H)' : '마커 숨기기 (Alt+Shift+H)';
+    this.eye.title = hidden
+      ? '마커 보이기 (Alt+Shift+H)'
+      : '마커 숨기기 (Alt+Shift+H)';
   }
 
   setFrozen(frozen: boolean) {
@@ -186,7 +202,9 @@ export class Toolbar {
 
   /** 버튼 묶음과 안내 띠 중 보이는 쪽의 폭에 맞춘다(폭 전환 애니메이션의 목표값) */
   private fitSwap() {
-    const w = this.el.classList.contains('mode') ? this.guide.scrollWidth : this.tools.scrollWidth;
+    const w = this.el.classList.contains('mode')
+      ? this.guide.scrollWidth
+      : this.tools.scrollWidth;
     this.swap.style.width = `${w}px`;
     window.setTimeout(() => this.place(), 520);
   }
@@ -235,7 +253,9 @@ export class Toolbar {
     this.menu.hidden = false;
     this.shield.hidden = false;
     anchor.setAttribute('aria-expanded', 'true');
-    this.menu.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+    this.menu
+      .querySelector<HTMLButtonElement>('[aria-checked="true"]')
+      ?.focus();
   }
 
   get menuOpen(): boolean {
@@ -247,7 +267,9 @@ export class Toolbar {
     if (this.menu.hidden) return false;
     this.menu.hidden = true;
     this.shield.hidden = true;
-    this.guide.querySelector('[data-act="menu"]')?.setAttribute('aria-expanded', 'false');
+    this.guide
+      .querySelector('[data-act="menu"]')
+      ?.setAttribute('aria-expanded', 'false');
     return true;
   }
 
@@ -256,21 +278,45 @@ export class Toolbar {
     const s = this.el.style;
     if (!this.pos) {
       // 기본: 아래 가운데. translate 로 가운데를 잡아 모드 전환으로 폭이 바뀌어도 가운데를 지킨다
-      Object.assign(s, { left: '50%', right: 'auto', top: 'auto', bottom: `${BOTTOM_GAP}px`, translate: '-50% 0' });
+      Object.assign(s, {
+        left: '50%',
+        right: 'auto',
+        top: 'auto',
+        bottom: `${BOTTOM_GAP}px`,
+        translate: '-50% 0',
+      });
       return;
     }
     const w = this.el.offsetWidth || 400;
     const h = this.el.offsetHeight || 40;
-    const right = Math.min(Math.max(EDGE, this.pos.right), Math.max(EDGE, innerWidth - w - EDGE));
-    const top = Math.min(Math.max(EDGE, this.pos.top), Math.max(EDGE, innerHeight - h - EDGE));
-    Object.assign(s, { left: 'auto', bottom: 'auto', translate: 'none', right: `${right}px`, top: `${top}px` });
+    const right = Math.min(
+      Math.max(EDGE, this.pos.right),
+      Math.max(EDGE, innerWidth - w - EDGE),
+    );
+    const top = Math.min(
+      Math.max(EDGE, this.pos.top),
+      Math.max(EDGE, innerHeight - h - EDGE),
+    );
+    Object.assign(s, {
+      left: 'auto',
+      bottom: 'auto',
+      translate: 'none',
+      right: `${right}px`,
+      top: `${top}px`,
+    });
   }
 
   private onDragStart = (e: MouseEvent) => {
-    if (e.button !== 0 || (e.target as Element).closest('button, .mode-menu')) return;
+    if (e.button !== 0 || (e.target as Element).closest('button, .mode-menu'))
+      return;
     e.preventDefault();
     const r = this.el.getBoundingClientRect();
-    const start = { x: e.clientX, y: e.clientY, right: innerWidth - r.right, top: r.top };
+    const start = {
+      x: e.clientX,
+      y: e.clientY,
+      right: innerWidth - r.right,
+      top: r.top,
+    };
     let moved = false;
     const move = (ev: MouseEvent) => {
       const dx = ev.clientX - start.x;
@@ -288,7 +334,10 @@ export class Toolbar {
       if (!moved) return;
       this.suppressClick = true;
       window.setTimeout(() => (this.suppressClick = false), 0);
-      this.pos = { right: parseFloat(this.el.style.right), top: parseFloat(this.el.style.top) };
+      this.pos = {
+        right: parseFloat(this.el.style.right),
+        top: parseFloat(this.el.style.top),
+      };
       chrome.storage.local.set({ [this.key]: this.pos }).catch(() => {});
     };
     window.addEventListener('mousemove', move, true);

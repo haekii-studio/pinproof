@@ -18,26 +18,55 @@ export interface ActiveSave {
 type ItemRef = Pick<ItemSummary, 'app' | 'id'>;
 
 /** 저장 대기 상자에 보일 자료: 실패한 저장과, 이 패널이 맡지 않은 저장(패널을 닫아 끝나지 못한 것) */
-export function leftoverSaves(pending: PendingItemSave[], active: ActiveSave[]): PendingItemSave[] {
-  return pending.filter((save) => save.error || !active.some((a) => a.kind !== 'retry' && a.uid === save.item.evidence.uid));
+export function leftoverSaves(
+  pending: PendingItemSave[],
+  active: ActiveSave[],
+): PendingItemSave[] {
+  return pending.filter(
+    (save) =>
+      save.error ||
+      !active.some(
+        (a) => a.kind !== 'retry' && a.uid === save.item.evidence.uid,
+      ),
+  );
 }
 
 export function isItemSaving(active: ActiveSave[], item: ItemRef): boolean {
-  return active.some((a) => a.kind !== 'sent' && a.id === item.id && a.app === item.app);
+  return active.some(
+    (a) => a.kind !== 'sent' && a.id === item.id && a.app === item.app,
+  );
 }
 
 /** 옮기는 동안에는 원래 카테고리(items 에 든 것)와 옮길 카테고리(저장할 값) 둘 다 저장 중이다 */
-export function isCategorySaving(active: ActiveSave[], app: string | null, name: string, items: ItemRef[]): boolean {
-  return active.some((a) => a.kind !== 'sent' && a.app === app && a.category === name) || items.some((item) => isItemSaving(active, item));
+export function isCategorySaving(
+  active: ActiveSave[],
+  app: string | null,
+  name: string,
+  items: ItemRef[],
+): boolean {
+  return (
+    active.some(
+      (a) => a.kind !== 'sent' && a.app === app && a.category === name,
+    ) || items.some((item) => isItemSaving(active, item))
+  );
 }
 
 /** 이 패널이 맡은 저장 목록. holdSave 가 돌려준 함수를 부르면 맡은 것을 내려놓는다(여러 번 불러도 된다) */
 export function useActiveSaves() {
   const [activeSaves, setActiveSaves] = useState<ActiveSave[]>([]);
-  const holdSave = useCallback((item: Item, kind: ActiveSave['kind']): (() => void) => {
-    const save: ActiveSave = { uid: item.evidence.uid, app: item.app, id: item.id, category: item.category, kind };
-    setActiveSaves((saves) => [...saves, save]);
-    return () => setActiveSaves((saves) => saves.filter((s) => s !== save));
-  }, []);
+  const holdSave = useCallback(
+    (item: Item, kind: ActiveSave['kind']): (() => void) => {
+      const save: ActiveSave = {
+        uid: item.evidence.uid,
+        app: item.app,
+        id: item.id,
+        category: item.category,
+        kind,
+      };
+      setActiveSaves((saves) => [...saves, save]);
+      return () => setActiveSaves((saves) => saves.filter((s) => s !== save));
+    },
+    [],
+  );
   return { activeSaves, holdSave };
 }

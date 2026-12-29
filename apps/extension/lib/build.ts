@@ -16,7 +16,9 @@ export function buildFileText(id: string): string {
 /** Chrome 이 읽는 폴더에 지금 있는 빌드의 값. 빌드하는 중이거나 읽지 못하면 null */
 export async function readBuildId(): Promise<string | null> {
   try {
-    const res = await fetch(chrome.runtime.getURL(BUILD_FILE), { cache: 'no-store' });
+    const res = await fetch(chrome.runtime.getURL(BUILD_FILE), {
+      cache: 'no-store',
+    });
     const { id } = (await res.json()) as { id?: unknown };
     return typeof id === 'string' && id ? id : null;
   } catch {
@@ -33,7 +35,9 @@ export async function hasNewBuild(): Promise<boolean> {
   const id = await readBuildId();
   if (id === null) return false;
   try {
-    const running: unknown = await chrome.runtime.sendMessage({ type: 'bn:build' } satisfies ToBackground);
+    const running: unknown = await chrome.runtime.sendMessage({
+      type: 'bn:build',
+    } satisfies ToBackground);
     return running !== id;
   } catch {
     return false;

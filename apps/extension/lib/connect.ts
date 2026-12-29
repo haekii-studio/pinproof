@@ -13,7 +13,11 @@ export interface ConnectOptions {
 /**
  * 고른 폴더에 필요한 파일(.pinproof/ · exclude)을 만들고 앱 origin과 연결한다. 연결 버튼을 누른 것이 동의다(확인 창 없음).
  */
-export async function connectFolder(origin: string, root: FileSystemDirectoryHandle, opts: ConnectOptions): Promise<boolean> {
+export async function connectFolder(
+  origin: string,
+  root: FileSystemDirectoryHandle,
+  opts: ConnectOptions,
+): Promise<boolean> {
   const plan = await planSetup(root);
   if (plan.legacy && !(await opts.confirmLegacy())) return false;
   if (plan.workflow || plan.exclude || plan.legacy) await applySetup(root);
@@ -29,7 +33,10 @@ export function isSupportedUrl(url: string | undefined): boolean {
   if (!url) return false;
   try {
     const u = new URL(url);
-    return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+    return (
+      u.protocol === 'http:' &&
+      (u.hostname === 'localhost' || u.hostname === '127.0.0.1')
+    );
   } catch {
     return false;
   }

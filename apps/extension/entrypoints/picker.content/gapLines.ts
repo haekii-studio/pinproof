@@ -20,7 +20,12 @@ export class GapLines {
           const line = document.createElement('div');
           line.className = `gap ${upright ? 'v' : 'h'}`;
           line.dataset.side = g.side;
-          Object.assign(line.style, upright ? { left: `${g.cross}px`, top: `${start}px`, height: `${g.px}px` } : { top: `${g.cross}px`, left: `${start}px`, width: `${g.px}px` });
+          Object.assign(
+            line.style,
+            upright
+              ? { left: `${g.cross}px`, top: `${start}px`, height: `${g.px}px` }
+              : { top: `${g.cross}px`, left: `${start}px`, width: `${g.px}px` },
+          );
           const num = document.createElement('span');
           num.textContent = String(Math.round(g.px));
           line.append(num);

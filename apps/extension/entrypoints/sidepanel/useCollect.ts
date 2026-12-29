@@ -26,7 +26,13 @@ import type { Item } from '@/lib/types';
 /** 패널이 열려 있는 동안 보내지 못한 사건을 다시 보내는 주기 */
 const RETRY_MS = 60_000;
 
-export type ConnectError = 'invalid_host' | 'missing_token' | 'unreachable' | 'not_pinproof' | 'unauthorized' | 'server';
+export type ConnectError =
+  | 'invalid_host'
+  | 'missing_token'
+  | 'unreachable'
+  | 'not_pinproof'
+  | 'unauthorized'
+  | 'server';
 
 export const CONNECT_ERROR_TEXT: Record<ConnectError, string> = {
   invalid_host: 'http:// 또는 https:// 로 시작하는 서버 주소를 넣어 주세요.',
@@ -72,9 +78,19 @@ export function useCollect() {
       setQueue(q);
       if (s.host && s.enabled && q.events.length) void flush();
     });
-    const onChanged = (changes: Record<string, chrome.storage.StorageChange>) => {
-      if (SETTINGS_KEY in changes) setSettings({ ...EMPTY_SETTINGS, ...(changes[SETTINGS_KEY].newValue as Partial<CollectSettings>) });
-      if (QUEUE_KEY in changes) setQueue({ events: [], ...(changes[QUEUE_KEY].newValue as CollectQueue | undefined) });
+    const onChanged = (
+      changes: Record<string, chrome.storage.StorageChange>,
+    ) => {
+      if (SETTINGS_KEY in changes)
+        setSettings({
+          ...EMPTY_SETTINGS,
+          ...(changes[SETTINGS_KEY].newValue as Partial<CollectSettings>),
+        });
+      if (QUEUE_KEY in changes)
+        setQueue({
+          events: [],
+          ...(changes[QUEUE_KEY].newValue as CollectQueue | undefined),
+        });
     };
     chrome.storage.local.onChanged.addListener(onChanged);
     return () => {
@@ -92,28 +108,42 @@ export function useCollect() {
   }, [pending, settings.host, settings.enabled, flush]);
 
   /** 주소와 토큰을 확인하고 연결한다. 처음 연결이면 설치 id 를 만든다 */
-  const connect = useCallback(async (hostInput: string, tokenInput: string): Promise<ConnectError | null> => {
-    const host = normalizeHost(hostInput);
-    if (!host) return 'invalid_host';
-    const token = tokenInput.trim();
-    if (!token) return 'missing_token';
-    setChecking(true);
-    try {
-      const r = await checkConnection(host, token);
-      if (!r.ok) return r.error;
-      const next: CollectSettings = { host, token, enabled: true, installId: settingsRef.current.installId || crypto.randomUUID() };
-      await writeSettings(next);
-      settingsRef.current = next;
-      setSettings(next);
-      return null;
-    } finally {
-      setChecking(false);
-    }
-  }, []);
+  const connect = useCallback(
+    async (
+      hostInput: string,
+      tokenInput: string,
+    ): Promise<ConnectError | null> => {
+      const host = normalizeHost(hostInput);
+      if (!host) return 'invalid_host';
+      const token = tokenInput.trim();
+      if (!token) return 'missing_token';
+      setChecking(true);
+      try {
+        const r = await checkConnection(host, token);
+        if (!r.ok) return r.error;
+        const next: CollectSettings = {
+          host,
+          token,
+          enabled: true,
+          installId: settingsRef.current.installId || crypto.randomUUID(),
+        };
+        await writeSettings(next);
+        settingsRef.current = next;
+        setSettings(next);
+        return null;
+      } finally {
+        setChecking(false);
+      }
+    },
+    [],
+  );
 
   /** 연결을 끊는다. 보내지 못한 사건도 버린다(설치 id 는 남겨 다시 연결해도 같은 설치로 보인다) */
   const disconnect = useCallback(async () => {
-    const next: CollectSettings = { ...EMPTY_SETTINGS, installId: settingsRef.current.installId };
+    const next: CollectSettings = {
+      ...EMPTY_SETTINGS,
+      installId: settingsRef.current.installId,
+    };
     await writeSettings(next);
     await clearQueue();
     settingsRef.current = next;
@@ -148,20 +178,35 @@ export function useCollect() {
 
   /** 넘긴 항목들을 사건으로 보낸다. 미연결 · 꺼짐이면 아무것도 하지 않는다 */
   const record = useCallback(
-    async (entries: { item: Item; text: string }[], via: CollectVia, agent?: string) => {
+    async (
+      entries: { item: Item; text: string }[],
+      via: CollectVia,
+      agent?: string,
+    ) => {
       const s = settingsRef.current;
       if (!s.host || !s.enabled || !s.installId || !entries.length) return;
-      await push(entries.map(({ item, text }) => buildHandoffEvent({ item, text, via, installId: s.installId, agent })));
+      await push(
+        entries.map(({ item, text }) =>
+          buildHandoffEvent({ item, text, via, installId: s.installId, agent }),
+        ),
+      );
     },
     [push],
   );
 
   /** 검수 판정을 보내고, 되돌릴 때 쓸 사건 id 를 돌려준다. 미연결 · 꺼짐이거나 uid 가 없는 옛 항목이면 null */
   const recordVerdict = useCallback(
-    (uid: string, rejected?: { type: RejectType; memo?: string }): string | null => {
+    (
+      uid: string,
+      rejected?: { type: RejectType; memo?: string },
+    ): string | null => {
       const s = settingsRef.current;
       if (!s.host || !s.enabled || !s.installId || !uid) return null;
-      const event = buildVerdictEvent({ uid, installId: s.installId, rejected });
+      const event = buildVerdictEvent({
+        uid,
+        installId: s.installId,
+        rejected,
+      });
       void push([event]);
       return event.id;
     },
@@ -172,13 +217,17 @@ export function useCollect() {
   const recordUndone = useCallback(
     (verdict: { id: string; uid: string }) => {
       const s = settingsRef.current;
-      if (s.host && s.enabled && s.installId) void push([buildUndoneEvent(verdict, s.installId)]);
+      if (s.host && s.enabled && s.installId)
+        void push([buildUndoneEvent(verdict, s.installId)]);
     },
     [push],
   );
 
   /** 연결할 때 넣은 토큰을 복사한다(Archive · MCP 에 다시 넣을 때). 값은 화면에 내보이지 않는다 */
-  const copyToken = useCallback(() => navigator.clipboard.writeText(settingsRef.current.token), []);
+  const copyToken = useCallback(
+    () => navigator.clipboard.writeText(settingsRef.current.token),
+    [],
+  );
 
   return {
     host: settings.host,

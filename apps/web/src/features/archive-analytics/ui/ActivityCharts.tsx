@@ -12,7 +12,14 @@ import { cn } from '@/shared/lib/cn';
 import { prefersReducedMotion } from '@/shared/lib/motion';
 import { PlayIcon } from '@/shared/ui/kit/icon';
 import { useReplay } from '../lib/use-replay';
-import { cellKey, chartAxes, countBy, itemsUntil, matchesFocus, type Focus } from '../model/activity';
+import {
+  cellKey,
+  chartAxes,
+  countBy,
+  itemsUntil,
+  matchesFocus,
+  type Focus,
+} from '../model/activity';
 
 /** 0건부터 가장 많은 날까지의 농도. 글자는 앞의 셋은 잉크, 뒤의 둘은 종이 색이다 */
 const HEAT_ALPHA = [0.04, 0.12, 0.26, 0.74, 0.94];
@@ -34,15 +41,23 @@ export function ActivityCharts({ items, onOpenList }: ActivityChartsProps) {
   const { step, playing, replay } = useReplay(axes.dates.length);
   const [focus, setFocus] = useState<Focus | null>(null);
 
-  const shown = useMemo(() => itemsUntil(items, axes.dates, step), [items, axes, step]);
+  const shown = useMemo(
+    () => itemsUntil(items, axes.dates, step),
+    [items, axes, step],
+  );
   const byCategory = countBy(shown, (i) => i.category);
   // 가리킨 차트는 그대로 두고 맞은편만 걸러야 두 값을 견줄 수 있다
   const barFocus = focus && focus.category === undefined ? focus : null;
   const cellFocus = focus?.category !== undefined ? focus : null;
   const inBars = barFocus
-    ? countBy(shown.filter((i) => matchesFocus(i, barFocus)), (i) => i.category)
+    ? countBy(
+        shown.filter((i) => matchesFocus(i, barFocus)),
+        (i) => i.category,
+      )
     : byCategory;
-  const cellItems = cellFocus ? shown.filter((i) => matchesFocus(i, cellFocus)) : shown;
+  const cellItems = cellFocus
+    ? shown.filter((i) => matchesFocus(i, cellFocus))
+    : shown;
   const inKinds = countBy(cellItems, kindOf);
   const inCells = countBy(cellItems, (i) => {
     const date = dateOf(i);
@@ -58,7 +73,8 @@ export function ActivityCharts({ items, onOpenList }: ActivityChartsProps) {
   }, [progress, axes.dates.length]);
 
   const point = (next: Focus) => ({
-    onPointerEnter: (e: React.PointerEvent) => e.pointerType === 'mouse' && setFocus(next),
+    onPointerEnter: (e: React.PointerEvent) =>
+      e.pointerType === 'mouse' && setFocus(next),
     onPointerLeave: () => setFocus(null),
     onFocus: () => setFocus(next),
     onBlur: () => setFocus(null),
@@ -71,39 +87,47 @@ export function ActivityCharts({ items, onOpenList }: ActivityChartsProps) {
   const pinned = 'sticky left-0 z-1 bg-surface';
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className='grid gap-4 sm:grid-cols-2'>
       <Card
-        size="s"
-        className="@container min-w-0"
-        header={<h2 className="flex min-h-8 items-center">카테고리</h2>}
+        size='s'
+        className='@container min-w-0'
+        header={<h2 className='flex min-h-8 items-center'>카테고리</h2>}
       >
-        <ul className="flex flex-col">
+        <ul className='flex flex-col'>
           {axes.categories.map(([category, total]) => {
             const count = inBars.get(category) ?? 0;
             return (
               <li key={category}>
                 <button
-                  type="button"
+                  type='button'
                   aria-label={`${category} ${total}건`}
                   onClick={() => onOpenList({ ...EMPTY_FILTERS, category })}
                   {...point({ category })}
-                  className="grid w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-[2px] py-1.5 text-left text-[13px] hover:bg-wash @sm:grid-cols-[minmax(5rem,9rem)_1fr_4.5rem]"
+                  className='grid w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-[2px] py-1.5 text-left text-[13px] hover:bg-wash @sm:grid-cols-[minmax(5rem,9rem)_1fr_4.5rem]'
                 >
-                  <span className="truncate">{category}</span>
-                  <span className="relative h-3 @max-sm:order-last @max-sm:col-span-2">
+                  <span className='truncate'>{category}</span>
+                  <span className='relative h-3 @max-sm:order-last @max-sm:col-span-2'>
                     <span
-                      className={cn('absolute inset-y-0 left-0 rounded-[2px] bg-wash-strong transition-[width]', EASE)}
-                      style={{ width: `${((byCategory.get(category) ?? 0) / top) * 100}%` }}
+                      className={cn(
+                        'absolute inset-y-0 left-0 rounded-[2px] bg-wash-strong transition-[width]',
+                        EASE,
+                      )}
+                      style={{
+                        width: `${((byCategory.get(category) ?? 0) / top) * 100}%`,
+                      }}
                     />
                     <span
                       data-bar={category}
-                      className={cn('absolute inset-y-0 left-0 rounded-[2px] bg-ink transition-[width]', EASE)}
+                      className={cn(
+                        'absolute inset-y-0 left-0 rounded-[2px] bg-ink transition-[width]',
+                        EASE,
+                      )}
                       style={{ width: `${(count / top) * 100}%` }}
                     />
                   </span>
-                  <span className="text-right font-mono text-xs tabular-nums">
+                  <span className='text-right font-mono text-xs tabular-nums'>
                     {count}{' '}
-                    <span className="text-ink-soft">
+                    <span className='text-ink-soft'>
                       {Math.round((count / items.length) * 100)}%
                     </span>
                   </span>
@@ -115,16 +139,16 @@ export function ActivityCharts({ items, onOpenList }: ActivityChartsProps) {
       </Card>
 
       <Card
-        size="s"
-        className="min-w-0"
+        size='s'
+        className='min-w-0'
         header={
-          <div className="flex min-h-8 items-center justify-between gap-2">
-            <h2 className="truncate">날짜별 유형</h2>
+          <div className='flex min-h-8 items-center justify-between gap-2'>
+            <h2 className='truncate'>날짜별 유형</h2>
             {axes.dates.length > 1 && !prefersReducedMotion() && (
               <Button
-                size="xs"
-                variant="plain"
-                aria-label="날짜 순서로 재생"
+                size='xs'
+                variant='plain'
+                aria-label='날짜 순서로 재생'
                 disabled={playing}
                 onClick={replay}
               >
@@ -136,14 +160,14 @@ export function ActivityCharts({ items, onOpenList }: ActivityChartsProps) {
       >
         <div
           ref={scroller}
-          className="overflow-x-auto pb-1"
+          className='overflow-x-auto pb-1'
           tabIndex={0}
-          role="region"
-          aria-label="날짜별 유형"
+          role='region'
+          aria-label='날짜별 유형'
         >
-          <div className="flex min-w-fit flex-col gap-1.5">
+          <div className='flex min-w-fit flex-col gap-1.5'>
             <div
-              className="grid gap-1.5 font-mono text-[11px] text-ink-soft tabular-nums"
+              className='grid gap-1.5 font-mono text-[11px] text-ink-soft tabular-nums'
               style={columns}
             >
               <span className={pinned} />
@@ -162,9 +186,13 @@ export function ActivityCharts({ items, onOpenList }: ActivityChartsProps) {
               ))}
             </div>
             {axes.kinds.map((kind) => (
-              <div key={kind} className="grid items-center gap-1.5" style={columns}>
+              <div
+                key={kind}
+                className='grid items-center gap-1.5'
+                style={columns}
+              >
                 <button
-                  type="button"
+                  type='button'
                   onClick={() => onOpenList({ ...EMPTY_FILTERS, kind })}
                   {...point({ kind })}
                   className={cn(
@@ -183,13 +211,17 @@ export function ActivityCharts({ items, onOpenList }: ActivityChartsProps) {
                     EASE,
                     level >= 3 ? 'text-inverse' : 'text-ink',
                   );
-                  const style = { backgroundColor: `rgb(var(--ink-rgb) / ${HEAT_ALPHA[level]})` };
+                  const style = {
+                    backgroundColor: `rgb(var(--ink-rgb) / ${HEAT_ALPHA[level]})`,
+                  };
                   return total > 0 ? (
                     <button
                       key={date}
-                      type="button"
+                      type='button'
                       aria-label={`${date} ${KIND_LABEL[kind]} ${total}건`}
-                      onClick={() => onOpenList({ ...EMPTY_FILTERS, kind, date })}
+                      onClick={() =>
+                        onOpenList({ ...EMPTY_FILTERS, kind, date })
+                      }
                       {...point({ kind, date })}
                       className={cn(
                         look,
@@ -204,7 +236,7 @@ export function ActivityCharts({ items, onOpenList }: ActivityChartsProps) {
                     <span key={date} className={look} style={style} />
                   );
                 })}
-                <span className="text-right font-mono text-xs tabular-nums">
+                <span className='text-right font-mono text-xs tabular-nums'>
                   {inKinds.get(kind) ?? 0}
                 </span>
               </div>

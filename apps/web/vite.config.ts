@@ -18,7 +18,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
     // index.html 의 %BRAND% 를 제품 이름으로 바꾼다(정본: packages/shared/src/brand.mjs)
-    { name: 'brand-html', transformIndexHtml: (html) => html.replaceAll('%BRAND%', BRAND) },
+    {
+      name: 'brand-html',
+      transformIndexHtml: (html) => html.replaceAll('%BRAND%', BRAND),
+    },
   ],
   resolve: {
     alias: {

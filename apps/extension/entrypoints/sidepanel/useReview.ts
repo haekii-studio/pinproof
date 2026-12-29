@@ -1,10 +1,31 @@
 import { BRAND, pickedSelectors } from '@pinproof/shared';
 import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import * as db from '@/lib/db';
-import { changeItem, ItemChange, readItemFiles, undoItemChange } from '@/lib/fs';
+import {
+  changeItem,
+  ItemChange,
+  readItemFiles,
+  undoItemChange,
+} from '@/lib/fs';
 import { padId, parseItemDetail } from '@/lib/markdown';
-import { approvedText, fixPlaceOf, itemUidOf, latestOf, placeLabel, quotedTextOf, recordLines, rejectedText, RejectType } from '@/lib/review';
-import { compareStyles, MeasuredStyle, SavedElement, savedStylesOf, StyleComparison } from '@/lib/styleDiff';
+import {
+  approvedText,
+  fixPlaceOf,
+  itemUidOf,
+  latestOf,
+  placeLabel,
+  quotedTextOf,
+  recordLines,
+  rejectedText,
+  RejectType,
+} from '@/lib/review';
+import {
+  compareStyles,
+  MeasuredStyle,
+  SavedElement,
+  savedStylesOf,
+  StyleComparison,
+} from '@/lib/styleDiff';
 import { ItemSummary } from '@/lib/types';
 
 /** 패널에서 검수하는 항목 하나: 담을 때 찍은 화면과, 그 화면으로 가는 데 필요한 것 */
@@ -49,7 +70,10 @@ interface Options {
   /** 앱 탭에서 그 요소의 지금 스타일을 읽는다. 찾지 못했으면 null */
   measure: (selector: string, tag?: string) => Promise<MeasuredStyle | null>;
   /** 연결한 서버로 판정을 보내고 사건 id 를 돌려준다. 보내지 않았으면 null */
-  recordVerdict: (uid: string, rejected?: { type: RejectType; memo?: string }) => string | null;
+  recordVerdict: (
+    uid: string,
+    rejected?: { type: RejectType; memo?: string },
+  ) => string | null;
   /** 보낸 판정을 되돌렸다고 서버에 알린다 */
   recordUndone: (verdict: { id: string; uid: string }) => void;
 }
@@ -60,11 +84,18 @@ interface Judged {
   sent: { id: string; uid: string } | null;
 }
 
-const pictureUrl = async (file: Blob) => URL.createObjectURL(new Blob([await file.arrayBuffer()], { type: file.type || 'image/png' }));
+const pictureUrl = async (file: Blob) =>
+  URL.createObjectURL(
+    new Blob([await file.arrayBuffer()], { type: file.type || 'image/png' }),
+  );
 
-async function readDetail(folder: FileSystemDirectoryHandle, summary: ItemSummary): Promise<ReviewDetail | null> {
+async function readDetail(
+  folder: FileSystemDirectoryHandle,
+  summary: ItemSummary,
+): Promise<ReviewDetail | null> {
   const files = await readItemFiles(folder, summary.id);
-  const detail = files && parseItemDetail(files.text, summary.fileName, false, '', '');
+  const detail =
+    files && parseItemDetail(files.text, summary.fileName, false, '', '');
   if (!files || !detail) return null;
   const place = fixPlaceOf(files.text);
   return {
@@ -78,7 +109,9 @@ async function readDetail(folder: FileSystemDirectoryHandle, summary: ItemSummar
     styles: savedStylesOf(files.text),
     place: place ? placeLabel(place) : undefined,
     // 수정 위치는 따로 보이므로 기록 줄에서는 뺀다
-    latest: latestOf(recordLines(files.text)).filter((line) => !line.startsWith('- 수정 위치:')),
+    latest: latestOf(recordLines(files.text)).filter(
+      (line) => !line.startsWith('- 수정 위치:'),
+    ),
     text: files.text,
   };
 }
@@ -87,7 +120,16 @@ async function readDetail(folder: FileSystemDirectoryHandle, summary: ItemSummar
  * 사이드 패널의 검수: 고른 항목의 담을 때 화면을 보여 주고, 앱 탭을 그 화면으로 옮겨 사람이 직접 전후를 본 뒤 승인 · 반려한다.
  * 승인하면 보관함으로 옮기고, 반려하면 이유를 처리 기록에 남겨 대기로 돌린다. 마지막 판정은 되돌릴 수 있다
  */
-export function useReview({ folder, waiting, say, reload, open, measure, recordVerdict, recordUndone }: Options) {
+export function useReview({
+  folder,
+  waiting,
+  say,
+  reload,
+  open,
+  measure,
+  recordVerdict,
+  recordUndone,
+}: Options) {
   const [picked, setPicked] = useState<number | null>(null);
   const [detail, setDetail] = useState<ReviewDetail | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,7 +138,10 @@ export function useReview({ folder, waiting, say, reload, open, measure, recordV
   const [stale, setStale] = useState(0);
   const shown = useRef<ReviewDetail | null>(null);
   /** 담을 때와 지금의 스타일 비교. of 는 비교한 항목 내용이라, 다른 항목을 고르거나 파일이 바뀌면 보이지 않는다 */
-  const [comparison, setComparison] = useState<{ of: ReviewDetail; result: StyleComparison } | null>(null);
+  const [comparison, setComparison] = useState<{
+    of: ReviewDetail;
+    result: StyleComparison;
+  } | null>(null);
 
   // 고른 항목이 목록에서 빠지면(판정함 · 에이전트가 다시 바꿈) 첫 항목으로
   const current = waiting.find((s) => s.id === picked) ?? waiting[0] ?? null;
@@ -127,26 +172,39 @@ export function useReview({ folder, waiting, say, reload, open, measure, recordV
 
   useEffect(() => {
     const old = shown.current;
-    if (old?.before && old.before !== detail?.before) URL.revokeObjectURL(old.before);
+    if (old?.before && old.before !== detail?.before)
+      URL.revokeObjectURL(old.before);
     shown.current = detail;
   }, [detail]);
-  useEffect(() => () => void (shown.current?.before && URL.revokeObjectURL(shown.current.before)), []);
+  useEffect(
+    () => () =>
+      void (shown.current?.before && URL.revokeObjectURL(shown.current.before)),
+    [],
+  );
 
   const openPage = useCallback(() => {
     const item = detail;
     if (!item?.url) return;
     const { url, selectors, uid, styles } = item;
     setComparison(null);
-    const arrived =
-      styles.length
-        ? async () => {
-            // 기다리는 사이 다시 이동했으면 뒤의 결과만 남긴다
-            const mine = { of: item, result: { state: 'reading' } as StyleComparison };
-            setComparison(mine);
-            const now = await Promise.all(styles.map((s) => measure(s.selector, s.tag)));
-            setComparison((cur) => (cur === mine ? { of: item, result: compareStyles(styles, now) } : cur));
-          }
-        : undefined;
+    const arrived = styles.length
+      ? async () => {
+          // 기다리는 사이 다시 이동했으면 뒤의 결과만 남긴다
+          const mine = {
+            of: item,
+            result: { state: 'reading' } as StyleComparison,
+          };
+          setComparison(mine);
+          const now = await Promise.all(
+            styles.map((s) => measure(s.selector, s.tag)),
+          );
+          setComparison((cur) =>
+            cur === mine
+              ? { of: item, result: compareStyles(styles, now) }
+              : cur,
+          );
+        }
+      : undefined;
     void open({ url, selectors, uid, arrived });
   }, [detail, open, measure]);
 
@@ -158,15 +216,31 @@ export function useReview({ folder, waiting, say, reload, open, measure, recordV
       setBusy(true);
       try {
         const memo = note.replace(/\s+/g, ' ').trim();
-        const next = ok ? approvedText(item.text) : rejectedText(item.text, type!, memo);
+        const next = ok
+          ? approvedText(item.text)
+          : rejectedText(item.text, type!, memo);
         const change = await changeItem(root, item.id, item.text, next, ok);
-        if (!ok) await clearSent(root, item).catch((e) => console.warn(`[${BRAND}] 넘김 시각 정리 실패`, e));
-        const id = recordVerdict(item.uid, ok ? undefined : { type: type!, memo });
-        setHistory((h) => [...h, { change, sent: id ? { id, uid: item.uid } : null }]);
-        say(`#${padId(item.id)} 항목을 ${ok ? '승인해 보관함으로 옮겼습니다' : '반려해 대기로 돌렸습니다'}.`);
+        if (!ok)
+          await clearSent(root, item).catch((e) =>
+            console.warn(`[${BRAND}] 넘김 시각 정리 실패`, e),
+          );
+        const id = recordVerdict(
+          item.uid,
+          ok ? undefined : { type: type!, memo },
+        );
+        setHistory((h) => [
+          ...h,
+          { change, sent: id ? { id, uid: item.uid } : null },
+        ]);
+        say(
+          `#${padId(item.id)} 항목을 ${ok ? '승인해 보관함으로 옮겼습니다' : '반려해 대기로 돌렸습니다'}.`,
+        );
         return true;
       } catch {
-        say(`#${padId(item.id)} 파일이 그 사이 바뀌었습니다. 다시 읽었으니 확인한 뒤 판정해 주세요.`, 'warn');
+        say(
+          `#${padId(item.id)} 파일이 그 사이 바뀌었습니다. 다시 읽었으니 확인한 뒤 판정해 주세요.`,
+          'warn',
+        );
         setStale((n) => n + 1);
         return false;
       } finally {
@@ -191,7 +265,10 @@ export function useReview({ folder, waiting, say, reload, open, measure, recordV
       say(`#${padId(last.id)} 판정을 되돌렸습니다.`);
     } catch {
       setHistory((h) => h.slice(0, -1));
-      say(`#${padId(last.id)} 항목은 판정한 뒤 파일이 바뀌어 되돌리지 않았습니다.`, 'warn');
+      say(
+        `#${padId(last.id)} 항목은 판정한 뒤 파일이 바뀌어 되돌리지 않았습니다.`,
+        'warn',
+      );
     } finally {
       await reload();
       setBusy(false);
@@ -205,7 +282,8 @@ export function useReview({ folder, waiting, say, reload, open, measure, recordV
     busy,
     select: setPicked,
     open: openPage,
-    comparison: comparison && comparison.of === detail ? comparison.result : null,
+    comparison:
+      comparison && comparison.of === detail ? comparison.result : null,
     approve: () => judge(true),
     reject: (type: RejectType, note: string) => judge(false, type, note),
     /** 되돌릴 판정. 판정한 항목 번호 */
@@ -217,9 +295,13 @@ export function useReview({ folder, waiting, say, reload, open, measure, recordV
 export type Review = ReturnType<typeof useReview>;
 
 /** 편집용 원본과 저장 대기에서도 넘김 시각을 지운다. 남아 있으면 다음 저장 때 되살아난다 */
-async function clearSent(folder: FileSystemDirectoryHandle, item: ReviewDetail): Promise<void> {
+async function clearSent(
+  folder: FileSystemDirectoryHandle,
+  item: ReviewDetail,
+): Promise<void> {
   await db.dropPendingSent(folder, item.id);
   const app = item.summary.app;
   const model = app && (await db.getItemModel(app, item.id));
-  if (model && model.evidence.uid === item.uid) await db.setItemModel(app, { ...model, status: '대기', sent: undefined });
+  if (model && model.evidence.uid === item.uid)
+    await db.setItemModel(app, { ...model, status: '대기', sent: undefined });
 }

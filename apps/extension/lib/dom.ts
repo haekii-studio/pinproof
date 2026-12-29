@@ -6,7 +6,13 @@ import { RegionChild, TableSummary } from './types';
  * 우선순위: data-testid > id > aria-label > 구조 경로(nth-of-type)
  */
 
-const TEST_ATTRS = ['data-testid', 'data-test-id', 'data-test', 'data-cy', 'data-qa'];
+const TEST_ATTRS = [
+  'data-testid',
+  'data-test-id',
+  'data-test',
+  'data-cy',
+  'data-qa',
+];
 
 function cssEscape(value: string): string {
   if (typeof CSS !== 'undefined' && CSS.escape) return CSS.escape(value);
@@ -60,7 +66,9 @@ function nthOfType(el: Element): string {
   const tag = el.tagName.toLowerCase();
   const parent = el.parentElement;
   if (!parent) return tag;
-  const same = Array.from(parent.children).filter((c) => c.tagName === el.tagName);
+  const same = Array.from(parent.children).filter(
+    (c) => c.tagName === el.tagName,
+  );
   if (same.length === 1) return tag;
   return `${tag}:nth-of-type(${same.indexOf(el) + 1})`;
 }
@@ -91,7 +99,10 @@ export function buildSelector(el: Element): string {
   return ['body', ...parts].join(' > ');
 }
 
-export function findBySelector(doc: Document, selector: string): Element | null {
+export function findBySelector(
+  doc: Document,
+  selector: string,
+): Element | null {
   try {
     return doc.querySelector(selector);
   } catch {
@@ -110,7 +121,7 @@ export function truncate(text: string, max: number): string {
 /** innerText는 jsdom에 없으므로 textContent로 대체 */
 export function visibleText(el: Element): string {
   const t = (el as HTMLElement).innerText;
-  return collapse(typeof t === 'string' ? t : el.textContent ?? '');
+  return collapse(typeof t === 'string' ? t : (el.textContent ?? ''));
 }
 
 /** 사람이 읽을 이름: 버튼·링크는 글자, 입력은 placeholder/aria-label */
@@ -137,13 +148,18 @@ export function tableSummary(el: Element): TableSummary | undefined {
     (r) => !r.querySelector('th, [role=columnheader]'),
   );
   if (headerEls.length === 0 && rowEls.length === 0) return undefined;
-  const headers = headerEls.map((h) => truncate(visibleText(h), 40)).filter(Boolean).slice(0, 30);
+  const headers = headerEls
+    .map((h) => truncate(visibleText(h), 40))
+    .filter(Boolean)
+    .slice(0, 30);
   return { headers, visibleRows: rowEls.length };
 }
 
 export function outerHtmlPreview(el: Element, max = 2000): string {
   const html = el.outerHTML;
-  return html.length > max ? `${html.slice(0, max)}\n<!-- …${html.length - max}자 생략 -->` : html;
+  return html.length > max
+    ? `${html.slice(0, max)}\n<!-- …${html.length - max}자 생략 -->`
+    : html;
 }
 
 export interface Rect {
@@ -165,7 +181,12 @@ function inside(inner: DOMRect, outer: Rect): boolean {
 }
 
 /** 영역 안에 완전히 들어간 요소 중 최상위만(조상이 이미 포함되면 제외), 최대 max개 */
-export function elementsInRect(doc: Document, rect: Rect, ignore: Element | null, max = 10): RegionChild[] {
+export function elementsInRect(
+  doc: Document,
+  rect: Rect,
+  ignore: Element | null,
+  max = 10,
+): RegionChild[] {
   const hits: Element[] = [];
   for (const el of Array.from(doc.body.querySelectorAll('*'))) {
     if (ignore && (el === ignore || ignore.contains(el))) continue;
@@ -185,7 +206,12 @@ export function elementsInRect(doc: Document, rect: Rect, ignore: Element | null
  * 영역 안에 보이는 글자를 화면 순서대로 모은다(텍스트 노드 + 입력칸 placeholder/값/aria-label).
  * 요소가 영역에 완전히 들어가지 않아도 글자 중심이 영역 안이면 포함한다.
  */
-export function textsInRect(doc: Document, rect: Rect, ignore: Element | null, maxChars = 1000): string[] {
+export function textsInRect(
+  doc: Document,
+  rect: Rect,
+  ignore: Element | null,
+  maxChars = 1000,
+): string[] {
   const out: string[] = [];
   let total = 0;
   const push = (t: string) => {
@@ -198,15 +224,24 @@ export function textsInRect(doc: Document, rect: Rect, ignore: Element | null, m
     if (r.width === 0 || r.height === 0) return false;
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
-    return cx >= rect.x && cx <= rect.x + rect.width && cy >= rect.y && cy <= rect.y + rect.height;
+    return (
+      cx >= rect.x &&
+      cx <= rect.x + rect.width &&
+      cy >= rect.y &&
+      cy <= rect.y + rect.height
+    );
   };
-  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  const walker = doc.createTreeWalker(
+    doc.body,
+    NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+  );
   const range = doc.createRange();
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (ignore && ignore.contains(n)) continue;
     if (n.nodeType === Node.TEXT_NODE) {
       const parent = n.parentElement;
-      if (!parent || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(parent.tagName)) continue;
+      if (!parent || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(parent.tagName))
+        continue;
       if (!n.textContent?.trim()) continue;
       range.selectNodeContents(n);
       if (centerIn(range.getBoundingClientRect())) push(n.textContent);
@@ -219,20 +254,30 @@ export function textsInRect(doc: Document, rect: Rect, ignore: Element | null, m
         push('[비밀번호 입력칸]');
         continue;
       }
-      const label = el.getAttribute('aria-label') || el.getAttribute('placeholder') || '';
-      const value = el.tagName === 'SELECT' ? (el as HTMLSelectElement).selectedOptions[0]?.text ?? '' : input.value;
-      push(`[${input.type || el.tagName.toLowerCase()} 입력칸${label ? ` "${label}"` : ''}${value ? ` = "${truncate(value, 40)}"` : ''}]`);
+      const label =
+        el.getAttribute('aria-label') || el.getAttribute('placeholder') || '';
+      const value =
+        el.tagName === 'SELECT'
+          ? ((el as HTMLSelectElement).selectedOptions[0]?.text ?? '')
+          : input.value;
+      push(
+        `[${input.type || el.tagName.toLowerCase()} 입력칸${label ? ` "${label}"` : ''}${value ? ` = "${truncate(value, 40)}"` : ''}]`,
+      );
     }
   }
   return out;
 }
 
 /** 선택한 글자의 앞뒤 문맥을 재는 단위 */
-const QUOTE_BLOCK = 'p, li, td, th, h1, h2, h3, h4, h5, h6, section, article, div';
+const QUOTE_BLOCK =
+  'p, li, td, th, h1, h2, h3, h4, h5, h6, section, article, div';
 const QUOTE_CONTEXT = 32;
 
 /** 텍스트 선택을 exact + 앞뒤 문맥으로 저장(Hypothesis TextQuote 방식) */
-export function quoteFromSelection(sel: Selection, context = QUOTE_CONTEXT): { exact: string; prefix: string; suffix: string } | null {
+export function quoteFromSelection(
+  sel: Selection,
+  context = QUOTE_CONTEXT,
+): { exact: string; prefix: string; suffix: string } | null {
   if (sel.rangeCount === 0) return null;
   const range = sel.getRangeAt(0);
   const exact = range.toString();

@@ -12,7 +12,11 @@ const local = (id: number, uid: string, created: string) =>
     'demo',
   )!;
 
-const handoff = (uid: string, at: string, over: Partial<Handoff> = {}): Handoff => ({
+const handoff = (
+  uid: string,
+  at: string,
+  over: Partial<Handoff> = {},
+): Handoff => ({
   id: `${uid}@${at}`,
   uid,
   at,
@@ -38,7 +42,12 @@ describe('mergeHandoffs', () => {
       ],
     );
     expect(merged).toHaveLength(1);
-    expect(merged[0]).toMatchObject({ local: true, id: 1, note: '로컬 1', category: '간격' });
+    expect(merged[0]).toMatchObject({
+      local: true,
+      id: 1,
+      note: '로컬 1',
+      category: '간격',
+    });
     expect(merged[0].handoffs.map((h) => h.memo)).toEqual(['처음', '다시']);
   });
 
@@ -47,7 +56,10 @@ describe('mergeHandoffs', () => {
       [local(1, 'aaaa-1', '2026-12-02T01:00:00Z')],
       [
         handoff('bbbb-1', '2026-12-02T09:30:00+09:00', { memo: '이전 메모' }),
-        handoff('bbbb-1', '2026-12-05T09:00:00+09:00', { memo: '마지막 메모', category: null }),
+        handoff('bbbb-1', '2026-12-05T09:00:00+09:00', {
+          memo: '마지막 메모',
+          category: null,
+        }),
       ],
     );
     expect(merged.map((e) => e.uid)).toEqual(['aaaa-1', 'bbbb-1']);
@@ -62,7 +74,10 @@ describe('mergeHandoffs', () => {
 
   it('uid 가 없는 옛 항목은 아무것과도 잇지 않는다', () => {
     const old = { ...local(1, 'x', '2026-12-01T00:00:00Z'), uid: undefined };
-    const merged = mergeHandoffs([old], [handoff('bbbb-1', '2026-12-01T00:00:00Z')]);
+    const merged = mergeHandoffs(
+      [old],
+      [handoff('bbbb-1', '2026-12-01T00:00:00Z')],
+    );
     expect(merged.map((e) => [e.local, e.handoffs.length]).sort()).toEqual([
       [false, 1],
       [true, 0],
