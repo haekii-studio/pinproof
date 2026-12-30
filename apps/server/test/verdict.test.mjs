@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../src/db.mjs';
-import { normalizeEvent, MAX_LENGTH } from '../src/fields.mjs';
+import { normalizeEvent, MAX_LENGTH, MAX_RULES } from '../src/fields.mjs';
 import { createMcp } from '../src/mcp.mjs';
 import { handoff, verdict } from './helpers.mjs';
 
@@ -33,7 +33,7 @@ function seeded() {
 
 test('정한 필드만 받고, 틀린 판정은 이유와 함께 거절한다', () => {
   const e = ok(verdict({ ...REJECTED, record: '- 원인: src/Total.tsx:12', url: 'http://corp.example/a' }));
-  assert.deepEqual(Object.keys(e).sort(), ['at', 'cause', 'id', 'installId', 'rejectionMemo', 'rejectionType', 'result', 'type', 'uid']);
+  assert.deepEqual(Object.keys(e).sort(), ['at', 'cause', 'id', 'installId', 'rejectionMemo', 'rejectionType', 'result', 'rules', 'type', 'uid']);
   assert.deepEqual([ok(verdict({ rejection: REJECTED.rejection })).rejectionType], [null], '승인에 붙은 반려 이유는 버림');
   for (const [raw, reason] of [
     [verdict({ result: 'maybe' }), 'invalid_result'],
@@ -42,6 +42,12 @@ test('정한 필드만 받고, 틀린 판정은 이유와 함께 거절한다', 
     [verdict({ result: 'rejected', rejection: { type: 'other', memo: 'x'.repeat(MAX_LENGTH.rejectionMemo + 1) } }), 'too_long_rejection_memo'],
     [verdict({ cause: 1 }), 'invalid_cause'],
     [verdict({ cause: 'x'.repeat(MAX_LENGTH.cause + 1) }), 'too_long_cause'],
+    [verdict({ rules: 'fit v1' }), 'invalid_rules'],
+    [verdict({ rules: [null] }), 'invalid_rules'],
+    [verdict({ rules: [{ name: 'src/fit.md', version: 1 }] }), 'invalid_rules'],
+    [verdict({ rules: [{ name: 'fit' }] }), 'invalid_rules'],
+    [verdict({ rules: [{ name: 'fit', version: 1.5 }] }), 'invalid_rules'],
+    [verdict({ rules: Array.from({ length: MAX_RULES + 1 }, () => ({ name: 'fit', version: 1 })) }), 'invalid_rules'],
     [verdict({ type: 'verdict_undone' }), 'invalid_verdict_id'],
   ]) assert.deepEqual(normalizeEvent(raw), { ok: false, reason });
 });
@@ -111,7 +117,38 @@ test('MCP: 판정에 붙은 원인을 읽고, 찾고, 있는 것만 거른다', 
   store.close();
 });
 
-test('원인 열이 없던 DB 를 열면 판정을 그대로 두고 열을 더한다', () => {
+test('MCP: 적용한 규칙을 버전마다 읽고 거르고 센다', () => {
+  const store = openDb(':memory:');
+  const uids = ['rule-0001', 'rule-0002', 'rule-0003', 'rule-0004'];
+  const used = [
+    { rules: [{ name: 'fit', version: 1, path: '/w/fit.md' }], ...REJECTED },
+    { rules: [{ name: 'fit', version: 2 }, { name: 'fit', version: 2 }, { name: 'copy', version: 1 }] },
+    { rules: [] },
+    {},
+  ].map((over, i) => verdict({ uid: uids[i], ...over }));
+  store.insertEvents([...uids.map((uid) => handoff({ uid, at: '2026-12-20T10:00:00+09:00' })), handoff({ uid: 'rule-0005' }), ...used].map(ok), RECEIVED);
+  const mcp = createMcp({ store, version: '0', name: 'x' });
+  const call = (name, args) => /** @type {any} */ (mcp.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).result;
+  const find = (rule) => call('list_handoffs', { rule }).structuredContent.events.map((e) => e.uid).sort();
+  assert.deepEqual(find('fit'), uids.slice(0, 2));
+  assert.deepEqual(find('fit v2'), [uids[1]]);
+  assert.deepEqual(find('none'), [uids[2]]);
+  assert.deepEqual(find('unknown'), [uids[3]], '검수하지 않은 넘김은 기록 없음에 넣지 않음');
+  assert.equal(call('list_handoffs', { rule: "fit' OR 1" }).isError, true);
+  const of = (uid) => call('get_item', { uid }).structuredContent;
+  assert.deepEqual(of(uids[0]).events[0].verdict.rules, [{ name: 'fit', version: 1 }], '이름과 버전만 남김');
+  assert.deepEqual(of(uids[1]).verdicts[0].rules, [{ name: 'fit', version: 2 }, { name: 'copy', version: 1 }]);
+  assert.deepEqual(of(uids[2]).events[0].verdict.rules, []);
+  assert.equal(of(uids[3]).events[0].verdict.rules, null);
+  const groups = (args) => call('count_handoffs', { group_by: 'rule', ...args }).structuredContent.groups;
+  assert.deepEqual(groups({}).map((g) => [g.value, g.count]), [['copy v1', 1], ['fit v1', 1], ['fit v2', 1]]);
+  assert.deepEqual(groups({ verdict: 'rejected' }), [{ value: 'fit v1', count: 1, items: 1 }]);
+  store.insertEvents([ok(verdict({ uid: uids[1], type: 'verdict_undone', verdictId: used[1].id }))], RECEIVED);
+  assert.deepEqual(find('fit'), [uids[0]], '되돌린 판정의 규칙은 빠짐');
+  store.close();
+});
+
+test('원인 · 규칙 열이 없던 DB 를 열면 판정을 그대로 두고 열을 더한다', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pinproof-cause-'));
   try {
     const path = join(dir, 'pinproof.db');
@@ -119,11 +156,12 @@ test('원인 열이 없던 DB 를 열면 판정을 그대로 두고 열을 더�
     now.insertEvents([handoff({ uid: UID, at: '2026-12-20T10:00:00+09:00' }), verdict()].map(ok), RECEIVED);
     now.close();
     const old = new DatabaseSync(path);
-    old.exec('ALTER TABLE verdicts DROP COLUMN cause; PRAGMA user_version = 2');
+    old.exec('ALTER TABLE verdicts DROP COLUMN cause; ALTER TABLE verdicts DROP COLUMN rules; PRAGMA user_version = 2');
     old.close();
     const store = openDb(path);
     assert.equal(store.itemEvents(UID)[0].verdict, 'approved');
     assert.equal(store.itemEvents(UID)[0].cause, null);
+    assert.equal(store.itemEvents(UID)[0].rules, null);
     store.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });

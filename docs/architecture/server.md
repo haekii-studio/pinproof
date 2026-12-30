@@ -77,11 +77,11 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 검수 판정은 `type` 이 `verdict` 이고, 판정을 되돌리면 `verdict_undone` 을 보냅니다. `id` · `uid` · `installId` · `at` 은 넘김과 같고 나머지는 아래뿐입니다.
 
 ```json
-{ "type": "verdict", "result": "rejected", "rejection": { "type": "unchanged", "memo": "반려 메모" }, "cause": "원인 요약 한 문장" }
+{ "type": "verdict", "result": "rejected", "rejection": { "type": "unchanged", "memo": "반려 메모" }, "cause": "원인 요약 한 문장", "rules": [{ "name": "fit-width", "version": 2 }] }
 { "type": "verdict_undone", "verdictId": "되돌린 판정의 사건 id" }
 ```
 
-- **필수**: `id` · `installId`(uuid), `uid`(항목 md 의 값, 예: `mxvr6cns-b3lmlx`), `type`, `at`(시간대가 붙은 ISO 8601), `kind`, `memo`. 나머지는 비워도 됩니다. 판정은 `kind` · `memo` 대신 `result`(반려면 `rejection.type` 도)가 필요하고, `cause` 는 비워도 됩니다.
+- **필수**: `id` · `installId`(uuid), `uid`(항목 md 의 값, 예: `mxvr6cns-b3lmlx`), `type`, `at`(시간대가 붙은 ISO 8601), `kind`, `memo`. 나머지는 비워도 됩니다. 판정은 `kind` · `memo` 대신 `result`(반려면 `rejection.type` 도)가 필요하고, `cause` 와 `rules` 는 비워도 됩니다. `rules` 의 빈 배열은 쓴 규칙이 없다는 뜻이고, 없으면 기록이 없는 것입니다.
 - **버리는 필드**: 위에 없는 필드(주소 · HTML · 소스 경로 · 프로젝트 경로 · 스크린샷 등)는 저장하지 않고 버립니다. 요청을 거절하지는 않습니다.
 - **사건 하나가 틀리면**: 그 사건만 `rejected` 에 이유와 함께 돌려주고 나머지는 받습니다. 이유 코드는 `fields.mjs` 의 `normalizeEvent` 가 정합니다. 틀린 사건은 다시 보내도 같으므로 확장프로그램은 재시도하지 않습니다.
 - **글자 수가 상한을 넘으면**: 잘라서 저장하지 않고 받지 않습니다. 원문이 아니게 되기 때문입니다.
@@ -104,9 +104,9 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 
 | 도구 | 하는 일 |
 | --- | --- |
-| `list_handoffs` | 넘김 사건의 원문을 새것부터. 낱말(메모 · 기대 · 대상 글자 · 반려 메모 · 원인), 카테고리, 종류, 반려 유형(처음 · 다시 넘김), 검수 결과, 원인이 있는지, 환경, 넘긴 방법, 에이전트, 설치 id, 받은 기간으로 거르고 쪽을 나눔 |
+| `list_handoffs` | 넘김 사건의 원문을 새것부터. 낱말(메모 · 기대 · 대상 글자 · 반려 메모 · 원인), 카테고리, 종류, 반려 유형(처음 · 다시 넘김), 검수 결과, 원인이 있는지, 적용한 규칙(이름 또는 버전까지), 환경, 넘긴 방법, 에이전트, 설치 id, 받은 기간으로 거르고 쪽을 나눔 |
 | `get_item` | 항목 `uid` 하나의 사건을 시간 순서로. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 봄. 되돌린 것까지 검수 판정 전부도 함께 |
-| `count_handoffs` | 열 하나(카테고리 · 종류 · 반려 유형 · 검수 결과 · 날짜 등)로 묶어 사건 수와 서로 다른 항목 수를 많은 것부터 셈. 거르기 조건은 목록과 같음 |
+| `count_handoffs` | 열 하나(카테고리 · 종류 · 반려 유형 · 검수 결과 · 적용한 규칙의 버전 · 날짜 등)로 묶어 사건 수와 서로 다른 항목 수를 많은 것부터 셈. 거르기 조건은 목록과 같음 |
 
 Claude Code 에서는 이렇게 연결합니다. `<서버 주소>` 와 `<토큰>` 은 확장프로그램에 넣는 것과 같습니다.
 
@@ -125,7 +125,7 @@ claude mcp add --transport http pinproof <서버 주소>/mcp --header "Authoriza
 
 - `events`: 사건 한 줄. 사건 id 가 기본 키이고, `uid` 로 같은 항목의 사건(처음 넘김, 반려 뒤 다시 넘김)을 묶습니다. `occurred_at` 은 확장프로그램이 넘긴 시각, `received_at` 은 서버가 받은 시각(UTC)입니다.
 - 스키마 버전은 `PRAGMA user_version` 에 두고, 켤 때 `MIGRATIONS` 를 차례로 적용합니다. DB 가 서버보다 새 스키마면 켜지 않습니다(이전 버전으로 되돌렸을 때 데이터를 망가뜨리지 않게).
-- `verdicts`: 검수 판정 한 줄. 받을 때 같은 `uid` 의 앞선 넘김을 찾아 `handoff_id` 에 적고, 되돌리면 `undone_at` 을 적습니다. `cause` 는 에이전트가 적은 원인 요약입니다([결정 5](../decisions/collection.md)). 넘김 하나에 판정이 여럿이면 되돌리지 않은 마지막 것을 결과로 봅니다.
+- `verdicts`: 검수 판정 한 줄. 받을 때 같은 `uid` 의 앞선 넘김을 찾아 `handoff_id` 에 적고, 되돌리면 `undone_at` 을 적습니다. `cause` 는 에이전트가 적은 원인 요약입니다([결정 5](../decisions/collection.md)). `rules` 는 적용한 규칙의 이름과 버전을 담은 JSON 글자이고, 빈 배열은 쓴 규칙이 없음, `NULL` 은 기록 없음입니다([결정 6](../decisions/collection.md)). 넘김 하나에 판정이 여럿이면 되돌리지 않은 마지막 것을 결과로 봅니다.
 
 ## 보안
 
