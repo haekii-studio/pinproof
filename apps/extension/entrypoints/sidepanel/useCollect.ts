@@ -20,7 +20,7 @@ import {
   type CollectSettings,
   type CollectVia,
 } from '@/lib/collect';
-import type { RejectType } from '@/lib/review';
+import type { RejectType, SentRule } from '@/lib/review';
 import type { Item } from '@/lib/types';
 
 /** 패널이 열려 있는 동안 보내지 못한 사건을 다시 보내는 주기 */
@@ -198,7 +198,7 @@ export function useCollect() {
   const recordVerdict = useCallback(
     (
       uid: string,
-      cause: string | undefined,
+      record: { cause?: string; rules?: SentRule[] },
       rejected?: { type: RejectType; memo?: string },
     ): string | null => {
       const s = settingsRef.current;
@@ -206,7 +206,7 @@ export function useCollect() {
       const event = buildVerdictEvent({
         uid,
         installId: s.installId,
-        cause,
+        ...record,
         rejected,
       });
       void push([event]);

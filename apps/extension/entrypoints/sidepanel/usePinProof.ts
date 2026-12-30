@@ -1822,6 +1822,7 @@ export function usePinProof() {
           id: '(검수할 때마다 새로 만듦)',
           rejected: { type: '기타', memo: '(반려할 때 쓴 메모)' },
           cause: '(에이전트가 처리 기록에 적은 원인 요약)',
+          rules: [{ name: '(처리할 때 적용한 규칙 이름)', version: 1 }],
         }),
       ];
     },

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { appendResult } from '../lib/markdown';
+import { appendResult, recordLines } from '../lib/markdown';
 import {
   approvedText,
   causeOf,
   fixPlaceOf,
   latestOf,
   placeLabel,
-  recordLines,
   rejectedText,
+  sentRulesOf,
   MAX_CAUSE,
 } from '../lib/review';
 
@@ -89,6 +89,45 @@ describe('원인 요약', () => {
     expect(causeOf(record('- 원인 요약: 여백이 1.5rem 으로 고정됨'))).toBe(
       '여백이 1.5rem 으로 고정됨',
     );
+  });
+});
+
+describe('적용한 규칙', () => {
+  const sent = (value: string) =>
+    sentRulesOf(record(`- 적용한 규칙: ${value}`));
+
+  it('이름과 버전만 고르고, 쓰지 않은 것과 적지 않은 것을 나눈다', () => {
+    expect(sent('fit-width v2 · ui-copy v1')).toEqual([
+      { name: 'fit-width', version: 2 },
+      { name: 'ui-copy', version: 1 },
+    ]);
+    expect(sent('없음')).toEqual([]);
+    expect(sentRulesOf(record('- 원인: 여백'))).toBeUndefined();
+  });
+
+  it('버전이나 이름이 형식에 맞지 않는 규칙은 보내지 않고, 쓰지 않은 것으로도 보지 않는다', () => {
+    for (const bad of [
+      'fit-width',
+      'fit-width v0',
+      '.claude/skills/fit v2',
+      '폭 규칙 v1',
+    ])
+      expect(sent(bad), bad).toBeUndefined();
+    expect(sent('사내 규칙 · fit-width v2')).toEqual([
+      { name: 'fit-width', version: 2 },
+    ]);
+  });
+
+  it('반려 뒤에 새로 적지 않았으면 앞 처리의 규칙을 보내지 않는다', () => {
+    const rejected = rejectedText(
+      record('### 1', '- 적용한 규칙: fit-width v1'),
+      '그대로임',
+      '',
+    );
+    expect(sentRulesOf(rejected)).toBeUndefined();
+    expect(
+      sentRulesOf(`${rejected}\n### 2 (재처리)\n- 적용한 규칙: 없음\n`),
+    ).toEqual([]);
   });
 });
 
