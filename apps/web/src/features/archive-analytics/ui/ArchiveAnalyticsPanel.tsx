@@ -11,6 +11,7 @@ import {
   type ItemState,
 } from '@/features/archive-explorer/model/filter-items';
 import { cn } from '@/shared/lib/cn';
+import { ruleVersions } from '../model/rule-versions';
 import { ActivityCharts } from './ActivityCharts';
 
 export interface ArchiveAnalyticsPanelProps {
@@ -34,6 +35,8 @@ export function ArchiveAnalyticsPanel({
     () => clusterItemsByIssue(local.filter(hasIssue)),
     [local],
   );
+
+  const rules = useMemo(() => ruleVersions(items), [items]);
 
   const countOf = (state: ItemState) =>
     local.filter((i) => stateOf(i) === state).length;
@@ -135,6 +138,63 @@ export function ArchiveAnalyticsPanel({
       </div>
 
       <ActivityCharts items={items} onOpenList={onOpenList} />
+
+      {rules.length > 0 && (
+        <section className='flex flex-col gap-2 pt-2'>
+          <h2 className='text-base font-semibold'>적용한 규칙</h2>
+          <Table
+            size='s'
+            aria-label='적용한 규칙'
+            className='min-w-[34rem]'
+            scrollProps={{
+              tabIndex: 0,
+              role: 'region',
+              'aria-label': '적용한 규칙 표',
+            }}
+          >
+            <thead>
+              <tr>
+                <th scope='col'>규칙</th>
+                <th scope='col'>쓴 기간</th>
+                <th scope='col' data-align='end'>
+                  처리
+                </th>
+                <th scope='col' data-align='end'>
+                  승인
+                </th>
+                <th scope='col' data-align='end'>
+                  반려
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rules.map((rule) => (
+                <tr key={rule.label}>
+                  <td>
+                    <button
+                      type='button'
+                      onClick={() =>
+                        onOpenList({ ...EMPTY_FILTERS, rule: rule.label })
+                      }
+                      className='cursor-pointer text-left font-mono font-semibold underline-offset-4 hover:underline'
+                    >
+                      {rule.label}
+                    </button>
+                  </td>
+                  <td className='font-mono text-xs whitespace-nowrap'>
+                    {[...new Set([rule.first, rule.last])]
+                      .filter(Boolean)
+                      .join(' ~ ') || '-'}
+                  </td>
+                  <td data-align='end'>{rule.uses}</td>
+                  <td data-align='end'>{rule.approved}</td>
+                  <td data-align='end'>{rule.rejected}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </section>
+      )}
 
       {clusters.length > 0 && (
         <section className='flex flex-col gap-2 pt-2'>

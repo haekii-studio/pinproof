@@ -1,8 +1,9 @@
 import { Badge, Button, ModalDialog } from '@haekii-studio/ui-react';
-import { KIND_LABEL, issueTitle } from '@pinproof/shared';
+import { KIND_LABEL, issueTitle, ruleLabel } from '@pinproof/shared';
 import { useState, type ReactNode } from 'react';
 import type { Handoff } from '@/entities/handoff/api/pinproof-server';
 import type { ArchiveEntry } from '@/entities/handoff/model/archive-entry';
+import { cn } from '@/shared/lib/cn';
 import { useModal } from '@/shared/ui/kit/use-modal';
 import {
   ArchiveIcon,
@@ -23,11 +24,27 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({
+  label,
+  prose = false,
+  children,
+}: {
+  label: string;
+  /** 경로나 코드가 아니라 읽는 글이면 어절 단위로 줄을 바꾼다 */
+  prose?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className='grid gap-x-4 gap-y-0.5 sm:grid-cols-[6rem_1fr]'>
       <dt className='text-ink-soft'>{label}</dt>
-      <dd className='min-w-0 font-mono break-all'>{children}</dd>
+      <dd
+        className={cn(
+          'min-w-0',
+          prose ? 'break-keep wrap-break-word' : 'font-mono break-all',
+        )}
+      >
+        {children}
+      </dd>
     </div>
   );
 }
@@ -49,15 +66,19 @@ const REJECTION_LABEL: Record<string, string> = {
   other: '기타',
 };
 
+const rejectionText = (rejection: Handoff['previousRejection']) =>
+  [
+    rejection?.type && (REJECTION_LABEL[rejection.type] ?? rejection.type),
+    rejection?.memo,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 function HandoffRow({ handoff }: { handoff: Handoff }) {
-  const { previousRejection: rejection, target, expected } = handoff;
+  const { previousRejection: rejection, target, expected, verdict } = handoff;
   const how = [
     handoff.via && (VIA_LABEL[handoff.via] ?? handoff.via),
     handoff.agent,
-  ];
-  const rejected = [
-    rejection?.type && (REJECTION_LABEL[rejection.type] ?? rejection.type),
-    rejection?.memo,
   ];
   const aimed = [target?.tag && `<${target.tag}>`, target?.text];
   return (
@@ -74,12 +95,10 @@ function HandoffRow({ handoff }: { handoff: Handoff }) {
       <p className='text-sm leading-relaxed whitespace-pre-wrap'>
         {handoff.memo}
       </p>
-      {(rejection || expected || target) && (
+      {(rejection || expected || target || verdict) && (
         <dl className='flex flex-col gap-1.5 text-xs'>
           {rejection && (
-            <Fact label='앞선 반려'>
-              {rejected.filter(Boolean).join(' · ')}
-            </Fact>
+            <Fact label='앞선 반려'>{rejectionText(rejection)}</Fact>
           )}
           {/* 메모에 이미 적힌 기대는 다시 보이지 않는다 */}
           {expected && !handoff.memo.includes(expected) && (
@@ -87,6 +106,29 @@ function HandoffRow({ handoff }: { handoff: Handoff }) {
           )}
           {target && (
             <Fact label='대상'>{aimed.filter(Boolean).join(' ')}</Fact>
+          )}
+          {verdict && (
+            <Fact label='검수' prose>
+              {verdict.result === 'approved'
+                ? '승인'
+                : `반려 · ${rejectionText(verdict.rejection)}`}
+            </Fact>
+          )}
+          {verdict?.cause && (
+            <Fact label='원인' prose>
+              {verdict.cause}
+            </Fact>
+          )}
+          {verdict?.rules && (
+            <Fact label='적용한 규칙'>
+              {verdict.rules.length === 0
+                ? '없음'
+                : verdict.rules.map((rule) => (
+                    <span key={ruleLabel(rule)} className='block'>
+                      {ruleLabel(rule)}
+                    </span>
+                  ))}
+            </Fact>
           )}
         </dl>
       )}

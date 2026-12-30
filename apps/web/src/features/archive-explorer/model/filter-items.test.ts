@@ -6,10 +6,12 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_FILTERS,
+  NO_RULE,
   dateOf,
   filterItems,
   issueGroupKey,
   kindOf,
+  ruleOptions,
   type StatusFilter,
 } from './filter-items';
 
@@ -120,5 +122,36 @@ describe('filterItems', () => {
     // 서버에만 있는 항목은 처리 상태를 모르므로 대기로도 보관으로도 세지 않는다
     expect(names({ status: 'pending' })).toEqual([1, 2]);
     expect(names({ status: 'archived' })).toEqual([]);
+  });
+});
+
+describe('적용한 규칙으로 거르기', () => {
+  const used = [
+    item(1, { rounds: [{ rules: [{ name: 'fit', version: 1 }] }] }),
+    item(2, { rounds: [{ rules: [{ name: 'fit', version: 2 }] }] }),
+    item(3, { rounds: [{ rules: [] }] }),
+    item(4, { rounds: [{}] }),
+    item(5),
+  ];
+  const idsOf = (rule: string) =>
+    filterItems(used, { ...EMPTY_FILTERS, rule }).map((i) => i.id);
+
+  it('버전마다, 모든 버전으로, 쓴 규칙이 없는 것으로 거른다', () => {
+    expect(idsOf('fit v2')).toEqual([2]);
+    expect(idsOf('fit')).toEqual([1, 2]);
+    expect(idsOf(NO_RULE)).toEqual([3]);
+  });
+
+  it('기록에 있는 규칙만 고르게 하고, 버전이 하나면 모든 버전을 따로 두지 않는다', () => {
+    expect(ruleOptions(used).map((o) => o.value)).toEqual([
+      'fit',
+      'fit v2',
+      'fit v1',
+      NO_RULE,
+    ]);
+    expect(ruleOptions(used.slice(0, 1)).map((o) => o.value)).toEqual([
+      'fit v1',
+    ]);
+    expect(ruleOptions(used.slice(3))).toEqual([]);
   });
 });
