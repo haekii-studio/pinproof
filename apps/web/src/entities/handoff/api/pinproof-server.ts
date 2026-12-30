@@ -2,7 +2,7 @@
  * 사용자가 연결한 자기 PINProof 서버에서 쌓인 넘김을 읽는다(GET 만).
  * 웹에서 네트워크로 나가는 유일한 자리이고, 로컬 퍼스트 검사(.github/scripts/check-local-first.mjs)의 허용 목록에 올라 있다.
  */
-import type { EvidenceKind } from '@pinproof/shared';
+import type { AppliedRule, EvidenceKind } from '@pinproof/shared';
 
 /** 넘김 하나. 형식의 정본은 apps/server/src/mcp.mjs 의 toEvent */
 export interface Handoff {
@@ -19,6 +19,15 @@ export interface Handoff {
   env: 'local' | 'deployed' | null;
   via: string | null;
   agent: string | null;
+  /** 이 넘김을 사람이 검수한 결과. 아직이거나 판정을 모르는 옛 서버면 없다 */
+  verdict?: {
+    result: 'approved' | 'rejected';
+    at: string;
+    rejection: { type: string | null; memo: string | null } | null;
+    cause?: string | null;
+    /** 빈 배열은 쓴 규칙이 없음, null 은 기록 없음 */
+    rules?: AppliedRule[] | null;
+  } | null;
 }
 
 export interface ServerConnection {

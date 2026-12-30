@@ -1,6 +1,11 @@
 import {
   appendResult,
   findResultHeading,
+  lastValueOf,
+  recordLines,
+  REJECT_HEADING,
+  rulesOf,
+  type AppliedRule,
   withField,
   withStatus,
 } from './markdown';
@@ -63,20 +68,6 @@ export const REJECT_TYPES = [
 export type RejectType = (typeof REJECT_TYPES)[number];
 export const needsNote = (type: RejectType) => type === '기타';
 
-const REJECT_HEADING = '### 반려';
-
-/** 처리 기록(## 처리 기록 아래)의 줄들 */
-export function recordLines(text: string): string[] {
-  const at = findResultHeading(text);
-  if (at === -1) return [];
-  return text
-    .slice(at)
-    .split(/\r?\n/)
-    .slice(1)
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
-
 /** 반려된 적이 있으면 그 뒤에 새로 적힌 기록만. 새로 적힌 것이 없으면 전부. 제목 줄은 뺀다 */
 export function latestOf(lines: string[]): string[] {
   const at = lines.findLastIndex((line) => line.startsWith(REJECT_HEADING));
@@ -86,23 +77,41 @@ export function latestOf(lines: string[]): string[] {
   return (after.length ? after : lines).filter((line) => !line.startsWith('#'));
 }
 
+/** 마지막 반려 뒤에 적힌 처리 기록의 줄들. 새로 적지 않았으면 비어 있다 */
+function sinceRejection(text: string): string[] {
+  const lines = recordLines(text);
+  return lines.slice(
+    lines.findLastIndex((line) => line.startsWith(REJECT_HEADING)) + 1,
+  );
+}
+
 /** 서버로 보내는 원인 요약의 글자 수 상한(서버의 MAX_LENGTH.cause 와 같은 값) */
 export const MAX_CAUSE = 500;
 
 /**
- * 마지막 반려 뒤의 처리 기록에 적힌 원인 요약(`- 원인 요약: …`). 서버로 보내는 유일한 처리 기록이다.
+ * 마지막 반려 뒤의 처리 기록에 적힌 원인 요약(`- 원인 요약: …`). 처리 기록에서 서버로 보내는 것은 이 문장과 적용한 규칙(sentRulesOf)뿐이다.
  * 경로 · 주소 · 파일 이름으로 보이는 글자(`/`, `\`, `.` 바로 뒤의 영문)가 있거나 너무 길면 고쳐 보내지 않고 없는 것으로 본다
  */
 export function causeOf(text: string): string | undefined {
-  const lines = recordLines(text);
-  const from = lines.findLastIndex((line) => line.startsWith(REJECT_HEADING));
-  const cause = lines
-    .slice(from + 1)
-    .findLast((line) => line.startsWith('- 원인 요약:'))
-    ?.replace('- 원인 요약:', '')
-    .trim();
+  const cause = lastValueOf(sinceRejection(text), '원인 요약');
   if (!cause || cause === '없음' || cause.length > MAX_CAUSE) return undefined;
   return /[\\/]|\.[A-Za-z]/.test(cause) ? undefined : cause;
+}
+
+/** 서버로 보내는 규칙 하나. 버전이 있는 규칙만 보낸다 */
+export type SentRule = Required<AppliedRule>;
+
+/** 한 판정에 붙이는 규칙 수의 상한(서버의 MAX_RULES 와 같은 값) */
+export const MAX_RULES = 20;
+
+/**
+ * 마지막 반려 뒤의 처리 기록에 적힌 규칙 가운데 이름과 버전이 형식에 맞는 것. 빈 배열은 쓴 규칙이 없다는 뜻이다.
+ * 적힌 규칙이 모두 형식에 맞지 않으면 쓰지 않은 것으로 잘못 세지 않게 undefined(기록 없음)로 둔다
+ */
+export function sentRulesOf(text: string): SentRule[] | undefined {
+  const rules = rulesOf(sinceRejection(text));
+  const sent = rules?.filter((r): r is SentRule => r.version !== undefined);
+  return rules?.length && !sent?.length ? undefined : sent?.slice(0, MAX_RULES);
 }
 
 /** 승인: 검수한 시각을 적는다(보관함으로 옮기는 것은 부르는 쪽) */

@@ -1,4 +1,4 @@
-import type { ArchiveItemDetail } from '@pinproof/shared';
+import type { ArchiveItemDetail, RecordRound } from '@pinproof/shared';
 import type { Handoff } from '../api/pinproof-server';
 
 /** 목록 한 줄. 로컬 항목 md 와 서버에 쌓인 넘김을 uid 로 이은 것 */
@@ -7,6 +7,22 @@ export interface ArchiveEntry extends ArchiveItemDetail {
   local: boolean;
   /** 서버에 쌓인 넘김. 오래된 것부터 */
   handoffs: Handoff[];
+}
+
+/** 처리할 때마다의 규칙과 검수 결과. 로컬 항목은 연결하기 전 것까지 있는 처리 기록으로, 서버에만 있는 항목은 판정으로 안다 */
+export function entryRounds(entry: ArchiveEntry): RecordRound[] {
+  if (entry.local) return entry.rounds ?? [];
+  return entry.handoffs.flatMap(({ verdict }) =>
+    verdict
+      ? [
+          {
+            at: verdict.at,
+            rules: verdict.rules ?? undefined,
+            verdict: verdict.result,
+          },
+        ]
+      : [],
+  );
 }
 
 export const NO_CATEGORY = '카테고리 없음';

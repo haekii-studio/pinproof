@@ -49,15 +49,21 @@ const MIGRATIONS = [
   CREATE INDEX verdicts_install ON verdicts (install_id);
   CREATE INDEX verdicts_received ON verdicts (received_at);`,
   'ALTER TABLE verdicts ADD COLUMN cause TEXT;',
+  // 적용한 규칙: [{"name":"…","version":1}]. 빈 배열은 쓴 규칙이 없음, NULL 은 기록 없음
+  'ALTER TABLE verdicts ADD COLUMN rules TEXT;',
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
 /** 넘김마다 그 넘김을 검수한 마지막 판정을 붙인 표. 되돌린 판정은 붙이지 않는다 */
-const HANDOFFS = `(SELECT e.*, v.result AS verdict, v.rejection_type AS verdict_rejection_type, v.rejection_memo AS verdict_rejection_memo, v.occurred_at AS verdict_at, v.cause AS cause
+const HANDOFFS = `(SELECT e.*, v.result AS verdict, v.rejection_type AS verdict_rejection_type, v.rejection_memo AS verdict_rejection_memo, v.occurred_at AS verdict_at, v.cause AS cause, v.rules AS rules
   FROM events e LEFT JOIN verdicts v ON v.id = (
     SELECT id FROM verdicts WHERE handoff_id = e.id AND undone_at IS NULL ORDER BY received_at DESC, occurred_at DESC LIMIT 1
   )) AS handoffs`;
+
+/** 넘김에 적용한 규칙마다 한 줄. 규칙을 여럿 쓴 넘김은 규칙마다 나온다 */
+const RULE_USES = `(SELECT handoffs.*, json_extract(used.value, '$.name') || ' v' || json_extract(used.value, '$.version') AS rule
+  FROM ${HANDOFFS}, json_each(handoffs.rules) AS used) AS rule_uses`;
 
 /**
  * DB 를 열고 스키마를 최신으로 올린다.
@@ -125,8 +131,8 @@ function createStore(db) {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO NOTHING`);
   const insertVerdict = db.prepare(`INSERT INTO verdicts (
-      id, uid, install_id, handoff_id, occurred_at, received_at, result, rejection_type, rejection_memo, cause
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      id, uid, install_id, handoff_id, occurred_at, received_at, result, rejection_type, rejection_memo, cause, rules
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (id) DO NOTHING`);
   const undoVerdict = db.prepare('UPDATE verdicts SET undone_at = ? WHERE id = ? AND install_id = ? AND undone_at IS NULL');
   const handoffTimes = db.prepare('SELECT id, occurred_at FROM events WHERE uid = ? ORDER BY received_at');
@@ -150,7 +156,7 @@ function createStore(db) {
 
   /** 사건 하나를 넣고 바뀐 줄 수를 돌려준다 @param {import('./fields.mjs').StoredEvent} e @param {string} receivedAt */
   function insertOne(e, receivedAt) {
-    if (e.type === 'verdict') return insertVerdict.run(e.id, e.uid, e.installId, handoffOf(e), e.at, receivedAt, e.result, e.rejectionType, e.rejectionMemo, e.cause).changes;
+    if (e.type === 'verdict') return insertVerdict.run(e.id, e.uid, e.installId, handoffOf(e), e.at, receivedAt, e.result, e.rejectionType, e.rejectionMemo, e.cause, e.rules && JSON.stringify(e.rules)).changes;
     if (e.type === 'verdict_undone') return undoVerdict.run(e.at, e.verdictId, e.installId).changes;
     return insert.run(
       e.id, e.type, e.uid, e.installId, e.at, receivedAt, e.memo, e.expected, e.kind,
@@ -198,6 +204,13 @@ function createStore(db) {
       params.push(f.verdict);
     }
     if (f.cause) clauses.push(f.cause === 'none' ? 'cause IS NULL' : 'cause IS NOT NULL');
+    if (f.rule === 'none') clauses.push("rules = '[]'");
+    else if (f.rule === 'unknown') clauses.push('verdict IS NOT NULL AND rules IS NULL');
+    else if (f.rule) {
+      const [name, version] = f.rule.split(' v');
+      clauses.push(`EXISTS (SELECT 1 FROM json_each(rules) AS r WHERE json_extract(r.value, '$.name') = ?${version ? " AND json_extract(r.value, '$.version') = ?" : ''})`);
+      params.push(name, ...(version ? [Number(version)] : []));
+    }
     if (f.since) {
       clauses.push('received_at >= ?');
       params.push(f.since);
@@ -244,7 +257,7 @@ function createStore(db) {
       return /** @type {any[]} */ (
         db
           .prepare(
-            `SELECT ${column} AS value, COUNT(*) AS count, COUNT(DISTINCT uid) AS items FROM ${HANDOFFS} ${w.sql} GROUP BY value ORDER BY count DESC, value LIMIT ?`,
+            `SELECT ${column} AS value, COUNT(*) AS count, COUNT(DISTINCT uid) AS items FROM ${groupBy === 'rule' ? RULE_USES : HANDOFFS} ${w.sql} GROUP BY value ORDER BY count DESC, value LIMIT ?`,
           )
           .all(...w.params, f.limit)
       ).map((r) => ({ value: r.value, count: Number(r.count), items: Number(r.items) }));
@@ -304,6 +317,7 @@ export const GROUP_COLUMNS = {
   agent: 'agent',
   target_tag: 'target_tag',
   install_id: 'install_id',
+  rule: 'rule',
   day: 'substr(occurred_at, 1, 10)',
 };
 
@@ -322,6 +336,7 @@ export const GROUP_COLUMNS = {
  * @property {string} [verdict] 이 넘김의 검수 결과. 'none' 은 아직 판정이 없는 것
  * @property {string} [verdictRejectionType] 이 넘김이 반려된 유형
  * @property {string} [cause] 'any'(원인이 붙은 넘김) 또는 'none'
+ * @property {string} [rule] 적용한 규칙의 '이름' 또는 '이름 v버전'. 'none' 은 쓴 규칙이 없다고 적은 것, 'unknown' 은 검수했지만 적지 않은 것
  * @property {string} [since] 받은 시각이 이 시각 이후
  * @property {string} [until] 받은 시각이 이 시각 이전
  */
@@ -350,6 +365,7 @@ export const GROUP_COLUMNS = {
  * @property {string | null} verdict_rejection_memo
  * @property {string | null} verdict_at
  * @property {string | null} cause
+ * @property {string | null} rules 적용한 규칙의 JSON
  */
 
 /**
@@ -361,6 +377,7 @@ export const GROUP_COLUMNS = {
  * @property {string | null} rejection_type
  * @property {string | null} rejection_memo
  * @property {string | null} cause
+ * @property {string | null} rules 적용한 규칙의 JSON
  * @property {string | null} undone_at
  */
 

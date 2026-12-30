@@ -1,3 +1,4 @@
+import { roundsOf } from './record';
 import {
   PickedElement,
   ArchiveItemDetail,
@@ -733,6 +734,7 @@ export function parseItemDetail(
     issueReason,
     resolutionSummary,
     touchedFiles,
+    rounds: roundsOf(withoutFrontmatter, summary.reviewed !== undefined),
   };
 }
 

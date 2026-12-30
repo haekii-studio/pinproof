@@ -1,3 +1,5 @@
+import type { RecordRound } from './record';
+
 export type RecordType = '버그' | '수정 요청' | '확인 요청';
 export const RECORD_TYPES: RecordType[] = ['버그', '수정 요청', '확인 요청'];
 
@@ -245,6 +247,8 @@ export interface ArchiveItemDetail extends ItemSummary {
   resolutionSummary?: string;
   /** 수정된 파일 경로 목록 (처리 기록에서 추출) */
   touchedFiles: string[];
+  /** 처리할 때마다 적용한 규칙과 검수 결과. 오래된 것부터. 처리 기록이 없으면 없다 */
+  rounds?: RecordRound[];
 }
 
 export interface IssueCluster {

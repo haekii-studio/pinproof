@@ -3,7 +3,7 @@
 // SSE 스트림 · 세션 · 서버가 먼저 보내는 요청은 쓰지 않는다. 도구 목록과 연결 방법은 docs/architecture/server.md 에 있다.
 
 import { GROUP_COLUMNS } from './db.mjs';
-import { KINDS, ENVS, VIAS, REJECTION_TYPES, VERDICT_RESULTS } from './fields.mjs';
+import { KINDS, ENVS, VIAS, REJECTION_TYPES, RULE_NAME, VERDICT_RESULTS } from './fields.mjs';
 
 /** 지원하는 MCP 버전. 클라이언트가 이 가운데 하나를 요청하면 그대로, 아니면 첫 값으로 답한다 */
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -31,6 +31,10 @@ const FILTER_PROPERTIES = {
   },
   verdict_rejection_type: { type: 'string', enum: REJECTION_TYPES, description: '이 넘김이 반려된 유형. rejection_type(앞선 반려)과 다르다' },
   cause: { type: 'string', enum: ['any', 'none'], description: "원인이 붙은 넘김만(any) 또는 없는 넘김만(none)" },
+  rule: {
+    type: 'string',
+    description: "고칠 때 적용한 규칙. 'fit-width' 처럼 이름만 쓰면 모든 버전, 'fit-width v2' 는 그 버전만. 'none' 은 쓴 규칙이 없다고 기록한 것, 'unknown' 은 검수했지만 기록이 없는 것",
+  },
   env: { type: 'string', enum: ENVS, description: '개발(local) · 배포(deployed) 화면' },
   via: { type: 'string', enum: VIAS, description: '넘긴 방법: copy(프롬프트 복사) · background · terminal · desktop' },
   agent: { type: 'string', description: '에이전트 이름' },
@@ -46,7 +50,7 @@ export const TOOLS = [
     name: 'list_handoffs',
     title: '넘김 사건 목록',
     description:
-      '사용자가 에이전트에 넘긴(프롬프트 복사 · 보내기) 항목의 원문을 새것부터 돌려준다. 메모는 무엇을 어떻게 고쳐 달라고 했는지, expected 는 기대한 결과, previousRejection 은 앞선 수정이 반려된 이유, verdict 는 이 넘김을 고친 결과를 사람이 승인 · 반려한 판정이다(없으면 null). verdict.cause 는 고친 에이전트가 적은 원인 한 문장으로, 승인된 것만 맞는 원인으로 본다. 조건 없이 부르면 최근 사건이다.',
+      '사용자가 에이전트에 넘긴(프롬프트 복사 · 보내기) 항목의 원문을 새것부터 돌려준다. 메모는 무엇을 어떻게 고쳐 달라고 했는지, expected 는 기대한 결과, previousRejection 은 앞선 수정이 반려된 이유, verdict 는 이 넘김을 고친 결과를 사람이 승인 · 반려한 판정이다(없으면 null). verdict.cause 는 고친 에이전트가 적은 원인 한 문장으로, 승인된 것만 맞는 원인으로 본다. verdict.rules 는 고칠 때 적용한 규칙과 버전이다(빈 배열은 쓴 규칙이 없음, null 은 기록 없음). 조건 없이 부르면 최근 사건이다.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -74,7 +78,7 @@ export const TOOLS = [
     name: 'count_handoffs',
     title: '넘김 사건 세기',
     description:
-      '넘김 사건을 열 하나로 묶어 많은 것부터 센다. count 는 사건 수, items 는 서로 다른 항목 수다. 어떤 카테고리 · 종류 · 반려 유형이 많은지, 날짜별로 얼마나 쌓였는지, group_by 를 verdict 로 하거나 verdict 로 걸러 어떤 넘김이 자주 반려되는지 볼 때 쓴다. 반려 비율은 판정이 없는 넘김(none)을 빼고 계산한다. 거르기 조건은 list_handoffs 와 같다.',
+      '넘김 사건을 열 하나로 묶어 많은 것부터 센다. count 는 사건 수, items 는 서로 다른 항목 수다. 어떤 카테고리 · 종류 · 반려 유형이 많은지, 날짜별로 얼마나 쌓였는지, group_by 를 verdict 로 하거나 verdict 로 걸러 어떤 넘김이 자주 반려되는지 볼 때 쓴다. group_by 를 rule 로 하면 규칙의 버전마다 세며, 한 넘김에 규칙이 여럿이면 규칙마다 센다. 기록이 없거나 쓴 규칙이 없는 넘김은 나오지 않는다. 버전별 승인 · 반려는 verdict 로 걸러 견준다. 반려 비율은 판정이 없는 넘김(none)을 빼고 계산한다. 거르기 조건은 list_handoffs 와 같다.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -196,6 +200,7 @@ function readFilter(args) {
     verdict: enumOf('verdict', ['none', ...VERDICT_RESULTS]),
     verdictRejectionType: enumOf('verdict_rejection_type', REJECTION_TYPES),
     cause: enumOf('cause', ['any', 'none']),
+    rule: ruleOf(string(args, 'rule')),
     since: time('since'),
     until: time('until'),
   };
@@ -220,7 +225,7 @@ export function toEvent(r) {
     via: r.via,
     agent: r.agent,
     verdict: r.verdict
-      ? { result: r.verdict, at: r.verdict_at, rejection: r.verdict_rejection_type ? { type: r.verdict_rejection_type, memo: r.verdict_rejection_memo } : null, cause: r.cause }
+      ? { result: r.verdict, at: r.verdict_at, rejection: r.verdict_rejection_type ? { type: r.verdict_rejection_type, memo: r.verdict_rejection_memo } : null, cause: r.cause, rules: parseRules(r.rules) }
       : null,
   };
 }
@@ -234,8 +239,22 @@ function toVerdict(r) {
     at: r.occurred_at,
     rejection: r.rejection_type ? { type: r.rejection_type, memo: r.rejection_memo } : null,
     cause: r.cause,
+    rules: parseRules(r.rules),
     undoneAt: r.undone_at,
   };
+}
+
+/** @param {string | null} json @returns {import('./fields.mjs').Rule[] | null} */
+function parseRules(json) {
+  return json === null ? null : JSON.parse(json);
+}
+
+/** 규칙 조건: 이름, '이름 v버전', none, unknown @param {string | undefined} v */
+function ruleOf(v) {
+  if (v === undefined) return undefined;
+  const [name, version, ...rest] = v.split(' v');
+  if (rest.length || !RULE_NAME.test(name) || (version !== undefined && !/^[1-9]\d{0,3}$/.test(version))) throw new ArgumentError("rule 은 '이름' 또는 '이름 v버전' 이어야 합니다");
+  return v;
 }
 
 /** @param {object} data */

@@ -31,6 +31,14 @@ export const MAX_LENGTH = {
   cause: 500,
 };
 
+/** 적용한 규칙의 이름. packages/shared/src/record.ts 의 RULE 과 같은 범위 */
+export const RULE_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const MAX_RULE_VERSION = 9999;
+/** 판정 하나에 붙일 수 있는 규칙 수 */
+export const MAX_RULES = 20;
+
+/** @typedef {{ name: string, version: number }} Rule */
+
 /** 한 요청에 담을 수 있는 사건 수 */
 export const MAX_EVENTS_PER_REQUEST = 100;
 
@@ -45,6 +53,7 @@ export const MAX_EVENTS_PER_REQUEST = 100;
  * @property {string | null} rejectionType
  * @property {string | null} rejectionMemo
  * @property {string | null} cause 에이전트가 적은 원인 요약
+ * @property {Rule[] | null} rules 적용한 규칙. 빈 배열은 쓴 규칙이 없음, null 은 기록 없음
  */
 
 /**
@@ -173,7 +182,9 @@ function normalizeVerdict(r, head) {
   const cause = r.cause ?? '';
   if (typeof cause !== 'string') return fail('invalid_cause');
   if (cause.length > MAX_LENGTH.cause) return fail('too_long_cause');
-  const verdict = { ...head, type: /** @type {const} */ ('verdict'), result: r.result, cause: cause || null };
+  const rules = normalizeRules(r.rules);
+  if (rules === false) return fail('invalid_rules');
+  const verdict = { ...head, type: /** @type {const} */ ('verdict'), result: r.result, cause: cause || null, rules };
   if (r.result === 'approved') return { ok: true, event: { ...verdict, rejectionType: null, rejectionMemo: null } };
   const rejection = r.rejection && typeof r.rejection === 'object' ? /** @type {Record<string, unknown>} */ (r.rejection) : {};
   const rejectionType = optionalCode(rejection.type, REJECTION_TYPES);
@@ -182,6 +193,25 @@ function normalizeVerdict(r, head) {
   if (typeof memo !== 'string') return fail('invalid_rejection_memo');
   if (memo.length > MAX_LENGTH.rejectionMemo) return fail('too_long_rejection_memo');
   return { ok: true, event: { ...verdict, rejectionType, rejectionMemo: memo || null } };
+}
+
+/**
+ * 규칙 이름과 버전만 남긴다. 같은 규칙이 두 번 있으면 하나로 본다. 형식이 틀리면 false
+ * @param {unknown} raw
+ * @returns {Rule[] | null | false}
+ */
+function normalizeRules(raw) {
+  if (raw === undefined || raw === null) return null;
+  if (!Array.isArray(raw) || raw.length > MAX_RULES) return false;
+  /** @type {Map<string, Rule>} */
+  const rules = new Map();
+  for (const item of raw) {
+    const { name, version } = /** @type {Record<string, unknown>} */ (item ?? {});
+    if (typeof name !== 'string' || !RULE_NAME.test(name)) return false;
+    if (typeof version !== 'number' || !Number.isInteger(version) || version < 1 || version > MAX_RULE_VERSION) return false;
+    rules.set(`${name} v${version}`, { name, version });
+  }
+  return [...rules.values()];
 }
 
 /** @param {string} reason */

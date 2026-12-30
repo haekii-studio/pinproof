@@ -33,6 +33,7 @@ import {
   itemCompositeKey,
   itemLabel,
   kindOf,
+  ruleOptions,
   stateOf,
   type ItemFilters,
   type SourceFilter,
@@ -93,6 +94,7 @@ export function ArchiveExplorer({
       used.has(k),
     );
   }, [items]);
+  const rules = useMemo(() => ruleOptions(items), [items]);
   const visible = useMemo(() => filterItems(items, filters), [items, filters]);
   const picked = visible.find((i) => itemCompositeKey(i) === selectedKey);
   // 넓은 화면은 목록 옆이 비지 않게 첫 항목을 보여 주고, 좁은 화면은 고른 뒤에만 상세로 바꾼다
@@ -169,6 +171,21 @@ export function ArchiveExplorer({
                 </option>
               ))}
             </Select>
+            {rules.length > 0 && (
+              <Select
+                aria-label='적용한 규칙'
+                className='max-sm:col-span-2 sm:w-44'
+                value={filters.rule ?? ''}
+                onChange={(e) => patch({ rule: e.target.value || null })}
+              >
+                <option value=''>모든 규칙</option>
+                {rules.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </Select>
+            )}
           </div>
         </div>
         <div className='flex flex-wrap items-center gap-2'>

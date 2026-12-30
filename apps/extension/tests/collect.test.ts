@@ -17,6 +17,7 @@ import {
   type CollectSettings,
   type HandoffEvent,
   type KeyValueStore,
+  VERDICT_SCHEMA,
 } from '../lib/collect';
 import { rejectedText } from '../lib/review';
 import type { Item } from '../lib/types';
@@ -440,6 +441,13 @@ describe('검수 판정', () => {
     expect(
       buildVerdictEvent({ uid: UID, installId: INSTALL, cause: '여백 누락' }),
     ).toMatchObject({ result: 'approved', cause: '여백 누락' });
+    const rules = [{ name: 'fit-width', version: 2 }];
+    expect(
+      buildVerdictEvent({ uid: UID, installId: INSTALL, rules }).rules,
+    ).toEqual(rules);
+    expect(
+      buildVerdictEvent({ uid: UID, installId: INSTALL, rules: [] }).rules,
+    ).toEqual([]);
     expect(buildUndoneEvent({ id: 'v1', uid: UID }, INSTALL)).toMatchObject({
       type: 'verdict_undone',
       uid: UID,
@@ -450,14 +458,14 @@ describe('검수 판정', () => {
   it('옛 서버면 넘김만 보내고 판정은 남겨 두었다가, 새 서버가 되면 보낸다', async () => {
     const store = memoryStore();
     await enqueue([handed('h1'), judged('v1'), handed('h2')], store);
-    let schema: number | undefined = 2;
+    let schema: number | undefined = VERDICT_SCHEMA - 1;
     const sent: string[][] = [];
     const doFetch = server(() => schema, sent);
     let q = await flushQueue(settings, store, doFetch);
     expect(sent).toEqual([['h1', 'h2']]);
     expect(q.events.map((e) => e.id)).toEqual(['v1']);
     expect(q.error).toBe('outdated');
-    schema = 3;
+    schema = VERDICT_SCHEMA;
     q = await flushQueue(settings, store, doFetch);
     expect(sent).toEqual([['h1', 'h2'], ['v1']]);
     expect(q.events).toEqual([]);
@@ -468,7 +476,7 @@ describe('검수 판정', () => {
     const store = memoryStore();
     await enqueue([handed('h1')], store);
     const sent: string[][] = [];
-    const reply = server(() => 3, sent);
+    const reply = server(() => VERDICT_SCHEMA, sent);
     const q = await flushQueue(settings, store, async (url, init) => {
       if (!sent.length && !url.endsWith('/health'))
         await enqueue([judged('v1')], store);

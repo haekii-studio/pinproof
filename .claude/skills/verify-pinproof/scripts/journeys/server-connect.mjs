@@ -202,12 +202,13 @@ try {
   await panel.keyboard.press('Escape');
   const verdictOf = async (query) => (await handoffs({ query })).events[0]?.verdict ?? null;
   const finished = (await h.readOpfs('.pinproof/items/001.md')).replace('status: 대기', 'status: 완료');
-  await h.writeOpfs('.pinproof/items/001.md', `${finished}\n## 처리 기록\n\n- 원인: src/secret/Buy.tsx 의 너비\n- 원인 요약: 글자 길이를 생각하지 않고 너비를 고정함\n`);
+  await h.writeOpfs('.pinproof/items/001.md', `${finished}\n## 처리 기록\n\n- 원인: src/secret/Buy.tsx 의 너비\n- 원인 요약: 글자 길이를 생각하지 않고 너비를 고정함\n- 적용한 규칙: fit-width v2 · 사내-규칙\n- 규칙 결과: secret 화면에서 1건 찾음\n`);
   const ticket = panel.locator('.review-ticket');
   await ticket.locator('.review-note').waitFor({ timeout: 15000 });
   await ticket.getByRole('button', { name: '승인', exact: true }).click();
   c.check(await until(async () => (await verdictOf('버튼'))?.result === 'approved'), 'verdict: 승인하면 그 넘김에 승인이 붙음');
   c.check((await verdictOf('버튼'))?.cause === '글자 길이를 생각하지 않고 너비를 고정함' && (await handoffs({ cause: 'any' })).total === 1, 'verdict-cause: 원인 요약이 판정에 붙어 MCP 로 조회됨');
+  c.check(JSON.stringify((await verdictOf('버튼'))?.rules) === '[{"name":"fit-width","version":2}]' && (await handoffs({ rule: 'fit-width v2' })).total === 1, 'verdict-rules: 버전이 있는 규칙만 판정에 붙어 MCP 로 조회됨');
   await ticket.getByRole('button', { name: '#001 판정 되돌리기' }).click();
   c.check(await until(async () => (await verdictOf('버튼')) === null), 'verdict-undo: 판정을 되돌리면 서버에서도 빠짐');
   await ticket.locator('.review-note').waitFor();
@@ -218,7 +219,7 @@ try {
   await ticket.getByRole('button', { name: '반려하기' }).click();
   c.check(await until(async () => (await verdictOf('버튼'))?.rejection?.type === 'changed-differently'), 'verdict: 반려하면 유형이 붙음');
   const verdict = await verdictOf('버튼');
-  c.check(verdict?.rejection?.memo === '너비만 늘고 글자는 그대로' && !JSON.stringify((await handoffs()).events).includes('secret'), 'verdict: 반려 메모는 가고 원인 요약 말고 처리 기록은 가지 않음');
+  c.check(verdict?.rejection?.memo === '너비만 늘고 글자는 그대로' && !JSON.stringify((await handoffs()).events).includes('secret'), 'verdict: 반려 메모는 가고 원인 요약과 규칙 말고 처리 기록은 가지 않음');
   await serverBtn.click();
 
   // 끄면 그 뒤로는 쌓지도 않는다
