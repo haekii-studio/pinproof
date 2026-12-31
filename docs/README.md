@@ -20,6 +20,7 @@ PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 
 | 문서 | 다루는 것 |
 | --- | --- |
+| [서비스 컨셉과 방향](decisions/direction.md) | 누구의 어떤 문제를 푸는지, UI 자가 개선 루프의 단계와 지금 상태, 일을 고르는 기준과 이유. 기능 기획 · 우선순위 · 소개 문구를 다룰 때 읽음 |
 | [러너 방식으로 전달](decisions/runner.md) | #13 · #46: 러너가 에이전트를 실행, 설치와 연결은 확장프로그램 쪽에서, 화면 문구는 "에이전트 연결", 헤드리스 권한 범위(#51) |
 | [넘긴 항목의 원문 수집](decisions/collection.md) | #10: 넘길 때 사용자가 쓴 글을 모음, 보내는 필드, 각자 띄우는 Docker 서버 + MCP, 단계 순서 변경 |
 
@@ -68,7 +69,8 @@ PINProof 의 문서는 모두 여기서 찾아갑니다. 루트 `README.md` 와 
 
 | 위치 | 다루는 것 |
 | --- | --- |
-| `AGENTS.md` | 저장소 구성, 명칭, 로드맵, 실행 명령, 프로젝트 규칙(에이전트가 먼저 읽음) |
+| `AGENTS.md` | 제품 방향 요약, 저장소 구성, 명칭, 로드맵, 실행 명령, 프로젝트 규칙(에이전트가 먼저 읽음) |
+| `CLAUDE.md` | `AGENTS.md` 를 불러오는 파일. Claude Code 에만 해당하는 지침을 둠 |
 | `apps/runner/README.md` | 러너 실행 · 개발 방법 |
 | `.claude/skills/update-pinproof/SKILL.md` | 에이전트가 따르는 설치 · 업데이트 · 릴리스 절차 |
 | `.claude/skills/verify-pinproof/SKILL.md` | 하네스 헬퍼와 실행 방법 |
