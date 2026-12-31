@@ -9,6 +9,12 @@ export const BUILD_FILE = 'build.json';
 /** 새 빌드로 다시 켜기 직전에 남기는 chrome.storage.local 키. 다시 켜진 background 가 보고 개발 화면 탭을 새로고침한다 */
 export const APPLIED_KEY = 'pinproof.buildApplied';
 
+/**
+ * [업데이트] 로 다시 켜기 직전에 남기는 chrome.storage.local 키. 값은 누른 화면의 origin.
+ * 새 빌드가 가진 처리 절차는 다시 켜진 뒤에야 알 수 있으므로, 그 origin 의 폴더가 이어지면 패널이 보고 처리 절차까지 바꾼다
+ */
+export const UPDATE_WORKFLOW_KEY = 'pinproof.updateWorkflow';
+
 export function buildFileText(id: string): string {
   return `${JSON.stringify({ id })}\n`;
 }

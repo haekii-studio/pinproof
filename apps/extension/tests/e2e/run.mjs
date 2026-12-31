@@ -139,7 +139,8 @@ try {
   check((await readOpfs('.claude/skills/trace-screen-data/SKILL.md')) === null, '점검 스킬 파일을 만들지 않음');
   check((await readOpfs('.gitignore')) === 'node_modules\n', '팀 .gitignore 는 그대로');
   check((await readOpfs('.pinproof/WORKFLOW.md')).startsWith('<!-- pinproof-workflow v'), 'WORKFLOW.md에 버전 표시');
-  check(!(await panel.locator('.wf-update').isVisible()), '최신 버전이면 업데이트 버튼 없음');
+  const updateButton = panel.getByRole('button', { name: '업데이트', exact: true });
+  check(!(await updateButton.isVisible()), '최신 버전이면 업데이트 버튼 없음');
   // 옛 버전(버전 표시 없음)으로 바꿔두면 [업데이트] 버튼이 뜨고, 누르면 교체된다
   await panel.evaluate(async (brand) => {
     const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('.pinproof');
@@ -147,11 +148,11 @@ try {
     await w.write(`# ${brand} 처리 절차 (옛 버전)\n`);
     await w.close();
   }, BRAND);
-  await panel.locator('.wf-update').waitFor({ timeout: 8000 });
+  await updateButton.waitFor({ timeout: 8000 });
   panel.once('dialog', (d) => d.accept());
-  await panel.locator('.wf-update').getByRole('button', { name: '업데이트' }).click();
+  await updateButton.click();
   await panel.waitForTimeout(500);
-  check((await readOpfs('.pinproof/WORKFLOW.md')).includes('재처리') && !(await panel.locator('.wf-update').isVisible()), '[업데이트]로 WORKFLOW.md 최신화');
+  check((await readOpfs('.pinproof/WORKFLOW.md')).includes('재처리') && !(await updateButton.isVisible()), '[업데이트]로 WORKFLOW.md 최신화');
 
   await panel.waitForTimeout(500);
   check(!(await panel.locator('.skill-offer, .skill-update').count()), '패널에 점검 스킬 설치 · 업데이트 안내가 없음');

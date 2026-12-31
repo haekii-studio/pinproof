@@ -1,5 +1,6 @@
 import {
   appendExclude,
+  isShippedWorkflow,
   WORKFLOW_MD,
   WORKFLOW_VERSION,
   workflowVersionOf,
@@ -162,7 +163,7 @@ export async function planSetup(root: Dir): Promise<SetupPlan> {
 export async function applySetup(root: Dir): Promise<void> {
   if (await exists(root, LEGACY_DIR, 'directory')) await migrateLegacy(root);
   const notes = (await getDir(root, [NOTES_DIR], true))!;
-  // 이미 있으면 덮어쓰지 않는다(교체는 패널의 [업데이트] 버튼으로만)
+  // 이미 있으면 덮어쓰지 않는다(교체는 패널의 [업데이트] 를 눌렀을 때만)
   if (!(await exists(notes, 'WORKFLOW.md', 'file')))
     await writeFile(notes, 'WORKFLOW.md', WORKFLOW_MD);
   await ensureExclude(root);
@@ -292,6 +293,13 @@ export async function workflowStatus(
   return current < WORKFLOW_VERSION
     ? { current, latest: WORKFLOW_VERSION }
     : null;
+}
+
+/** WORKFLOW.md 가 익스텐션이 써 준 그대로가 아닌지(사용자가 직접 고쳤을 수 있는지) */
+export async function workflowEdited(root: Dir): Promise<boolean> {
+  const notes = await getDir(root, [NOTES_DIR], false);
+  const text = notes ? await readText(notes, 'WORKFLOW.md') : null;
+  return text !== null && !(await isShippedWorkflow(text));
 }
 
 export async function updateWorkflow(root: Dir): Promise<void> {

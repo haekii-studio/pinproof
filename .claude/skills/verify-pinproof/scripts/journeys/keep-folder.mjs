@@ -77,9 +77,12 @@ try {
 
   // 확장프로그램을 다시 켜면 숨은 문서도 꺼진다. 한 번 누르면 다시 이어진다
   await h.rebuild();
+  const workflow = path.join(project, '.pinproof', 'WORKFLOW.md');
+  fs.copyFileSync(new URL('../../../../../apps/extension/tests/fixtures/workflow-v5.md', import.meta.url), workflow);
+  const isOld = () => fs.readFileSync(workflow, 'utf8').startsWith('<!-- pinproof-workflow v5 -->');
   await h.pressIcon({
     inPanel: async (run, isOpen) => {
-      const apply = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '새 버전 적용')`;
+      const apply = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '업데이트')`;
       await until(() => run(`!!${apply}`));
       await run(`${apply}.click()`).catch(() => {});
       await until(async () => !(await isOpen()));
@@ -87,9 +90,10 @@ try {
   });
   await h.pressIcon({
     inPanel: async (run) => {
-      c.check(await asks(run), '[새 버전 적용] 뒤에는 [폴더 다시 연결] 이 나옴');
+      c.check(await asks(run), '[업데이트] 뒤에는 [폴더 다시 연결] 이 나옴');
       await run(`${RECONNECT}.click()`);
       c.check((await connected(run)) && (await until(() => run(`document.querySelectorAll('.cat.current .ev').length === 2`))), '한 번 누르면 항목까지 그대로 이어짐');
+      c.check(await until(() => !isOld()), '이어지면 디스크의 처리 절차까지 최신이 됨');
       await until(() => run(`chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] }).then((l) => l.length === 1)`));
     },
   });

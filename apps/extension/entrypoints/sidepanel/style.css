@@ -1678,7 +1678,7 @@ details[open] > summary .chev {
   line-height: 1.5;
   color: var(--color-ink-soft);
 }
-/* 새 버전 적용: 폴더에 새 빌드가 있을 때만 버전 옆에. 좁으면 아래 줄로 내려간다 */
+/* 업데이트: 새 빌드가 있거나 처리 절차가 옛 버전일 때만 버전 옆에. 좁으면 아래 줄로 내려간다 */
 .version-row {
   display: flex;
   flex-wrap: wrap;
@@ -2084,7 +2084,7 @@ details[open] > summary .chev {
   align-items: center;
   gap: 6px;
   margin-left: auto;
-  /* 자리가 모자라면 버튼 글자 대신 버전 줄의 [새 버전 적용] 이 아래로 내려간다 */
+  /* 자리가 모자라면 버튼 글자 대신 버전 줄의 [업데이트] 가 아래로 내려간다 */
   flex: none;
 }
 .end-actions .send-target,

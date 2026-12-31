@@ -118,7 +118,7 @@ export function App() {
             </p>
           </div>
         )}
-        <PanelMeta host={bn.collect.host || null} saving={bn.saving} />
+        <PanelMeta bn={bn} />
       </div>
     );
   }
@@ -214,7 +214,7 @@ export function App() {
         </div>
       )}
       <footer className='panel-end'>
-        <PanelMeta host={bn.collect.host || null} saving={bn.saving} />
+        <PanelMeta bn={bn} />
         <div className='end-actions'>
           <ServerConnect bn={bn} />
           {bn.connection === 'granted' &&
@@ -745,9 +745,15 @@ function ServerConnect({ bn }: { bn: PanelModel }) {
   );
 }
 
-/** 지금 쓰는 빌드를 구분하는 줄. 폴더 연결과 관계없이 패널 맨 아래에 두고, 서버를 연결했으면 위에 그 서버의 Archive 링크를 보인다 */
-function PanelMeta({ host, saving }: { host: string | null; saving: boolean }) {
-  const update = useBuildUpdate(saving);
+/**
+ * 지금 쓰는 빌드를 구분하는 줄. 폴더 연결과 관계없이 패널 맨 아래에 두고, 서버를 연결했으면 위에 그 서버의 Archive 링크를 보인다.
+ * [업데이트] 하나로 확장프로그램과 연결한 폴더의 처리 절차 가운데 옛 버전인 것을 모두 바꾼다
+ */
+function PanelMeta({ bn }: { bn: PanelModel }) {
+  const host = bn.collect.host || null;
+  const update = useBuildUpdate(bn.saving);
+  const oldWorkflow = bn.connection === 'granted' && bn.workflow !== null;
+  const linkedOrigin = bn.connection === 'none' ? null : bn.origin;
   return (
     <div className='panel-meta'>
       {host && (
@@ -767,13 +773,21 @@ function PanelMeta({ host, saving }: { host: string | null; saving: boolean }) {
           버전{' '}
           {versionLabel(chrome.runtime.getManifest().version, __BUILD_COMMIT__)}
         </p>
-        {update.ready && (
+        {(update.ready || oldWorkflow) && (
           <button
             className='btn version-apply'
-            onClick={() => void update.apply()}
-            title={`${BRAND} 를 다시 켜고 개발 화면 탭을 새로고침합니다. 패널은 닫힙니다`}
+            onClick={() =>
+              void (update.ready
+                ? update.apply(linkedOrigin)
+                : bn.upgradeWorkflow())
+            }
+            title={
+              update.ready
+                ? `${BRAND} 를 다시 켜고 개발 화면 탭을 새로고침합니다. 패널은 닫힙니다`
+                : undefined
+            }
           >
-            새 버전 적용
+            업데이트
           </button>
         )}
       </div>
@@ -942,17 +956,6 @@ function ConnectionBar({
           </span>
           <button className='btn primary' onClick={bn.moveLegacy}>
             옮기기
-          </button>
-        </div>
-      )}
-      {bn.connection === 'granted' && bn.workflow && (
-        <div className='wf-update'>
-          <span>
-            처리 절차(<code>WORKFLOW.md</code>) 새 버전 v{bn.workflow.latest}이
-            있습니다 · 현재 v{bn.workflow.current}
-          </span>
-          <button className='btn primary' onClick={bn.upgradeWorkflow}>
-            업데이트
           </button>
         </div>
       )}
