@@ -46,6 +46,7 @@
 | --- | --- | --- | --- |
 | 읽기 | 파일 읽기 · 검색, `ls` · `cat` · `git status/diff/log` | 허용 | 처리 절차의 코드 찾기 · 대조 |
 | `수정 위치` 를 채우는 git 읽기 | `git branch --show-current` · `git rev-parse` · `git worktree list`, `git -C <폴더>` 꼴 | 허용(`--allowedTools`) | `-C` 꼴은 Claude Code 가 읽기 전용으로 보지 않아 따로 허용 |
+| 고친 내용 남기기 | 사용자가 연결한 PINProof 서버의 `record_fix` | 허용(`--allowedTools`) | 자기 서버로만 가고 더하기만 함([결정 7](collection.md)). MCP 를 `pinproof` 라는 이름으로 연결했을 때만 있음. 읽는 도구는 처리에 필요하지 않아 허용하지 않음 |
 | 프로젝트 안 수정 | 편집, `mkdir` · `touch` · `cp` · `sed` | 허용(`acceptEdits`) | 수정과 처리 기록. git 으로 되돌릴 수 있음 |
 | 검증 명령 | 타입 검사 · 린트 · 테스트 · 빌드 | 거절. 프로젝트 설정으로 허용 가능 | 아래 "검증 명령" |
 | 로컬 git 기록 | `commit` · `switch` · `worktree add` · `stash` | 거절. 프로젝트 설정으로 허용 가능 | 사용자의 작업 트리와 띄워 둔 개발 서버가 바뀜. `수정 위치` 는 "커밋 전" 으로 남김 |
