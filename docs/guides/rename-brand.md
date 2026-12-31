@@ -39,7 +39,7 @@
    ```
 
 3. 그림을 다시 그립니다. `docs/architecture/images/*.html` 이 바뀌었으면 PNG 를 다시 만듭니다(`node .github/scripts/render-diagram.mjs <그림.html>`). README 의 데모 GIF 처럼 화면을 찍은 이미지는 다시 찍어야 바뀝니다.
-4. 검사하고 PR 을 올립니다.
+4. 검사하고 PR 을 올립니다. 처리 절차의 내용이 바뀌었으므로 `workflow.test.ts` 가 알려 주는 해시를 `apps/extension/lib/templates.ts` 의 `SHIPPED_HASHES` 에 더합니다.
 
    ```bash
    npm run compile && npm test && npm run check:docs && npm run build:web && npm run build:ext

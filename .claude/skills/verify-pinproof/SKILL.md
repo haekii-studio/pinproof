@@ -95,7 +95,7 @@ node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs           # 여�
 | `scripts/journeys/permission.mjs` | 설치용 빌드와 같은 권한에서 아이콘 · 담을 때 스크린샷을 확인한다. 아이콘, 권한, 촬영 코드를 고치면 돌린다 |
 | `scripts/journeys/server-connect.mjs` | 실제 `apps/server` 를 띄워 [서버 연결] · 넘길 때 보내기 · 쌓아 두고 다시 보내기를 MCP 로 확인한다. 수집 코드(`lib/collect.ts`)나 서버를 고치면 돌린다. `PINPROOF_SERVER_IMAGE=<이미지>` 를 주면 Docker 컨테이너(빈 볼륨)로 같은 여정을 본다 |
 | `scripts/journeys/saving.mjs` | `node .claude/skills/verify-pinproof/scripts/journeys/saving.mjs` (exit 0 = 통과) |
-| `scripts/journeys/apply-build.mjs` | 새로 빌드했을 때의 [새 버전 적용] 을 확인한다. 빌드 설정(`wxt.config.ts`), `lib/build.ts`, background 를 고치면 돌린다 |
+| `scripts/journeys/apply-build.mjs` | 새 빌드 · 옛 처리 절차일 때의 [업데이트] 를 확인한다. 빌드 설정(`wxt.config.ts`), `lib/build.ts`, background, 처리 절차 교체를 고치면 돌린다 |
 | `scripts/journeys/keep-folder.mjs` | 디스크의 실제 폴더로, 실제 사이드 패널을 닫았다 열어도 연결이 이어지는지 확인한다. 연결 · 권한 코드(`lib/keepFolder.ts`, `entrypoints/keeper`)를 고치면 돌린다 |
 | `scripts/journeys/capture-style.mjs` | 담은 md 의 크기 · 스타일 · 부모 배치를 페이지의 실제 값과 맞춰 본다. `lib/style.ts` 를 고치면 돌린다 |
 | `scripts/journeys/freeze.mjs` | 애니메이션 · 영상을 멈춰 담고 다시 재생되는지 확인한다. `picker.content/freezer.ts` 나 모드 시작 · 종료를 고치면 돌린다 |

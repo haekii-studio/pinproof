@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { APPLIED_KEY, hasNewBuild } from '@/lib/build';
+import { APPLIED_KEY, hasNewBuild, UPDATE_WORKFLOW_KEY } from '@/lib/build';
 import type { ToContent } from '@/lib/messages';
 
 const CHECK_MS = 5000;
@@ -30,6 +30,7 @@ const draftingInPanel = () =>
 
 /**
  * Chrome 이 읽는 폴더에 새 빌드가 있으면 ready. apply 는 확장프로그램을 다시 켜 그 빌드로 바꾼다(패널은 닫힌다).
+ * 폴더를 연결한 화면이면 그 origin 을 넘겨, 다시 켜진 뒤 처리 절차까지 바꾸게 한다.
  * 다시 켜면 잃는 것(끝나지 않은 저장 · 쓰다 만 메모)이 있으면 켜지 않고 이유를 blocked 에 둔다
  */
 export function useBuildUpdate(saving: boolean) {
@@ -61,7 +62,7 @@ export function useBuildUpdate(saving: boolean) {
     return () => window.clearTimeout(timer);
   }, [blocked]);
 
-  const apply = async () => {
+  const apply = async (linkedOrigin: string | null) => {
     setBlocked(null);
     const drafting = draftingInPanel() || (await draftingOnPage());
     // 버튼이 뜬 뒤에 다시 빌드를 시작했을 수 있다. 다 만들어진 빌드가 있을 때만 켠다
@@ -69,7 +70,10 @@ export function useBuildUpdate(saving: boolean) {
     if (savingRef.current)
       return setBlocked('저장이 끝나지 않은 항목이 있습니다');
     if (drafting) return setBlocked('작성 중인 메모가 있습니다');
-    await chrome.storage.local.set({ [APPLIED_KEY]: true });
+    await chrome.storage.local.set({
+      [APPLIED_KEY]: true,
+      [UPDATE_WORKFLOW_KEY]: linkedOrigin,
+    });
     chrome.runtime.reload();
   };
 

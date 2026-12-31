@@ -1,6 +1,6 @@
 import { BRAND } from '@pinproof/shared';
 
-/** WORKFLOW.md 내용이 바뀌면 올린다. 파일 첫 줄의 버전과 비교해 갱신 여부를 정한다 */
+/** WORKFLOW.md 내용이 바뀌면 올리고, 아래 SHIPPED_HASHES 에 새 내용의 해시를 더한다. 파일 첫 줄의 버전과 비교해 갱신 여부를 정한다 */
 export const WORKFLOW_VERSION = 17;
 export const WORKFLOW_MARKER = (v: number) =>
   `<!-- pinproof-workflow v${v} -->`;
@@ -105,6 +105,39 @@ UI·UX 개선 · 대기 2
 export function workflowVersionOf(text: string): number {
   const m = text.match(/^<!-- pinproof-workflow v(\d+) -->/);
   return m ? Number(m[1]) : 1;
+}
+
+/** 지금까지 내보낸 WORKFLOW.md 의 SHA-256. 여기에 없으면 사용자가 고친 파일로 보고 덮어쓰기 전에 묻는다. 지난 버전의 줄은 지우지 않는다 */
+const SHIPPED_HASHES = new Set([
+  'ea48ff3ea757a8e38732ebd60fc2c053fb85c93f183cf1754df9b9929005f7db', // v2
+  'c9fcb15e175de0b5bd74f825ea08b091fe15850c6432f38d73719c466333f615', // v3
+  'dab4aaffee3a9e81f6a32d4869f71224821cac7fd5655d10f786a0f4b6f20df5', // v4
+  '9d7e97ae097bbeafa1343ce6aa6aef150a42573fe8bd2c079c3b9e265c1ad446', // v5
+  'e97196ad10d86e91d9d6c574ad7ff40277c06a7a7c846fd544a994a3d6c23693', // v6
+  'de9958775a6bb533ca204b7abd0c6ef9d99e91b0472c8d553ab9c539cb12722d', // v7
+  '9ad537263b952bf51b45fbd1a62c1e3385b3959a789c20bf39a1393ad887ada0', // v8
+  '57df9d18171274b14fbcd8ed11ece38350f345ccaeaa2407cfb75f0607f739bf', // v9
+  'eab3457244dd6db4e7012e2d5dcfd39bb494bbac922af25d2692dfe698931482', // v10
+  '6e030d66934ceb4e42af638b478bed0cc772eaa477cd6c4a93cf49a156a907e1', // v11
+  'f63bc02019d260c1691bc2d165820f661ab479ddd2b2bf419ba458de1f4416e2', // v12
+  '801a5741a8c3871ea74b759876ee6e0066bedb67a2c2f5b76a4e007ea177a354', // v13
+  '48ca98b87cf477d2642c5feab4e79a6b0bb26f21ec62b13e00b693441068b64e', // v14
+  'c5a68a265be7cdf75568803b7af9930dbbc0906392970ef9addd9707926a74bf', // v15
+  'c205b8a3239f32438470037e18d15f46b33c758067b115a1d78d8b9cd1bb2164', // v16
+  '590f01318365a435dd0b6ca1d3d15be9bed5b17ffc8af466caeb84e6eb8b585f', // v17
+]);
+
+export async function workflowHash(text: string): Promise<string> {
+  const bytes = new TextEncoder().encode(text.replace(/\r\n/g, '\n'));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/** 확장프로그램이 써 준 내용 그대로인지 */
+export async function isShippedWorkflow(text: string): Promise<boolean> {
+  return SHIPPED_HASHES.has(await workflowHash(text));
 }
 
 /** .git/info/exclude 에 붙이는 블록. 내 컴퓨터에만 적용되고 모든 워크트리가 함께 쓴다(팀 .gitignore 는 건드리지 않음) */

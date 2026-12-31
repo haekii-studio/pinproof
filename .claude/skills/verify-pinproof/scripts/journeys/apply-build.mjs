@@ -1,15 +1,17 @@
 /**
- * 새 버전 적용 여정: 폴더에 새 빌드가 생기면 패널에 [새 버전 적용] 이 뜨고, 누르면 확장프로그램이 그 빌드로 다시 켜지는지 본다.
+ * 업데이트 여정: 폴더에 새 빌드가 있거나 처리 절차가 옛 버전이면 패널에 [업데이트] 하나가 뜨고, 누르면 확장프로그램이 그 빌드로 다시 켜지는지 본다.
  * 빌드하는 중 · 쓰다 만 메모 · 끝나지 않은 저장이 있을 때는 켜지지 않고, 켠 뒤에는 폴더 연결과 항목이 남고 개발 화면 탭이 새로고침된다.
+ * 다시 켠 뒤 패널을 열면 처리 절차까지 최신이 된다. 직접 고친 처리 절차는 물어보고 바꾼다.
  * 사용: node .claude/skills/verify-pinproof/scripts/journeys/apply-build.mjs
  */
+import fs from 'node:fs';
 import { checker, launch } from '../harness.mjs';
 
 const h = await launch({ name: 'apply-build' });
 const c = checker(h.log);
 const { app, ctx, extId } = h;
 let panel = h.panel;
-const apply = () => panel.getByRole('button', { name: '새 버전 적용' });
+const apply = () => panel.getByRole('button', { name: '업데이트', exact: true });
 const shown = (ms = 8000) => apply().waitFor({ timeout: ms }).then(() => true, () => false);
 const gone = (ms = 8000) => apply().waitFor({ state: 'detached', timeout: ms }).then(() => true, () => false);
 const blocked = () => panel.locator('.version-blocked').textContent({ timeout: 3000 }).catch(() => null);
@@ -31,9 +33,32 @@ try {
   c.check((await apply().count()) === 0, '같은 빌드면 버튼이 없음');
   await h.snap('same-build');
 
+  // 처리 절차만 옛 버전: 같은 버튼이 뜨고, 써 준 그대로면 묻지 않고 바꾼다
+  const WORKFLOW = '.pinproof/WORKFLOW.md';
+  const latest = await h.readOpfs(WORKFLOW);
+  const old = fs.readFileSync(new URL('../../../../../apps/extension/tests/fixtures/workflow-v5.md', import.meta.url), 'utf8');
+  const asked = () => h.dialogs.messages.length;
+  const before = asked();
+  await h.writeOpfs(WORKFLOW, old);
+  c.check((await shown()) && (await apply().count()) === 1, '처리 절차만 옛 버전이어도 [업데이트] 하나가 뜸');
+  await h.snap('old-workflow');
+  await apply().click();
+  c.check((await h.waitOpfs(WORKFLOW, (t) => t === latest)) !== null && (await gone()) && asked() === before && !panel.isClosed(), '누르면 묻지 않고 최신이 되고 버튼이 사라짐');
+  await h.snap('workflow-updated');
+  // 직접 고친 처리 절차: 취소하면 그대로, 수락하면 바꾼다
+  const edited = `${old}\n- 우리 팀 규칙\n`;
+  await h.writeOpfs(WORKFLOW, edited);
+  await shown();
+  h.dialogs.answer = false;
+  await apply().click();
+  c.check((await until(async () => asked() === before + 1)) && (await h.readOpfs(WORKFLOW)) === edited, '직접 고친 처리 절차는 물어보고, 취소하면 그대로 둠');
+  h.dialogs.answer = true;
+  await apply().click();
+  c.check((await h.waitOpfs(WORKFLOW, (t) => t === latest)) !== null && asked() === before + 2 && (await gone()), '수락하면 바꿈');
+
   await h.rebuild();
   c.check((await diskBuild()) !== first, '커밋이 같아도 다시 빌드하면 값이 달라짐');
-  c.check(await shown(), '새 빌드가 생기면 [새 버전 적용] 이 뜸');
+  c.check(await shown(), '새 빌드가 생기면 [업데이트] 가 뜸');
   await h.snap('new-build');
   // 맨 아래 줄이 가장 붐빌 때(대역: 러너를 설치했을 때의 [에이전트 연결] 을 넣는다)에도 버튼 글자가 꺾이지 않는지
   const wrapped = [];
@@ -100,7 +125,8 @@ try {
   await h.rebuild();
   c.check(await shown(), '빌드가 끝나면 다시 뜸');
 
-  // 적용
+  // 적용. 처리 절차도 옛 버전이면 한 번 누른 것으로 둘 다 바뀌어야 한다
+  await h.writeOpfs(WORKFLOW, old);
   await apply().click().catch(() => {});
   // 팝업 창으로 연 패널은 창의 하나뿐인 탭이라 닫히는 대신 새 탭 화면이 된다
   c.check(await until(async () => panel.isClosed() || !panel.url().startsWith('chrome-extension://')), '누르면 패널이 사라짐(확장프로그램이 다시 켜짐)');
@@ -122,8 +148,11 @@ try {
   await panel.goto(`chrome-extension://${extId}/sidepanel.html?tab=${sw}&opfs=1`);
   await panel.locator('.cat.current .ev').first().waitFor({ timeout: 10000 });
   c.check((await panel.locator('.cat.current .ev').count()) === 1 && (await panel.getByRole('button', { name: '프로젝트 폴더 연결' }).count()) === 0, '다시 열면 폴더 연결과 항목이 그대로임');
+  const reopenedWorkflow = () => panel.evaluate(async () => (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('.pinproof')).getFileHandle('WORKFLOW.md')).getFile()).text());
+  c.check(await until(async () => (await reopenedWorkflow()) === latest), '다시 열면 더 누르지 않아도 처리 절차까지 최신임');
   await panel.waitForTimeout(6000); // 확인 주기(5초)를 한 번 넘긴다
-  c.check((await apply().count()) === 0, '새 빌드로 켜져 버튼이 사라짐');
+  c.check((await apply().count()) === 0, '둘 다 최신이라 버튼이 사라짐');
+  c.check((await panel.evaluate(() => chrome.storage.local.get('pinproof.updateWorkflow')))['pinproof.updateWorkflow'] === undefined, '처리 절차 업데이트 표시가 남지 않음');
   c.check((await panel.evaluate(() => chrome.storage.local.get('pinproof.buildApplied')))['pinproof.buildApplied'] === undefined, '적용 표시가 남지 않음');
   await panel.screenshot({ path: `${h.evidence}/applied-panel.png` });
 
@@ -144,7 +173,7 @@ try {
   await h.rebuild();
   // 서비스 워커는 쉬면 멈췄다가 다시 뜬다. 그 뒤에도 옛 빌드로 답해야 버튼이 뜬다
   await h.stopWorker();
-  const button = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '새 버전 적용')`;
+  const button = `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '업데이트')`;
   let applied = false;
   let tabReloaded = false;
   const opened = await h.pressIcon({

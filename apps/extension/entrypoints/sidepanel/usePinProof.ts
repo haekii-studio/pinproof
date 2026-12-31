@@ -8,6 +8,7 @@ import {
   routeOf,
   sitePattern,
 } from '@/lib/connect';
+import { UPDATE_WORKFLOW_KEY } from '@/lib/build';
 import * as db from '@/lib/db';
 import { keepFolder } from '@/lib/keepFolder';
 import {
@@ -29,6 +30,7 @@ import {
   ensureProjectId,
   renameItemCategory,
   updateWorkflow,
+  workflowEdited,
   workflowStatus,
   writeCategories,
   writeItem,
@@ -170,7 +172,7 @@ export function usePinProof() {
   } | null>(null);
   /** 방금 담은 증거(uid). 패널에서 그 항목을 펼쳐 보여준다 */
   const [freshUid, setFreshUid] = useState<string | null>(null);
-  /** 프로젝트의 WORKFLOW.md가 옛 버전이면 [업데이트] 버튼을 보여준다 */
+  /** 프로젝트의 WORKFLOW.md가 옛 버전이면 패널 맨 아래에 [업데이트] 버튼을 보여준다 */
   const [workflow, setWorkflow] = useState<WorkflowStatus | null>(null);
   /** 이전 이름(BugNotes)의 .bugnotes/ 폴더가 남아 있으면 [옮기기] 버튼을 보여준다 */
   const [legacy, setLegacy] = useState(false);
@@ -604,6 +606,45 @@ export function usePinProof() {
     [],
   );
 
+  /** 처리 절차를 최신으로 바꾼다. 확장프로그램이 써 준 그대로면 바로, 직접 고친 내용이 있을 수 있으면 물어보고 */
+  const replaceWorkflow = useCallback(
+    async (h: FileSystemDirectoryHandle) => {
+      try {
+        const status = await workflowStatus(h);
+        if (!status) return;
+        if (
+          (await workflowEdited(h)) &&
+          !window.confirm(
+            '.pinproof/WORKFLOW.md 에 직접 고친 내용이 있는 것 같습니다. 업데이트하면 그 내용은 사라집니다.\n\n남길 규칙은 .pinproof/WORKFLOW.local.md 에 먼저 옮겨 두세요. 그 파일은 업데이트해도 바뀌지 않습니다.\n\n계속할까요?',
+          )
+        )
+          return;
+        await updateWorkflow(h);
+        if (handleRef.current === h) setWorkflow(await workflowStatus(h));
+        say(`처리 절차를 v${status.latest}로 업데이트했습니다.`);
+      } catch (e) {
+        say(`업데이트 실패: ${String(e)}`, 'warn');
+      }
+    },
+    [say],
+  );
+
+  const upgradeWorkflow = useCallback(async () => {
+    if (handleRef.current) await replaceWorkflow(handleRef.current);
+  }, [replaceWorkflow]);
+
+  /** [업데이트] 로 확장프로그램을 다시 켠 뒤라면, 누른 화면의 폴더가 이어졌을 때 처리 절차까지 마저 바꾼다 */
+  const finishUpdate = useCallback(
+    async (at: string, h: FileSystemDirectoryHandle) => {
+      const { [UPDATE_WORKFLOW_KEY]: pending } =
+        await chrome.storage.local.get(UPDATE_WORKFLOW_KEY);
+      if (pending !== at) return;
+      await chrome.storage.local.remove(UPDATE_WORKFLOW_KEY);
+      await replaceWorkflow(h);
+    },
+    [replaceWorkflow],
+  );
+
   const loadOrigin = useCallback(async () => {
     handleRef.current = null;
     setWorkflow(null);
@@ -640,7 +681,15 @@ export function usePinProof() {
       if (await createItem(ev, DEFAULT_CATEGORY)) await db.removeInbox(ev.uid);
     }
     await refreshRecords();
-  }, [origin, createItem, loadPendingSaves, refreshRecords, probeRunner]);
+    await finishUpdate(origin, h);
+  }, [
+    origin,
+    createItem,
+    loadPendingSaves,
+    refreshRecords,
+    probeRunner,
+    finishUpdate,
+  ]);
 
   useEffect(() => {
     loadOrigin();
@@ -1399,22 +1448,6 @@ export function usePinProof() {
       loadOrigin();
     }
   }, [loadOrigin]);
-
-  const upgradeWorkflow = useCallback(async () => {
-    const h = handleRef.current;
-    if (!h || !workflow) return;
-    const ok = window.confirm(
-      `.pinproof/WORKFLOW.md 를 v${workflow.current} → v${workflow.latest} 로 교체합니다.\n\n이 파일을 직접 고친 적이 있다면 그 내용은 사라집니다. 프로젝트별 규칙은 .pinproof/WORKFLOW.local.md 에 따로 적어두세요(익스텐션이 건드리지 않습니다).\n\n계속할까요?`,
-    );
-    if (!ok) return;
-    try {
-      await updateWorkflow(h);
-      setWorkflow(await workflowStatus(h));
-      say(`처리 절차를 v${workflow.latest}로 업데이트했습니다.`);
-    } catch (e) {
-      say(`업데이트 실패: ${String(e)}`, 'warn');
-    }
-  }, [workflow, say]);
 
   const moveLegacy = useCallback(async () => {
     const h = handleRef.current;
