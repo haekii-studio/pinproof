@@ -113,8 +113,11 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 Claude Code 에서는 이렇게 연결합니다. `<서버 주소>` 와 `<토큰>` 은 확장프로그램에 넣는 것과 같습니다.
 
 ```bash
-claude mcp add --transport http pinproof <서버 주소>/mcp --header "Authorization: Bearer <토큰>"
+claude mcp add --scope user --transport http pinproof <서버 주소>/mcp --header "Authorization: Bearer <토큰>"
 ```
+
+- **이름은 `pinproof` 로 둡니다.** [보내기] 로 실행한 에이전트는 승인을 물을 수 없어, 러너가 이 이름의 `record_fix` 만 미리 허용합니다(`apps/runner/src/runner.mjs` 의 `CLAUDE_ALLOW`). 다른 이름으로 연결하면 그때는 기록되지 않습니다.
+- `--scope user` 는 내 모든 프로젝트에서 쓰게 합니다. 빼면 명령을 실행한 프로젝트에서만 연결됩니다.
 
 - **전송**: MCP 의 Streamable HTTP 중 상태 없는 형태만 씁니다. `POST /mcp` 로 JSON-RPC 메시지 하나를 받아 JSON 하나로 답하고, 알림은 202 로 받습니다. SSE 스트림(`GET /mcp`) · 세션 id · 서버가 먼저 보내는 요청은 없습니다.
 - **표준 SDK 를 쓰지 않은 이유**: 도구 몇 개를 부르는 데는 JSON-RPC 몇 가지(`initialize` · `tools/list` · `tools/call` · `ping`)면 되고, SDK 를 넣으면 서버의 무의존(폐쇄망 이미지에 패키지를 받지 않음)이 깨집니다. 리소스 · 프롬프트 · 스트리밍이 필요해지면 그때 SDK 로 옮깁니다.

@@ -202,8 +202,10 @@ test('헤드리스 claude 는 읽기 · 프로젝트 안 수정만 허용하고,
   }
   for (const rule of ['WebFetch', 'WebSearch', 'Bash(curl *)', 'Bash(git push *)', 'Bash(gh *)', 'Bash(npm install *)', 'Bash(sudo *)', 'Bash(rm *.pinproof*)']) assert.ok(CLAUDE_DENY.includes(rule), rule);
   for (const rule of ['Bash(git push *)', 'Bash(git -C * push *)']) assert.ok(CLAUDE_DENY.includes(rule), rule);
-  // 따로 허용하는 것은 읽기 전용 git 명령뿐이다
-  assert.ok(CLAUDE_ALLOW.every((r) => /^Bash\(git (-C \* )?(branch --show-current|rev-parse|worktree list|status|log|diff)/.test(r)), CLAUDE_ALLOW.join());
+  // 따로 허용하는 것은 읽기 전용 git 명령과, 사용자의 서버에 고친 내용을 남기는 도구 하나뿐이다
+  const tools = CLAUDE_ALLOW.filter((r) => !r.startsWith('Bash('));
+  assert.deepEqual(tools, ['mcp__pinproof__record_fix']);
+  assert.ok(CLAUDE_ALLOW.filter((r) => !tools.includes(r)).every((r) => /^Bash\(git (-C \* )?(branch --show-current|rev-parse|worktree list|status|log|diff)/.test(r)), CLAUDE_ALLOW.join());
   // 검증 명령 · 로컬 git 기록은 막지 않는다(프로젝트 설정에서 허용할 수 있게)
   assert.ok(!CLAUDE_DENY.some((r) => /npm run|npm test|git commit|git worktree/.test(r)));
 });
@@ -226,6 +228,11 @@ test('예전 기본 명령으로 저장된 설정은 새 기본값으로 바뀌�
     resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits', ...stream],
   };
   fs.writeFileSync(configPath(), JSON.stringify({ agent: 'claude', agents: { claude: old }, projects: [] }));
+  assert.deepEqual(loadConfig().agents.claude.start, DEFAULT_AGENTS.claude.start);
+  assert.deepEqual(loadConfig().agents.claude.resume, DEFAULT_AGENTS.claude.resume);
+  // 허용 목록에 record_fix 가 없던 때의 기본값
+  const before = Object.fromEntries(['start', 'resume'].map((key) => [key, DEFAULT_AGENTS.claude[key].filter((arg) => arg !== 'mcp__pinproof__record_fix')]));
+  fs.writeFileSync(configPath(), JSON.stringify({ agent: 'claude', agents: { claude: before }, projects: [] }));
   assert.deepEqual(loadConfig().agents.claude.start, DEFAULT_AGENTS.claude.start);
   assert.deepEqual(loadConfig().agents.claude.resume, DEFAULT_AGENTS.claude.resume);
   const mine = [...old.start, '--allowedTools', 'Bash(npm test)'];

@@ -42,10 +42,12 @@ export const configPath = () => path.join(runnerHome(), 'runner.json');
 const CLAUDE_STREAM = ['--output-format', 'stream-json', '--verbose'];
 
 /**
- * 헤드리스 실행에서 따로 허용하는 읽기 전용 git 명령. 처리 절차의 `수정 위치`(브랜치 · 커밋 · 작업 폴더)를 채우는 데 쓴다.
+ * 헤드리스 실행에서 따로 허용하는 것.
+ * - 읽기 전용 git 명령: 처리 절차의 `수정 위치`(브랜치 · 커밋 · 작업 폴더)와 `변경 규모` 를 채우는 데 쓴다.
  * `git -C <폴더>` 꼴은 Claude Code 가 읽기 전용으로 보지 않아 승인을 물으므로 함께 둔다.
+ * - 고친 내용 남기기: 사용자가 `pinproof` 라는 이름으로 연결한 자기 서버의 MCP 도구 하나. 연결하지 않았으면 도구가 없어 아무 일도 하지 않는다.
  */
-export const CLAUDE_ALLOW = [
+const GIT_READ = [
   'Bash(git branch --show-current)',
   'Bash(git -C * branch --show-current)',
   'Bash(git rev-parse *)',
@@ -59,6 +61,7 @@ export const CLAUDE_ALLOW = [
   'Bash(git -C * log *)',
   'Bash(git -C * diff *)',
 ];
+export const CLAUDE_ALLOW = [...GIT_READ, 'mcp__pinproof__record_fix'];
 
 /**
  * 헤드리스 실행에서 늘 막는 것. 금지는 어느 설정 파일의 허용보다 앞서서, 프로젝트 설정으로 다시 열 수 없다.
@@ -101,7 +104,8 @@ export const CLAUDE_DENY = [
   'Bash(rmdir *.pinproof*)',
   'Bash(mv *.pinproof*)',
 ];
-const CLAUDE_HEADLESS = ['--allowedTools', ...CLAUDE_ALLOW, '--disallowedTools', ...CLAUDE_DENY, '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', ...CLAUDE_STREAM];
+const headless = (/** @type {string[]} */ allow) => ['--allowedTools', ...allow, '--disallowedTools', ...CLAUDE_DENY, '--permission-mode', 'acceptEdits', '--permission-prompts', 'none', ...CLAUDE_STREAM];
+const CLAUDE_HEADLESS = headless(CLAUDE_ALLOW);
 export const DEFAULT_AGENTS = {
   claude: {
     start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', ...CLAUDE_HEADLESS],
@@ -121,6 +125,11 @@ const LEGACY_CLAUDE = [
   {
     start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', '--permission-mode', 'acceptEdits', ...CLAUDE_STREAM],
     resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', '--permission-mode', 'acceptEdits', ...CLAUDE_STREAM],
+  },
+  // record_fix 를 허용하기 전
+  {
+    start: ['claude', '-p', '{prompt}', '--session-id', '{sessionId}', ...headless(GIT_READ)],
+    resume: ['claude', '-p', '{prompt}', '--resume', '{sessionId}', ...headless(GIT_READ)],
   },
 ];
 const sameArgs = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
