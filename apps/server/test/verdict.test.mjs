@@ -156,7 +156,7 @@ test('원인 · 규칙 열이 없던 DB 를 열면 판정을 그대로 두고 �
     now.insertEvents([handoff({ uid: UID, at: '2026-12-20T10:00:00+09:00' }), verdict()].map(ok), RECEIVED);
     now.close();
     const old = new DatabaseSync(path);
-    old.exec('ALTER TABLE verdicts DROP COLUMN cause; ALTER TABLE verdicts DROP COLUMN rules; PRAGMA user_version = 2');
+    old.exec('ALTER TABLE verdicts DROP COLUMN cause; ALTER TABLE verdicts DROP COLUMN rules; DROP TABLE fixes; PRAGMA user_version = 2');
     old.close();
     const store = openDb(path);
     assert.equal(store.itemEvents(UID)[0].verdict, 'approved');
@@ -187,7 +187,7 @@ test('판정 표가 없던 DB 를 열면 넘김을 그대로 두고 표를 더�
     now.insertEvents([ok(h)], RECEIVED);
     now.close();
     const old = new DatabaseSync(path);
-    old.exec('DROP TABLE verdicts; PRAGMA user_version = 1');
+    old.exec('DROP TABLE verdicts; DROP TABLE fixes; PRAGMA user_version = 1');
     old.close();
     const store = openDb(path);
     assert.equal(store.count(), 1);
