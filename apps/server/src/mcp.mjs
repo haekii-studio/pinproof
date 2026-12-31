@@ -1,9 +1,9 @@
-// 에이전트가 쌓인 넘김 사건을 읽는 MCP(Model Context Protocol). 읽기 전용 도구만 둔다.
+// 에이전트가 쌓인 넘김 사건을 읽고, 고친 내용을 남기는 MCP(Model Context Protocol). 쓰는 도구는 record_fix 하나이고, 더하기만 할 뿐 고치거나 지우지 못한다.
 // 전송은 Streamable HTTP 의 상태 없는 형태: POST /mcp 로 JSON-RPC 메시지 하나를 받아 JSON 하나로 답한다.
 // SSE 스트림 · 세션 · 서버가 먼저 보내는 요청은 쓰지 않는다. 도구 목록과 연결 방법은 docs/architecture/server.md 에 있다.
 
 import { GROUP_COLUMNS } from './db.mjs';
-import { KINDS, ENVS, VIAS, REJECTION_TYPES, RULE_NAME, VERDICT_RESULTS } from './fields.mjs';
+import { KINDS, ENVS, VIAS, REJECTION_TYPES, RULE_NAME, VERDICT_RESULTS, MAX_FIX, MAX_RULES, MAX_RULE_VERSION, normalizeFix } from './fields.mjs';
 
 /** 지원하는 MCP 버전. 클라이언트가 이 가운데 하나를 요청하면 그대로, 아니면 첫 값으로 답한다 */
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -50,7 +50,7 @@ export const TOOLS = [
     name: 'list_handoffs',
     title: '넘김 사건 목록',
     description:
-      '사용자가 에이전트에 넘긴(프롬프트 복사 · 보내기) 항목의 원문을 새것부터 돌려준다. 메모는 무엇을 어떻게 고쳐 달라고 했는지, expected 는 기대한 결과, previousRejection 은 앞선 수정이 반려된 이유, verdict 는 이 넘김을 고친 결과를 사람이 승인 · 반려한 판정이다(없으면 null). verdict.cause 는 고친 에이전트가 적은 원인 한 문장으로, 승인된 것만 맞는 원인으로 본다. verdict.rules 는 고칠 때 적용한 규칙과 버전이다(빈 배열은 쓴 규칙이 없음, null 은 기록 없음). 조건 없이 부르면 최근 사건이다.',
+      '사용자가 에이전트에 넘긴(프롬프트 복사 · 보내기) 항목의 원문을 새것부터 돌려준다. 메모는 무엇을 어떻게 고쳐 달라고 했는지, expected 는 기대한 결과, previousRejection 은 앞선 수정이 반려된 이유, verdict 는 이 넘김을 고친 결과를 사람이 승인 · 반려한 판정이다(없으면 null). fixes 는 이 넘김을 받아 고친 내용이다(남기지 않았으면 빈 배열). verdict.cause 는 고친 에이전트가 적은 원인 한 문장으로, 승인된 것만 맞는 원인으로 본다. verdict.rules 는 고칠 때 적용한 규칙과 버전이다(빈 배열은 쓴 규칙이 없음, null 은 기록 없음). 조건 없이 부르면 최근 사건이다.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -65,7 +65,7 @@ export const TOOLS = [
   {
     name: 'get_item',
     title: '항목 하나의 이력',
-    description: '항목 uid 하나로 넘긴 사건을 모두 시간 순서로 돌려준다. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 볼 수 있다. verdicts 는 이 항목의 검수 판정 전부로, 되돌린 판정(undoneAt)과 넘김이 서버에 없는 판정(handoffId 가 null)도 들어 있다.',
+    description: '항목 uid 하나로 넘긴 사건을 모두 시간 순서로 돌려준다. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 볼 수 있다. verdicts 는 이 항목의 검수 판정 전부로, 되돌린 판정(undoneAt)과 넘김이 서버에 없는 판정(handoffId 가 null)도 들어 있다. fixes 는 이 항목을 고친 내용 전부다.',
     inputSchema: {
       type: 'object',
       properties: { uid: { type: 'string', description: '항목 uid(list_handoffs 결과의 uid)' } },
@@ -91,12 +91,81 @@ export const TOOLS = [
     },
     annotations: READ_ONLY,
   },
+  {
+    name: 'record_fix',
+    title: '고친 내용 남기기',
+    description:
+      '화면의 UI 문제를 고친 직후에 한 번 부른다. 무엇이 원인이었고 어떻게 고쳤는지를 사용자의 서버에 남겨, 같은 실수를 막는 규칙의 근거로 쓴다. PINProof 항목을 처리했으면 uid 를, 항목 없이 대화로 고쳤으면 problem 을 넣는다. 코드 · 파일 경로 · 브랜치 · 주소 · 프로젝트나 회사 이름 · 컴포넌트 이름은 적지 않는다. 다시 고쳤으면 새 at 으로 다시 부른다. duplicate 가 true 면 이미 남긴 수정이라 새로 넣지 않은 것이다. 승인 · 반려는 사람이 하므로 여기 적지 않는다.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        uid: { type: 'string', description: '고친 항목의 uid(항목 md 의 frontmatter). 항목 없이 고쳤으면 뺀다' },
+        at: { type: 'string', description: '처리한 시각. 시간대를 붙인다(예: 2026-12-31T15:20:00+09:00). 항목이면 처리 기록 제목에 적은 시각과 같게 한다' },
+        problem: { type: 'string', maxLength: MAX_FIX.problem, description: '무엇이 문제였는지 한두 문장. uid 가 없으면 꼭 적는다' },
+        cause: { type: 'string', maxLength: MAX_FIX.cause, description: '원인 한 문장. 무엇을 빠뜨렸거나 잘못했는지(예: 카드 폭을 고정값으로 둠)' },
+        summary: { type: 'string', maxLength: MAX_FIX.summary, description: '어떻게 고쳤는지 한 문장(예: 고정 폭을 없애고 내용에 맞춰 늘어나게 함)' },
+        changes: {
+          type: 'array',
+          maxItems: MAX_FIX.changes,
+          description: '바뀐 값의 전후. 새로 넣은 값은 before 를, 지운 값은 after 를 뺀다',
+          items: {
+            type: 'object',
+            properties: {
+              property: { type: 'string', description: '속성 이름(예: gap)' },
+              before: { type: 'string', maxLength: MAX_FIX.value },
+              after: { type: 'string', maxLength: MAX_FIX.value },
+            },
+            required: ['property'],
+          },
+        },
+        files: { type: 'integer', minimum: 0, description: '바꾼 파일 수' },
+        lines_added: { type: 'integer', minimum: 0, description: '더한 줄 수' },
+        lines_removed: { type: 'integer', minimum: 0, description: '지운 줄 수' },
+        rules: {
+          type: 'array',
+          maxItems: MAX_RULES,
+          description: '읽고 따른 규칙(스킬) 가운데 버전 표시가 있는 것. 쓴 규칙이 없으면 빈 목록, 버전 없는 규칙만 썼으면 이 인자를 뺀다',
+          items: {
+            type: 'object',
+            properties: { name: { type: 'string' }, version: { type: 'integer', minimum: 1, maximum: MAX_RULE_VERSION } },
+            required: ['name', 'version'],
+          },
+        },
+        agent: { type: 'string', maxLength: MAX_FIX.agent, description: '에이전트 이름(예: claude)' },
+      },
+      required: ['at', 'cause', 'summary'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: 'list_fixes',
+    title: '고친 내용 목록',
+    description:
+      '에이전트가 record_fix 로 남긴 수정을 새것부터 돌려준다. 항목 없이 고친 것(uid 가 null)도 있다. verdict 는 그 수정을 사람이 검수한 결과이고, rejected 면 그렇게 고치면 안 된다는 뜻이다. counts 는 같은 조건의 수정을 approved · rejected · unreviewed(항목은 있고 아직 검수 전) · without_item(항목이 없어 판정이 없음)으로 나눈 수다. 원인 · 요약 · 바뀐 값은 에이전트가 적은 것이라 승인된 것만 맞는 수정으로 본다.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '문제 · 원인 · 수정 요약 · 반려 메모에 들어 있는 낱말(부분 일치)' },
+        item: { type: 'string', enum: ['any', 'none'], description: '항목이 있는 수정만(any) 또는 항목 없이 고친 것만(none)' },
+        verdict: { type: 'string', enum: ['none', ...VERDICT_RESULTS], description: "검수 결과. 'none' 은 판정이 없는 것" },
+        property: { type: 'string', description: '바뀐 속성의 이름(정확히 일치, 예: gap)' },
+        rule: { type: 'string', description: "적용한 규칙. '이름' 또는 '이름 v버전'. 'none' 은 쓴 규칙이 없다고 적은 것, 'unknown' 은 적지 않은 것" },
+        since: FILTER_PROPERTIES.since,
+        until: FILTER_PROPERTIES.until,
+        limit: { type: 'integer', minimum: 1, maximum: MAX_LIMIT, description: `돌려줄 수(기본 ${DEFAULT_LIMIT})` },
+        offset: { type: 'integer', minimum: 0, description: '건너뛸 수(다음 쪽을 볼 때)' },
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+  },
 ];
 
 /**
- * @param {{ store: import('./db.mjs').Store, version: string, name: string }} options
+ * @param {{ store: import('./db.mjs').Store, version: string, name: string, now?: () => number }} options
  */
-export function createMcp({ store, version, name }) {
+export function createMcp({ store, version, name, now = Date.now }) {
   /**
    * JSON-RPC 메시지 하나를 처리한다. 알림(id 없음)이면 null 을 돌려준다.
    * @param {unknown} message
@@ -125,7 +194,7 @@ export function createMcp({ store, version, name }) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name, version },
           instructions:
-            '사용자들이 화면 버그 · UI 디테일을 AI 에이전트에 고쳐 달라고 넘긴 원문 기록이다. 읽기만 할 수 있다. count_handoffs 로 전체 모양을 보고, list_handoffs 로 원문을 읽고, get_item 으로 한 항목의 반려 · 재처리 이력을 본다. verdict 가 사람이 검수한 결과다.',
+            '사용자들이 화면 버그 · UI 디테일을 AI 에이전트에 고쳐 달라고 넘긴 원문과, 에이전트가 고친 내용의 기록이다. 화면의 UI 문제를 고쳤으면 record_fix 로 남긴다. 읽을 때는 count_handoffs 로 전체 모양을 보고, list_handoffs 로 원문을 읽고, get_item 으로 한 항목의 반려 · 재처리 이력을, list_fixes 로 어떻게 고쳤는지 본다. verdict 가 사람이 검수한 결과다.',
         });
       }
       case 'ping':
@@ -154,11 +223,26 @@ export function createMcp({ store, version, name }) {
     const allowed = Object.keys(tool.inputSchema.properties);
     for (const key of Object.keys(args)) if (!allowed.includes(key)) throw new ArgumentError(`모르는 인자: ${key}`);
 
+    if (toolName === 'record_fix') {
+      const at = now();
+      const r = normalizeFix(args, at);
+      if (!r.ok) throw new ArgumentError(r.reason);
+      return store.recordFix(r.fix, new Date(at).toISOString());
+    }
     if (toolName === 'get_item') {
       const uid = string(args, 'uid');
       if (!uid) throw new ArgumentError('uid 가 필요합니다');
       const events = store.itemEvents(uid).map(toEvent);
-      return { uid: uid.toLowerCase(), events, verdicts: store.itemVerdicts(uid).map(toVerdict) };
+      return { uid: uid.toLowerCase(), events, fixes: store.itemFixes(uid).map(toFix), verdicts: store.itemVerdicts(uid).map(toVerdict) };
+    }
+    if (toolName === 'list_fixes') {
+      const { query, verdict, rule, since, until } = readFilter(args);
+      const item = string(args, 'item');
+      if (item && !['any', 'none'].includes(item)) throw new ArgumentError('item 은 any, none 가운데 하나여야 합니다');
+      const offset = integer(args, 'offset', 0, 0, Number.MAX_SAFE_INTEGER);
+      const limit = integer(args, 'limit', DEFAULT_LIMIT, 1, MAX_LIMIT);
+      const { counts, fixes } = store.listFixes({ query, verdict, rule, since, until, item, property: string(args, 'property'), limit, offset });
+      return { counts, offset, fixes: fixes.map(toFix) };
     }
 
     const filter = readFilter(args);
@@ -166,7 +250,8 @@ export function createMcp({ store, version, name }) {
     if (toolName === 'list_handoffs') {
       const offset = integer(args, 'offset', 0, 0, Number.MAX_SAFE_INTEGER);
       const { total, events } = store.listEvents({ ...filter, limit, offset });
-      return { total, offset, events: events.map(toEvent) };
+      const fixesOf = (/** @type {import('./db.mjs').EventRow} */ r) => store.itemFixes(r.uid).filter((f) => f.handoff_id === r.id).map(toFix);
+      return { total, offset, events: events.map((r) => ({ ...toEvent(r), fixes: fixesOf(r) })) };
     }
     const groupBy = string(args, 'group_by');
     if (!groupBy || !(groupBy in GROUP_COLUMNS)) throw new ArgumentError(`group_by 는 ${Object.keys(GROUP_COLUMNS).join(', ')} 가운데 하나여야 합니다`);
@@ -241,6 +326,26 @@ function toVerdict(r) {
     cause: r.cause,
     rules: parseRules(r.rules),
     undoneAt: r.undone_at,
+  };
+}
+
+/** @param {import('./db.mjs').FixRow} r */
+function toFix(r) {
+  return {
+    id: r.id,
+    uid: r.uid,
+    handoffId: r.handoff_id,
+    at: r.fixed_at,
+    problem: r.problem,
+    cause: r.cause,
+    summary: r.summary,
+    changes: JSON.parse(r.changes),
+    size: { files: r.files, linesAdded: r.lines_added, linesRemoved: r.lines_removed },
+    rules: parseRules(r.rules),
+    agent: r.agent,
+    verdict: r.verdict
+      ? { result: r.verdict, at: r.verdict_at, rejection: r.verdict_rejection_type ? { type: r.verdict_rejection_type, memo: r.verdict_rejection_memo } : null }
+      : null,
   };
 }
 

@@ -45,7 +45,7 @@ export function createApp({ store, token, version, limits = {}, trustProxy = fal
   const byAddress = createLimiter({ limit: l.requestsPerAddress, windowMs: l.windowMs, now });
   const byInstall = createLimiter({ limit: l.eventsPerInstall, windowMs: l.windowMs, now });
   const tokenHash = sha256(token);
-  const mcp = createMcp({ store, version, name: `${BRAND} 서버` });
+  const mcp = createMcp({ store, version, name: `${BRAND} 서버`, now });
   const archive = loadArchive(archiveDir);
 
   /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */

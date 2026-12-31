@@ -36,11 +36,12 @@ test('initialize 는 요청한 버전을 따르고 도구 기능을 알린다', 
   assert.equal(mcp.handle({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
 });
 
-test('도구는 셋이고 모두 읽기 전용이다', () => {
+test('쓰는 도구는 record_fix 하나이고 나머지는 읽기 전용이다', () => {
   const mcp = createMcp({ store: openDb(':memory:'), version: '0.1.0', name: 'x' });
   const { tools } = mcp.handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' }).result;
-  assert.deepEqual(tools.map((t) => t.name), ['list_handoffs', 'get_item', 'count_handoffs']);
-  for (const t of tools) assert.equal(t.annotations.readOnlyHint, true);
+  assert.deepEqual(tools.map((t) => t.name), ['list_handoffs', 'get_item', 'count_handoffs', 'record_fix', 'list_fixes']);
+  for (const t of tools) assert.equal(t.annotations.readOnlyHint, t.name !== 'record_fix');
+  assert.equal(tools.find((t) => t.name === 'record_fix').annotations.destructiveHint, false);
 });
 
 test('list_handoffs: 새것부터, 낱말 · 조건으로 거르고 쪽을 나눈다', () => {

@@ -6,7 +6,7 @@ PINProof 서버는 쓰는 쪽이 사내망 · 폐쇄망 · 홈서버에 띄우�
 | --- | --- |
 | 관련 코드 | 실행 `apps/server/bin/pinproof-server.mjs` · HTTP `apps/server/src/server.mjs` · 필드 검사 `apps/server/src/fields.mjs` · DB `apps/server/src/db.mjs` · 설정과 토큰 `apps/server/src/config.mjs` · 요청 제한 `apps/server/src/rate-limit.mjs` · MCP `apps/server/src/mcp.mjs` · Archive 화면 `apps/server/src/archive.mjs` · `apps/web/src/shared/config/served-host.ts` · 이미지 `apps/server/Dockerfile` · `apps/server/compose.yaml` |
 | 값의 정본 | 받는 필드 · 코드값 · 글자 수 상한 · 한 요청의 사건 수: `apps/server/src/fields.mjs`(무엇을 받을지는 [넘긴 항목의 원문 수집](../decisions/collection.md) 결정 1). 본문 상한 · 요청 제한 기본값: `apps/server/src/server.mjs` 의 `DEFAULT_LIMITS`. 환경 변수와 기본 포트 · 파일 이름: `apps/server/src/config.mjs`. 스키마: `apps/server/src/db.mjs` 의 `MIGRATIONS`. MCP 도구 · 지원 버전 · 한 번에 돌려주는 수: `apps/server/src/mcp.mjs` 의 `TOOLS` · `PROTOCOL_VERSIONS` · `MAX_LIMIT`, 세기 도구로 묶을 수 있는 열: `db.mjs` 의 `GROUP_COLUMNS` |
-| 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답 · Archive 화면), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수), `apps/server/test/mcp.test.mjs`(도구 · 거르기 · HTTP), `apps/server/test/verdict.test.mjs`(검수 판정 · 되돌리기 · 옛 DB 올리기). `npm test` 에 들어 있음 |
+| 검증 | `apps/server/test/fields.test.mjs`(받는 필드 · 버리는 필드), `apps/server/test/db.test.mjs`(중복 · 지우기 · 스키마 버전), `apps/server/test/server.test.mjs`(토큰 · 요청 제한 · 응답 · Archive 화면), `apps/server/test/config.test.mjs`(토큰 파일 · 환경 변수), `apps/server/test/mcp.test.mjs`(도구 · 거르기 · HTTP), `apps/server/test/verdict.test.mjs`(검수 판정 · 되돌리기 · 옛 DB 올리기), `apps/server/test/fix.test.mjs`(고친 내용 남기기 · 판정에 잇기 · 중복). `npm test` 에 들어 있음 |
 
 결정 이유와 고려했다가 뺀 방식은 [넘긴 항목의 원문 수집](../decisions/collection.md)에 있습니다.
 
@@ -51,7 +51,7 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 | `GET /archive` 와 화면 파일 | PINProof Archive(아래 "Archive 화면"). 토큰 없이 열리고 데이터는 들어 있지 않음. `/` 는 여기로 보냄 | HTML 등 |
 | `GET /v1/events` | PINProof Archive 가 읽는 사건 한 쪽(새것부터). `query` · `category` · `limit`(상한은 `server.mjs` 의 `MAX_PAGE`) · `offset` 으로 거르고 나눔 | `{ total, offset, events, categories }` |
 | `POST /v1/events` | 사건을 받아 쌓음. 본문은 `{ "events": [사건, …] }` | `{ accepted, duplicate, rejected: [{ index, id, reason }] }` |
-| `DELETE /v1/installs/<설치 id>` | 그 설치 id 로 받은 사건을 모두 지움 | `{ deleted }` |
+| `DELETE /v1/installs/<설치 id>` | 그 설치 id 로 받은 사건과 그 항목을 고친 내용을 모두 지움 | `{ deleted }` |
 
 넘김 사건 하나는 다음과 같습니다. 필드의 뜻은 결정 문서의 "보내는 것과 보내지 않는 것" 과 같고, 받는 값의 목록은 `fields.mjs` 가 정본입니다.
 
@@ -100,13 +100,15 @@ Node 버전에 따라 `node:sqlite` 가 실험 기능이라는 경고가 한 번
 
 ## MCP
 
-에이전트가 쌓인 원문을 직접 조회해 분류 · 패턴을 실험하는 통로입니다([결정 3](../decisions/collection.md)). 읽기 전용 도구만 있어 데이터를 바꾸거나 지울 수 없습니다.
+에이전트가 쌓인 원문을 직접 조회해 분류 · 패턴을 실험하고([결정 3](../decisions/collection.md)), 고친 내용을 남기는([결정 7](../decisions/collection.md)) 통로입니다. 쓰는 도구는 `record_fix` 하나이고 더하기만 합니다. 이미 있는 데이터를 바꾸거나 지우는 도구는 없습니다.
 
 | 도구 | 하는 일 |
 | --- | --- |
-| `list_handoffs` | 넘김 사건의 원문을 새것부터. 낱말(메모 · 기대 · 대상 글자 · 반려 메모 · 원인), 카테고리, 종류, 반려 유형(처음 · 다시 넘김), 검수 결과, 원인이 있는지, 적용한 규칙(이름 또는 버전까지), 환경, 넘긴 방법, 에이전트, 설치 id, 받은 기간으로 거르고 쪽을 나눔 |
-| `get_item` | 항목 `uid` 하나의 사건을 시간 순서로. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 봄. 되돌린 것까지 검수 판정 전부도 함께 |
+| `list_handoffs` | 넘김 사건의 원문과 그 넘김을 받아 고친 내용을 새것부터. 낱말(메모 · 기대 · 대상 글자 · 반려 메모 · 원인), 카테고리, 종류, 반려 유형(처음 · 다시 넘김), 검수 결과, 원인이 있는지, 적용한 규칙(이름 또는 버전까지), 환경, 넘긴 방법, 에이전트, 설치 id, 받은 기간으로 거르고 쪽을 나눔 |
+| `get_item` | 항목 `uid` 하나의 사건을 시간 순서로. 반려 뒤 다시 넘긴 경우 메모와 반려 이유가 어떻게 바뀌었는지 봄. 되돌린 것까지 검수 판정 전부와 고친 내용 전부도 함께 |
 | `count_handoffs` | 열 하나(카테고리 · 종류 · 반려 유형 · 검수 결과 · 적용한 규칙의 버전 · 날짜 등)로 묶어 사건 수와 서로 다른 항목 수를 많은 것부터 셈. 거르기 조건은 목록과 같음 |
+| `record_fix` | 고친 직후 원인 · 수정 요약 · 바뀐 값의 전후 · 변경 규모 · 적용한 규칙을 남김. 항목이면 `uid`, 항목 없이 고쳤으면 무엇이 문제였는지를 함께. 같은 수정을 다시 부르면 앞의 것을 두고 `duplicate: true` |
+| `list_fixes` | 남긴 수정을 새것부터. 낱말, 항목이 있는지, 검수 결과, 바뀐 속성, 적용한 규칙, 받은 기간으로 거름. 승인 · 반려 · 검수 전 · 항목 없음의 수도 함께 |
 
 Claude Code 에서는 이렇게 연결합니다. `<서버 주소>` 와 `<토큰>` 은 확장프로그램에 넣는 것과 같습니다.
 
@@ -115,7 +117,7 @@ claude mcp add --transport http pinproof <서버 주소>/mcp --header "Authoriza
 ```
 
 - **전송**: MCP 의 Streamable HTTP 중 상태 없는 형태만 씁니다. `POST /mcp` 로 JSON-RPC 메시지 하나를 받아 JSON 하나로 답하고, 알림은 202 로 받습니다. SSE 스트림(`GET /mcp`) · 세션 id · 서버가 먼저 보내는 요청은 없습니다.
-- **표준 SDK 를 쓰지 않은 이유**: 도구 셋을 읽기만 하는 데는 JSON-RPC 몇 가지(`initialize` · `tools/list` · `tools/call` · `ping`)면 되고, SDK 를 넣으면 서버의 무의존(폐쇄망 이미지에 패키지를 받지 않음)이 깨집니다. 리소스 · 프롬프트 · 스트리밍이 필요해지면 그때 SDK 로 옮깁니다.
+- **표준 SDK 를 쓰지 않은 이유**: 도구 몇 개를 부르는 데는 JSON-RPC 몇 가지(`initialize` · `tools/list` · `tools/call` · `ping`)면 되고, SDK 를 넣으면 서버의 무의존(폐쇄망 이미지에 패키지를 받지 않음)이 깨집니다. 리소스 · 프롬프트 · 스트리밍이 필요해지면 그때 SDK 로 옮깁니다.
 - **보호**: 받는 API 와 같은 토큰과 요청 제한을 씁니다. 브라우저 페이지가 사내 주소의 MCP 를 부르지 못하게 `Origin` 이 붙은 요청은 403 으로 막습니다(MCP 의 DNS 리바인딩 권고). 도구 인자는 정해진 이름만 받고, 값은 SQL 자리표시자로만 넘깁니다.
 - **틀린 인자**: 도구 결과의 `isError` 와 이유 문장으로 돌려줘 에이전트가 고쳐 다시 부르게 합니다. 모르는 도구 · 메서드는 JSON-RPC 오류입니다.
 
@@ -126,6 +128,7 @@ claude mcp add --transport http pinproof <서버 주소>/mcp --header "Authoriza
 - `events`: 사건 한 줄. 사건 id 가 기본 키이고, `uid` 로 같은 항목의 사건(처음 넘김, 반려 뒤 다시 넘김)을 묶습니다. `occurred_at` 은 확장프로그램이 넘긴 시각, `received_at` 은 서버가 받은 시각(UTC)입니다.
 - 스키마 버전은 `PRAGMA user_version` 에 두고, 켤 때 `MIGRATIONS` 를 차례로 적용합니다. DB 가 서버보다 새 스키마면 켜지 않습니다(이전 버전으로 되돌렸을 때 데이터를 망가뜨리지 않게).
 - `verdicts`: 검수 판정 한 줄. 받을 때 같은 `uid` 의 앞선 넘김을 찾아 `handoff_id` 에 적고, 되돌리면 `undone_at` 을 적습니다. `cause` 는 에이전트가 적은 원인 요약입니다([결정 5](../decisions/collection.md)). `rules` 는 적용한 규칙의 이름과 버전을 담은 JSON 글자이고, 빈 배열은 쓴 규칙이 없음, `NULL` 은 기록 없음입니다([결정 6](../decisions/collection.md)). 넘김 하나에 판정이 여럿이면 되돌리지 않은 마지막 것을 결과로 봅니다.
+- `fixes`: 에이전트가 남긴 수정 한 줄. `uid` 는 항목 없이 고쳤으면 `NULL` 이고, `fixed_minute` 은 처리한 시각을 분으로 내린 값으로 같은 항목의 중복을 막습니다. `changes` 와 `rules` 는 JSON 글자입니다. 넘김 · 판정과는 저장할 때가 아니라 읽을 때 시각으로 이으므로(`db.mjs` 의 `FIXES`) 늦게 도착한 판정도 맞는 수정에 붙습니다.
 
 ## 보안
 

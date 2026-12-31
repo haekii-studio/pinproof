@@ -24,7 +24,7 @@
 | `apps/extension` | WXT + React 19 + TypeScript 기반 PINProof Chrome 확장프로그램 |
 | `apps/web` | 소개(온보딩) 페이지와 PINProof Archive (React 19 · Vite · TanStack Router/Query · Tailwind CSS v4 · FSD, Archive 화면은 Haekii UI) |
 | `apps/runner` | 패널의 [보내기] 를 받아 고른 에이전트를 내 컴퓨터에서 실행하는 러너 (의존성 없는 Node 스크립트, 시제품) |
-| `apps/server` | 넘긴 항목의 원문을 받아 쌓고 에이전트가 MCP 로 읽는 셀프호스팅 PINProof 서버 (의존성 없는 Node 스크립트 + `node:sqlite`, 2단계). 서버 주소를 열면 `apps/web` 의 PINProof Archive 를 보여 줌 |
+| `apps/server` | 넘긴 항목의 원문을 받아 쌓고 에이전트가 MCP 로 읽고 고친 내용을 남기는 셀프호스팅 PINProof 서버 (의존성 없는 Node 스크립트 + `node:sqlite`, 2단계). 서버 주소를 열면 `apps/web` 의 PINProof Archive 를 보여 줌 |
 | `packages/shared` | `.pinproof/` 도메인 타입, 마크다운 파서·렌더러, 무채색 디자인 토큰(`tokens.css`), `Paperlogy` 폰트 자산 |
 
 ## 문서
@@ -92,4 +92,4 @@ docker build -f apps/server/Dockerfile -t pinproof-server .  # 서버 이미지 
 | UI (모션·배경) | 온보딩 페이지 배경에 불투명(matte/frosted) 질감의 살아 움직이는 무채색 배경 그래픽을 허용 (`prefers-reduced-motion` 존중) | 제품 소개 페이지의 시각적 몰입감과 브랜드 개성 표현 |
 | 구조 (코드 형식) | TS · TSX · CSS 를 고친 뒤 `npm run format` 으로 맞춤. Claude Code 로 고친 파일은 `.claude/hooks/format.mjs` 가 바로 맞추고, 어긋나면 PR 검사(`check`)가 실패함. CSS 규칙 하나를 한 줄에 몰아 쓰지 않음(형식의 정본은 `.prettierrc`) | 사람이 읽고 고치기 쉽게, 편집기의 저장 시 정리와 같은 모양으로 |
 | 구조 (문서) | 문서는 `docs/` 의 네 폴더 가운데 성격에 맞는 곳에 두고 목차와 요약 표를 따름. 숫자 · 이름은 다시 적지 않고 정본 상수 파일을 가리킴. 문서를 옮기면 가리키던 스킬 · 여정 · 워크플로 주석도 함께 고침 | 하네스와 에이전트 규칙이 문서 위치에 기대고, 같은 값이 여러 곳에 적히면 하나만 고쳐져 어긋남 |
-| 구조 (데이터 소유) | `apps/web`은 별도 백엔드 없이 순수 SPA + File System Access API로 로컬 `.pinproof/` 폴더를 직접 읽고 관리. 확장프로그램은 사용자가 주소 · 토큰을 넣어 연결한 자기 PINProof 서버(`apps/server`)로만 넘긴 항목의 원문과 검수 판정 · 원인 요약 · 적용한 규칙의 이름과 버전을 보냄(기본 미연결). PINProof Archive 는 같은 방식으로 연결한 서버에서 쌓인 넘김을 읽기만 함 | 데이터는 사용자의 컴퓨터와 그 팀이 띄운 서버 밖으로 나가지 않는 PINProof의 로컬 퍼스트 철학 유지 |
+| 구조 (데이터 소유) | `apps/web`은 별도 백엔드 없이 순수 SPA + File System Access API로 로컬 `.pinproof/` 폴더를 직접 읽고 관리. 확장프로그램은 사용자가 주소 · 토큰을 넣어 연결한 자기 PINProof 서버(`apps/server`)로만 넘긴 항목의 원문과 검수 판정 · 원인 요약 · 적용한 규칙의 이름과 버전을 보냄(기본 미연결). 고친 내용은 에이전트가 그 서버의 MCP(`record_fix`)로 남김. PINProof Archive 는 같은 방식으로 연결한 서버에서 쌓인 넘김을 읽기만 함 | 데이터는 사용자의 컴퓨터와 그 팀이 띄운 서버 밖으로 나가지 않는 PINProof의 로컬 퍼스트 철학 유지 |

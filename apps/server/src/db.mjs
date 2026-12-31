@@ -2,6 +2,7 @@
 // (todo/plan-db-ready-items.md "타입 기준"). 스키마 버전은 PRAGMA user_version 에 둔다.
 
 import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, rmSync } from 'node:fs';
 import { KINDS, ENVS, VIAS, REJECTION_TYPES, VERDICT_RESULTS } from './fields.mjs';
 
@@ -51,6 +52,25 @@ const MIGRATIONS = [
   'ALTER TABLE verdicts ADD COLUMN cause TEXT;',
   // 적용한 규칙: [{"name":"…","version":1}]. 빈 배열은 쓴 규칙이 없음, NULL 은 기록 없음
   'ALTER TABLE verdicts ADD COLUMN rules TEXT;',
+  // 수정 기록. fixed_minute 은 처리한 시각을 분으로 내린 초(UTC). 같은 항목의 같은 분은 한 번만 남는다
+  `CREATE TABLE fixes (
+    id TEXT PRIMARY KEY,
+    uid TEXT,
+    fixed_at TEXT NOT NULL,
+    fixed_minute INTEGER NOT NULL,
+    received_at TEXT NOT NULL,
+    problem TEXT,
+    cause TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    changes TEXT NOT NULL,
+    files INTEGER,
+    lines_added INTEGER,
+    lines_removed INTEGER,
+    rules TEXT,
+    agent TEXT
+  ) STRICT;
+  CREATE UNIQUE INDEX fixes_item ON fixes (uid, fixed_minute) WHERE uid IS NOT NULL;
+  CREATE INDEX fixes_received ON fixes (received_at);`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -64,6 +84,22 @@ const HANDOFFS = `(SELECT e.*, v.result AS verdict, v.rejection_type AS verdict_
 /** 넘김에 적용한 규칙마다 한 줄. 규칙을 여럿 쓴 넘김은 규칙마다 나온다 */
 const RULE_USES = `(SELECT handoffs.*, json_extract(used.value, '$.name') || ' v' || json_extract(used.value, '$.version') AS rule
   FROM ${HANDOFFS}, json_each(handoffs.rules) AS used) AS rule_uses`;
+
+/**
+ * 수정마다 그 수정이 답한 넘김과, 그 수정을 검수한 판정을 붙인 표. 도착 순서와 상관없게 읽을 때 시각으로 잇는다.
+ * - 넘김: 수정보다 늦지 않은 마지막 넘김(수정 시각은 분까지라 같은 분은 앞선 것으로 본다)
+ * - 판정: 수정 뒤의 첫 판정. 그 사이에 다른 수정이나 새 넘김이 있으면 그쪽의 판정이므로 붙이지 않는다
+ */
+const FIXES = `(SELECT f.*, v.result AS verdict, v.rejection_type AS verdict_rejection_type, v.rejection_memo AS verdict_rejection_memo, v.occurred_at AS verdict_at,
+    (SELECT id FROM events WHERE uid = f.uid AND unixepoch(occurred_at) < f.fixed_minute + 60 ORDER BY unixepoch(occurred_at) DESC, received_at DESC LIMIT 1) AS handoff_id
+  FROM fixes f LEFT JOIN verdicts v ON v.id = (
+    SELECT id FROM verdicts WHERE uid = f.uid AND undone_at IS NULL AND unixepoch(occurred_at) >= f.fixed_minute ORDER BY unixepoch(occurred_at), received_at LIMIT 1
+  ) AND NOT EXISTS (SELECT 1 FROM fixes n WHERE n.uid = f.uid AND n.fixed_minute > f.fixed_minute AND n.fixed_minute <= unixepoch(v.occurred_at))
+    AND NOT EXISTS (SELECT 1 FROM events e WHERE e.uid = f.uid AND unixepoch(e.occurred_at) >= f.fixed_minute + 60 AND unixepoch(e.occurred_at) <= unixepoch(v.occurred_at))
+  ) AS fixes_view`;
+
+/** 항목 없는 수정을 다시 부른 것으로 보는 시간 */
+const SAME_FIX_MS = 10 * 60_000;
 
 /**
  * DB 를 열고 스키마를 최신으로 올린다.
@@ -137,8 +173,15 @@ function createStore(db) {
   const undoVerdict = db.prepare('UPDATE verdicts SET undone_at = ? WHERE id = ? AND install_id = ? AND undone_at IS NULL');
   const handoffTimes = db.prepare('SELECT id, occurred_at FROM events WHERE uid = ? ORDER BY received_at');
   const deleteInstallStmts = ['events', 'verdicts'].map((t) => db.prepare(`DELETE FROM ${t} WHERE install_id = ?`));
-  const pruneStmts = ['events', 'verdicts'].map((t) => db.prepare(`DELETE FROM ${t} WHERE received_at < ?`));
-  const countStmt = db.prepare('SELECT (SELECT COUNT(*) FROM events) + (SELECT COUNT(*) FROM verdicts) AS n');
+  // 수정 기록에는 설치 id 가 없어, 그 설치가 넘기거나 검수한 항목의 것을 지운다. 넘김 · 판정보다 먼저 지워야 한다
+  const deleteInstallFixes = db.prepare('DELETE FROM fixes WHERE uid IN (SELECT uid FROM events WHERE install_id = ?1 UNION SELECT uid FROM verdicts WHERE install_id = ?1)');
+  const insertFix = db.prepare(`INSERT INTO fixes (
+      id, uid, fixed_at, fixed_minute, received_at, problem, cause, summary, changes, files, lines_added, lines_removed, rules, agent
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const sameItemFix = db.prepare('SELECT id FROM fixes WHERE uid = ? AND fixed_minute = ?');
+  const sameLooseFix = db.prepare('SELECT id FROM fixes WHERE uid IS NULL AND problem = ? AND cause = ? AND summary = ? AND received_at >= ?');
+  const pruneStmts = ['events', 'verdicts', 'fixes'].map((t) => db.prepare(`DELETE FROM ${t} WHERE received_at < ?`));
+  const countStmt = db.prepare('SELECT (SELECT COUNT(*) FROM events) + (SELECT COUNT(*) FROM verdicts) + (SELECT COUNT(*) FROM fixes) AS n');
 
   /**
    * 판정이 검수한 넘김: 같은 항목의, 판정보다 늦지 않은 마지막 넘김. 시간대가 다를 수 있어 글자가 아니라 시각으로 견준다
@@ -174,7 +217,7 @@ function createStore(db) {
     /** @type {(string | number)[]} */
     const params = [];
     if (f.query) {
-      const like = `%${f.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      const like = likeOf(f.query);
       clauses.push("(memo LIKE ? ESCAPE '\\' OR expected LIKE ? ESCAPE '\\' OR target_text LIKE ? ESCAPE '\\' OR rejection_memo LIKE ? ESCAPE '\\' OR verdict_rejection_memo LIKE ? ESCAPE '\\' OR cause LIKE ? ESCAPE '\\')");
       params.push(like, like, like, like, like, like);
     }
@@ -204,12 +247,11 @@ function createStore(db) {
       params.push(f.verdict);
     }
     if (f.cause) clauses.push(f.cause === 'none' ? 'cause IS NULL' : 'cause IS NOT NULL');
-    if (f.rule === 'none') clauses.push("rules = '[]'");
-    else if (f.rule === 'unknown') clauses.push('verdict IS NOT NULL AND rules IS NULL');
+    if (f.rule === 'unknown') clauses.push('verdict IS NOT NULL AND rules IS NULL');
     else if (f.rule) {
-      const [name, version] = f.rule.split(' v');
-      clauses.push(`EXISTS (SELECT 1 FROM json_each(rules) AS r WHERE json_extract(r.value, '$.name') = ?${version ? " AND json_extract(r.value, '$.version') = ?" : ''})`);
-      params.push(name, ...(version ? [Number(version)] : []));
+      const rule = ruleClause(f.rule);
+      clauses.push(rule.sql);
+      params.push(...rule.params);
     }
     if (f.since) {
       clauses.push('received_at >= ?');
@@ -222,8 +264,76 @@ function createStore(db) {
     return { sql: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
   }
 
+  /** @param {FixFilter} f */
+  function whereFix(f) {
+    /** @type {string[]} */
+    const clauses = [];
+    /** @type {(string | number)[]} */
+    const params = [];
+    const add = (/** @type {string} */ sql, /** @type {(string | number)[]} */ ...values) => {
+      clauses.push(sql);
+      params.push(...values);
+    };
+    if (f.query) {
+      const like = likeOf(f.query);
+      add("(problem LIKE ? ESCAPE '\\' OR cause LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\' OR verdict_rejection_memo LIKE ? ESCAPE '\\')", like, like, like, like);
+    }
+    if (f.item) add(f.item === 'none' ? 'uid IS NULL' : 'uid IS NOT NULL');
+    if (f.verdict === 'none') add('verdict IS NULL');
+    else if (f.verdict) add('verdict = ?', f.verdict);
+    if (f.property) add("EXISTS (SELECT 1 FROM json_each(changes) AS c WHERE json_extract(c.value, '$.property') = ?)", f.property);
+    if (f.rule === 'unknown') add('rules IS NULL');
+    else if (f.rule) {
+      const rule = ruleClause(f.rule);
+      add(rule.sql, ...rule.params);
+    }
+    if (f.since) add('received_at >= ?', f.since);
+    if (f.until) add('received_at < ?', f.until);
+    return { sql: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+  }
+
   return {
     db,
+    /**
+     * 수정 하나를 남긴다. 같은 수정이 이미 있으면(같은 항목의 같은 분, 항목이 없으면 조금 전의 같은 글) 앞의 것을 그대로 둔다.
+     * @param {import('./fields.mjs').Fix} fix
+     * @param {string} receivedAt
+     * @returns {{ id: string, duplicate: boolean }}
+     */
+    recordFix(fix, receivedAt) {
+      const minute = Math.floor(Date.parse(fix.at) / 60_000) * 60;
+      const same = /** @type {{ id: string } | undefined} */ (
+        fix.uid === null
+          ? sameLooseFix.get(fix.problem, fix.cause, fix.summary, new Date(Date.parse(receivedAt) - SAME_FIX_MS).toISOString())
+          : sameItemFix.get(fix.uid, minute)
+      );
+      if (same) return { id: same.id, duplicate: true };
+      const id = randomUUID();
+      insertFix.run(
+        id, fix.uid, fix.at, minute, receivedAt, fix.problem, fix.cause, fix.summary, JSON.stringify(fix.changes),
+        fix.files, fix.linesAdded, fix.linesRemoved, fix.rules && JSON.stringify(fix.rules), fix.agent,
+      );
+      return { id, duplicate: false };
+    },
+    /** 항목 하나(uid)의 수정을 고친 순서대로 @param {string} uid @returns {FixRow[]} */
+    itemFixes(uid) {
+      return /** @type {FixRow[]} */ (db.prepare(`SELECT * FROM ${FIXES} WHERE uid = ? ORDER BY fixed_minute`).all(uid.toLowerCase()));
+    },
+    /**
+     * 수정을 새것부터 읽는다. counts 는 같은 조건의 수를 검수 결과로 나눈 것이고, 항목 없는 수정은 판정이 없으므로 따로 센다
+     * @param {FixFilter & { limit: number, offset: number }} f
+     * @returns {{ counts: Record<'approved' | 'rejected' | 'unreviewed' | 'without_item', number>, fixes: FixRow[] }}
+     */
+    listFixes(f) {
+      const w = whereFix(f);
+      const counts = { approved: 0, rejected: 0, unreviewed: 0, without_item: 0 };
+      const groups = /** @type {{ state: keyof typeof counts, n: number }[]} */ (
+        db.prepare(`SELECT CASE WHEN uid IS NULL THEN 'without_item' ELSE COALESCE(verdict, 'unreviewed') END AS state, COUNT(*) AS n FROM ${FIXES} ${w.sql} GROUP BY state`).all(...w.params)
+      );
+      for (const g of groups) counts[g.state] = Number(g.n);
+      const fixes = /** @type {FixRow[]} */ (db.prepare(`SELECT * FROM ${FIXES} ${w.sql} ORDER BY fixed_minute DESC, received_at DESC, id LIMIT ? OFFSET ?`).all(...w.params, f.limit, f.offset));
+      return { counts, fixes };
+    },
     /**
      * 사건을 새것부터 읽는다.
      * @param {EventFilter & { limit: number, offset?: number }} f
@@ -282,13 +392,14 @@ function createStore(db) {
     },
     /** 설치 id 로 보낸 사건을 모두 지운다. 지운 수를 돌려준다 @param {string} installId */
     deleteInstall(installId) {
-      return deleteInstallStmts.reduce((n, s) => n + Number(s.run(installId.toLowerCase()).changes), 0);
+      const id = installId.toLowerCase();
+      return [deleteInstallFixes, ...deleteInstallStmts].reduce((n, s) => n + Number(s.run(id).changes), 0);
     },
     /** 받은 시각이 before 보다 이른 사건을 지운다 @param {string} before */
     prune(before) {
       return pruneStmts.reduce((n, s) => n + Number(s.run(before).changes), 0);
     },
-    /** 쌓인 넘김과 판정의 수 */
+    /** 쌓인 넘김 · 판정 · 수정의 수 */
     count() {
       return Number(/** @type {{ n: number }} */ (countStmt.get()).n);
     },
@@ -302,6 +413,21 @@ function createStore(db) {
     close() {
       db.close();
     },
+  };
+}
+
+/** 부분 일치 값. % · _ 는 글자 그대로 찾는다 @param {string} query */
+function likeOf(query) {
+  return `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/** 적용한 규칙(rules 열)의 조건: 'none', '이름', '이름 v버전' @param {string} rule @returns {{ sql: string, params: (string | number)[] }} */
+function ruleClause(rule) {
+  if (rule === 'none') return { sql: "rules = '[]'", params: [] };
+  const [name, version] = rule.split(' v');
+  return {
+    sql: `EXISTS (SELECT 1 FROM json_each(rules) AS r WHERE json_extract(r.value, '$.name') = ?${version ? " AND json_extract(r.value, '$.version') = ?" : ''})`,
+    params: [name, ...(version ? [Number(version)] : [])],
   };
 }
 
@@ -379,6 +505,39 @@ export const GROUP_COLUMNS = {
  * @property {string | null} cause
  * @property {string | null} rules 적용한 규칙의 JSON
  * @property {string | null} undone_at
+ */
+
+/**
+ * @typedef {object} FixFilter
+ * @property {string} [query] 문제 · 원인 · 수정 요약 · 반려 메모에 들어 있는 낱말
+ * @property {string} [item] 'any'(항목이 있는 수정) 또는 'none'
+ * @property {string} [verdict] 검수 결과. 'none' 은 판정이 없는 것
+ * @property {string} [property] 바뀐 속성의 이름
+ * @property {string} [rule] EventFilter 의 rule 과 같다. 'unknown' 은 규칙을 적지 않은 것
+ * @property {string} [since] 받은 시각이 이 시각 이후
+ * @property {string} [until] 받은 시각이 이 시각 이전
+ */
+
+/**
+ * @typedef {object} FixRow
+ * @property {string} id
+ * @property {string | null} uid
+ * @property {string | null} handoff_id
+ * @property {string} fixed_at
+ * @property {string} received_at
+ * @property {string | null} problem
+ * @property {string} cause
+ * @property {string} summary
+ * @property {string} changes 바뀐 값의 JSON
+ * @property {number | null} files
+ * @property {number | null} lines_added
+ * @property {number | null} lines_removed
+ * @property {string | null} rules
+ * @property {string | null} agent
+ * @property {string | null} verdict
+ * @property {string | null} verdict_rejection_type
+ * @property {string | null} verdict_rejection_memo
+ * @property {string | null} verdict_at
  */
 
 /** @typedef {ReturnType<typeof openDb>} Store */
